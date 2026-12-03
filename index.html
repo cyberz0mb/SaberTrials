@@ -8,40 +8,36 @@
   <title>Saber Trials · Jedi Academy Multiplayer</title>
   <link rel="icon" href="assets/crest.png">
   <link rel="preload" href="assets/BarlowCondensed-ExtraBoldItalic.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="handbook.css">
   <script src="site.js" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
-  <header>
-    <div class="shell mast">
-      <a class="brand" href="#top" aria-label="Saber Trials home"><img src="assets/crest.png" width="37" height="37" alt="">SABER TRIALS</a>
-      <nav aria-label="Main navigation">
-        <a href="#gameplay">Gameplay</a><a href="#releases">Releases</a>
-        <a class="repo" href="https://github.com/cyberz0mb/SaberTrials">GitHub <span aria-hidden="true">↗</span></a>
-      </nav>
-    </div>
-  </header>
+  <header><div class="shell mast"><a class="brand" href="index.html" aria-label="Saber Trials home"><img src="assets/crest.png" width="37" height="37" alt="">SABER TRIALS</a><nav aria-label="Main navigation"><a href="install.html">Install</a><a href="play.html">Play</a><a href="hosting.html">Host</a><a href="commands.html">Commands</a><a href="help.html">Help</a><a href="index.html#releases">Releases</a><a class="repo" href="https://github.com/cyberz0mb/SaberTrials">GitHub ↗</a></nav></div></header>
   <main id="main">
     <section class="hero" aria-labelledby="title">
       <div class="shell hero-inner">
         <p class="kicker"><i aria-hidden="true"></i> JEDI ACADEMY MULTIPLAYER</p>
         <h1 id="title">SABER<br><em>TRIALS</em></h1>
-        <p class="intro">Read the swing. Time the parry. Build your blade. A competitive multiplayer overhaul for Jedi Academy.</p>
-        <div class="actions"><a class="button primary" href="#releases">Public builds <span aria-hidden="true">↓</span></a><a class="button secondary" href="#gameplay">Explore gameplay <span aria-hidden="true">→</span></a></div>
+        <p class="intro">A Jedi Academy multiplayer overhaul built on OpenJK. Duel with directional guards and timed parries, join a pickup queue, or take your squad through a tournament bracket.</p>
+        <div class="actions"><a class="button primary" href="#releases">Public builds <span aria-hidden="true">↓</span></a><a class="button secondary" href="install.html">Installation guide <span aria-hidden="true">→</span></a></div>
       </div>
     </section>
+    <section class="shell section" aria-labelledby="guides"><div class="section-title"><h2 id="guides">Field manual</h2><div class="rule" aria-hidden="true"></div></div><div class="manual-grid">
+<a class="manual-cover" href="commands.html"><span class="small-title">Console reference</span><h3>Command glossary</h3><p>Find the command, see who can use it, and check what happens when it runs.</p><span class="sample-command">/st_find team health</span><strong>Browse 179 entries →</strong></a>
+<div class="manual-list"><a href="install.html"><span><b>Install & join</b><small>Choose Full or Lite, install the client, and find a server.</small></span><i aria-hidden="true">→</i></a><a href="play.html"><span><b>Player guide</b><small>Build a saber, time a parry, and enter competitive play.</small></span><i aria-hidden="true">→</i></a><a href="hosting.html"><span><b>Server hosting</b><small>Set up a Linux host, tune match rules, and run events.</small></span><i aria-hidden="true">→</i></a><a href="help.html"><span><b>Help & modding</b><small>Diagnose a connection or renderer issue and find creator resources.</small></span><i aria-hidden="true">→</i></a></div></div></section>
     <section class="shell section" id="gameplay" aria-labelledby="gameplay-title">
       <div class="section-title"><h2 id="gameplay-title">Inside the arena</h2><div class="rule" aria-hidden="true"></div></div>
       <div class="cards">
         <article><a class="capture" href="assets/combat.jpg" aria-label="Enlarge directional combat screenshot"><img src="assets/combat.jpg" alt="A duelist raises a blue blade in a sandstone hall." loading="lazy"><span aria-hidden="true">⤢</span></a>
-          <h3>Directional combat</h3><p>Face the incoming swing, hold your guard, and time a fresh attack to parry. Hosts choose the blocking rules.</p></article>
+          <h3>Directional combat</h3><p>Face the incoming swing, hold your guard, and time a fresh attack to parry. Hosts choose the blocking rules.</p><a class="more" href="play.html#combat">Combat controls →</a></article>
         <article><a class="capture" href="assets/workbench.jpg" aria-label="Enlarge saber workbench screenshot"><img src="assets/workbench.jpg" alt="The in-game workbench shows a blue blade alongside its selectable hilts." loading="lazy"><span aria-hidden="true">⤢</span></a>
-          <h3>Saber workbench</h3><p>Choose a hilt, tune your blade, and inspect it from every angle before you enter the arena.</p></article>
+          <h3>Saber workbench</h3><p>Choose a hilt, tune your blade, and inspect it from every angle before you enter the arena.</p><a class="more" href="play.html#workbench">Build a loadout →</a></article>
         <article><a class="capture" href="assets/replay.jpg" aria-label="Enlarge match replay screenshot"><img src="assets/replay.jpg" alt="The Match MVP replay frames the winning player and their saber." loading="lazy"><span aria-hidden="true">⤢</span></a>
-          <h3>Match replays</h3><p>Watch the deciding strike again through the MVP camera after a duel or a one-on-one tournament match.</p></article>
+          <h3>Match replays</h3><p>Watch the deciding strike again through the MVP camera after a duel or a one-on-one tournament match.</p><a class="more" href="play.html#presentation">Camera &amp; recording →</a></article>
       </div>
     </section>
+    <section class="shell section" aria-labelledby="compete"><div class="section-title"><h2 id="compete">Competitive play</h2><div class="rule" aria-hidden="true"></div></div><div class="spotlight"><a href="assets/bracket.jpg"><img loading="lazy" src="assets/bracket.jpg" alt="The individual tournament bracket in the Saber Trials client"></a><div><h3>From pickup queue to tournament bracket</h3><p>Queue for a rotating team spot in PUG. Challenge the next position in a first-to-ten Ladder series. For organized events, register solo or with a squad and follow the bracket from the ready room.</p><a class="more" href="play.html#competition">Compare match formats →</a></div></div></section>
     <section class="shell section releases" id="releases" aria-labelledby="release-title">
       <div class="section-title"><h2 id="release-title">Builds &amp; patch notes</h2><div class="rule" aria-hidden="true"></div></div>
       <div class="release-panel">
@@ -51,7 +47,7 @@
       </div>
     </section>
   </main>
-  <footer><div class="shell footer-row"><a href="#top" class="brand"><img src="assets/crest.png" width="25" height="25" alt="">SABER TRIALS</a><span>A community project by cyberzomb</span><a href="https://github.com/cyberz0mb/SaberTrials/blob/main/CREDITS.txt">Project credits ↗</a></div></footer>
+  <footer><div class="shell footer-row"><a href="index.html" class="brand"><img src="assets/crest.png" width="25" height="25" alt="">SABER TRIALS</a><span>A community project by cyberzomb</span><a href="help.html#support">Credits &amp; support ↗</a></div></footer>
   <dialog aria-labelledby="photo-title"><div class="viewer-head"><h2 id="photo-title">Gameplay screenshot</h2><button type="button" aria-label="Close screenshot">Close ×</button></div><img id="photo" alt=""></dialog>
 </body>
 </html>
