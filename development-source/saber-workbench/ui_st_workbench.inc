@@ -1,9 +1,10 @@
 /* Saber workbench. Native saber definitions, models and saved equipment. */
+#include "st_crystal.h"
 extern void UI_SaberDrawBlades(itemDef_t *item, vec3_t origin, vec3_t angles);
 
 enum SWB_Action {
 	SWB_Back, SWB_Apply, SWB_Cancel, SWB_Family, SWB_Editor, SWB_Slot, SWB_Search,
-	SWB_Hilt, SWB_Color, SWB_Ignite, SWB_Inspect, SWB_Angle, SWB_Hand, SWB_Stances, SWB_Combat
+	SWB_Hilt, SWB_Color, SWB_Blade, SWB_Channel, SWB_Hex, SWB_ResetRgb, SWB_WhiteCore, SWB_Ignite, SWB_Inspect, SWB_Angle, SWB_Hand, SWB_Stances, SWB_Combat
 };
 
 static const rectDef_t swbStage = {23, 113, 401, 267};
@@ -12,9 +13,11 @@ static const rectDef_t swbList = {437, 165, 177, 209};
 static const rectDef_t swbAngle = {321, 350, 92, 22};
 static const char *const swbTypes[] = {"single", "dual", "staff"};
 static const char *const swbCvars[] = {
-	"ui_saber", "ui_saber2", "ui_saber_color", "ui_saber2_color", "ui_saberHand", "ui_saber_type"
+	"ui_saber", "ui_saber2", "ui_saber_color", "ui_saber2_color", "ui_saberHand", "ui_saber_type",
+	stCrystalDrafts[0], stCrystalDrafts[1], ST_WHITE_CORE_DRAFT,"ui_stJaStyle1","ui_stJaStyle2"
 };
 static constexpr int swbRows = 9;
+static constexpr int swbSettingCount = ARRAY_LEN(swbCvars);
 
 struct SWB_Control {
 	rectDef_t rect;
@@ -25,30 +28,45 @@ struct SWB_Control {
 static struct {
 	menuDef_t *menu;
 	bool crystal, second, dark, searching, angleDrag, scrollDrag, child;
-	int scroll, focus;
+	int scroll, focus, blade, channelDrag;
+	bool hexEditing;
+	char hex[7];
 	float angle, scrollGrab;
-	char query[64], saved[6][MAX_QPATH], childDraft[6][MAX_QPATH];
+	char query[64], saved[swbSettingCount][MAX_QPATH], childDraft[swbSettingCount][MAX_QPATH];
 } swb;
 
 static std::vector<SWB_Control> swbControls;
 static std::vector<int> swbResults;
 static std::vector<std::string> swbHiltTitles[2];
 
+// Ask the engine about the current connection, including advertised RGB restrictions.
+static bool SWB_JA(bool rgb=false) {
+    if(!ST_IsPersonalFrontend())return false;
+    static int frame=-1;
+    static stcReply_t reply={};
+    if(frame!=uiInfo.uiDC.realTime){
+        stcRequest_t request={};request.op=1200;reply={};
+        trap->Controls(&request,&reply);
+        frame=uiInfo.uiDC.realTime;
+    }
+    return rgb?reply.b:reply.a;
+}
+static const char *SWB_JAStyle(int slot){return slot?"ui_stJaStyle2":"ui_stJaStyle1";}
 static int SWB_FamilyIndex()
 {
 	const char *type = UI_Cvar_VariableString("ui_saber_type");
 	return LUI_Name(type, "staff") ? 2 : LUI_Name(type, "dual") ? 1 : 0;
 }
 
-static void SWB_Read(char (&snapshot)[6][MAX_QPATH])
+static void SWB_Read(char (&snapshot)[swbSettingCount][MAX_QPATH])
 {
-	for (int i = 0; i < 6; ++i)
+	for (int i = 0; i < swbSettingCount; ++i)
 		trap->Cvar_VariableStringBuffer(swbCvars[i], snapshot[i], sizeof(snapshot[i]));
 }
 
-static void SWB_Restore(const char (&snapshot)[6][MAX_QPATH])
+static void SWB_Restore(const char (&snapshot)[swbSettingCount][MAX_QPATH])
 {
-	for (int i = 0; i < 6; ++i)
+	for (int i = 0; i < swbSettingCount; ++i)
 		trap->Cvar_Set(swbCvars[i], snapshot[i]);
 	UI_UpdateSaberHilt(qfalse);
 	if (SWI_Dual())
@@ -57,10 +75,10 @@ static void SWB_Restore(const char (&snapshot)[6][MAX_QPATH])
 
 static bool SWB_Dirty()
 {
-	char draft[6][MAX_QPATH];
+	char draft[swbSettingCount][MAX_QPATH];
 	SWB_Read(draft);
-	for (int i = 0; i < 5; ++i)
-		if (Q_stricmp(draft[i], swb.saved[i]))
+	for (int i = 0; i < swbSettingCount; ++i)
+		if (i != 5 && Q_stricmp(draft[i], swb.saved[i]))
 			return true;
 	return false;
 }
@@ -95,6 +113,22 @@ static void SWB_Start(menuDef_t *menu)
 	swb = {};
 	swb.menu = menu;
 	swb.focus = -1;
+	swb.channelDrag = -1;
+	for (int saber = 0; saber < 2; ++saber) {
+		char saved[ST_CRYSTAL_TEXT_SIZE + 1];
+		int colors[MAX_BLADES];
+		trap->Cvar_VariableStringBuffer(stCrystalCvars[saber], saved, sizeof(saved));
+		ST_CrystalParse(saved, colors);
+        if(SWB_JA()) {
+            int savedRGB=SWB_JA(true)?(int)trap->Cvar_VariableValue(saber?"st_jaRGB2":"st_jaRGB1"):ST_CRYSTAL_DEFAULT;
+            std::fill(colors,colors+MAX_BLADES,savedRGB);
+            trap->Cvar_Set(SWB_JAStyle(saber),va("%d",(int)trap->Cvar_VariableValue(saber?"st_jaStyle2":"st_jaStyle1")));
+        }
+		char normalized[ST_CRYSTAL_TEXT_SIZE];
+		ST_CrystalFormat(colors, normalized);
+		trap->Cvar_Set(stCrystalDrafts[saber], normalized);
+	}
+	trap->Cvar_Set(ST_WHITE_CORE_DRAFT, trap->Cvar_VariableValue(ST_WHITE_CORE_CVAR) != 0 ? "1" : "0");
 	SWB_Read(swb.saved);
 	const char *primary = swb.saved[0];
 	bool staff = false;
@@ -126,7 +160,11 @@ static bool SWB_Track(const rectDef_t &rect, SWB_Action action, int value = 0)
 
 static void SWB_Text(const rectDef_t &r, const char *label, float scale, const float *color, bool center = false)
 {
-	float width = RUI_Width(label, scale);
+	if(themeClassic){
+        RUI_ButtonLabel(r.x,r.y,r.w,r.h,scale,label,color,center?ITEM_ALIGN_CENTER:ITEM_ALIGN_LEFT,5);
+        return;
+    }
+    float width = RUI_Width(label, scale);
 	if (width > r.w - 10) {
 		scale *= (r.w - 10) / width;
 		width = r.w - 10;
@@ -134,11 +172,19 @@ static void SWB_Text(const rectDef_t &r, const char *label, float scale, const f
 	RUI_Text(center ? r.x + (r.w - width) / 2 : r.x + 5, r.y + 5, scale, label, color);
 }
 
+static bool SWB_Locked(SWB_Action action,int value) {
+    if(SWB_JA(true) && (action==SWB_Channel || action==SWB_Hex || action==SWB_ResetRgb ||
+        action==SWB_WhiteCore || (action==SWB_Color && value==6)))return false;
+    return ST_IsPersonalFrontend() && (action==SWB_Hand || action==SWB_Stances || action==SWB_Combat ||
+        action==SWB_Channel || action==SWB_Hex || action==SWB_ResetRgb || action==SWB_WhiteCore ||
+        action==SWB_Blade || (action==SWB_Color && value>=6));
+}
 static void SWB_Button(const rectDef_t &r, const char *label, SWB_Action action, int value = 0, bool selected = false)
 {
 	const bool focus = SWB_Track(r, action, value);
 	RUI_Control(r.x, r.y, r.w, r.h, "button", selected, focus);
-	SWB_Text(r, label, .66f, focus || selected ? ruCyan : ruWhite, true);
+	RUI_ButtonLabel(r.x, r.y, r.w, r.h, .66f, label,
+		SWB_Locked(action,value) ? scuMuted : themeClassic ? (focus || selected ? colorWhite : classicGold) : focus || selected ? ruCyan : ruWhite);
 }
 
 static void SWB_DrawSaber(menuDef_t *menu, int slot, int family, float distance)
@@ -242,31 +288,7 @@ static void SWB_DrawHilts()
 	}
 }
 
-static const struct {
-	const char *name;
-	vec4_t rgb;
-} swbColors[] = {
-	{"blue", {.14f, .45f, 1.f, 1.f}}, {"green", {.15f, .95f, .33f, 1.f}},
-	{"orange", {1.f, .48f, .09f, 1.f}}, {"purple", {.71f, .24f, 1.f, 1.f}},
-	{"yellow", {1.f, .83f, .14f, 1.f}}, {"red", {1.f, .14f, .19f, 1.f}}
-};
-
-static void SWB_DrawCrystals()
-{
-	const char *color = UI_Cvar_VariableString(swb.second ? "ui_saber2_color" : "ui_saber_color");
-	for (int i = 0; i < 6; ++i) {
-		const rectDef_t r = {440.f + (i % 3) * 56, 149.f + (i / 3) * 54, 48, 44};
-		const bool focus = SWB_Track(r, SWB_Color, i);
-		const bool active = LUI_Name(color, swbColors[i].name);
-		RUI_Control(r.x, r.y, r.w, r.h, "field", active, focus);
-		const vec4_t &rgb = swbColors[i].rgb;
-		UI_FillRect(r.x + 11, r.y + 10, 26, 8, rgb);
-		char name[8];
-		Q_strncpyz(name, swbColors[i].name, sizeof(name));
-		name[0] = toupper((unsigned char)name[0]);
-		SWB_Text({r.x, r.y + 20, r.w, 20}, name, .57f, active || focus ? ruCyan : ruWhite, true);
-	}
-}
+#include "ui_st_crystal_controls.inc"
 
 static bool SWB_Paint()
 {
@@ -280,8 +302,9 @@ static bool SWB_Paint()
 	swbControls.clear();
 	const vec4_t solid = {.009f, .024f, .039f, 1.f};
 	const vec4_t shade = {.003f, .013f, .021f, .80f};
-	UI_FillRect(0, 0, 640, 480, RUI_Connected() ? shade : solid);
-	LUI_Frame();
+	if(themeClassic)RUI_ClassicPanel(0,0,640,480);else UI_FillRect(0,0,640,480,RUI_Connected()?shade:solid);
+	if(themeClassic)UI_DrawHandlePic(0,20,640,48,trap->R_RegisterShaderNoMip("gfx/menus/menu_blendbox"));
+	else LUI_Frame();
 
 	SWB_Text({150, 29, 340, 31}, "Saber workbench", 1.25f, ruCyan, true);
 	SWB_Button({24, 34, 83, 23}, "< Profile", SWB_Back);
@@ -291,16 +314,16 @@ static bool SWB_Paint()
 	SWB_Button({100, 81, 94, 24}, "Dual sabers", SWB_Family, 1, family == 1);
 	SWB_Button({200, 81, 66, 24}, "Staff", SWB_Family, 2, family == 2);
 
-	SMUI_Image("gfx/st_workbench/bench.png", swbStage.x, swbStage.y, swbStage.w, swbStage.h);
+	if(themeClassic)RUI_ClassicPanel(swbStage.x,swbStage.y,swbStage.w,swbStage.h);
+	else SMUI_Image("gfx/st_workbench/bench.png", swbStage.x, swbStage.y, swbStage.w, swbStage.h);
 	_UI_DrawRect(swbStage.x, swbStage.y, swbStage.w, swbStage.h, .65f, ruCyan);
 	if (!SWI_Active(menu))
 		SWB_DrawScene(menu);
 	SWB_Button({33, 348, 81, 23}, swb.dark ? "Blade off" : "Blade on", SWB_Ignite);
-	SWB_Button({119, 348, 88, 23}, "Inspect hilt", SWB_Inspect);
+	SWB_Button({119, 348, 88, 23}, "Inspect", SWB_Inspect);
 	SWB_Text({267, 348, 51, 23}, "Angle", .65f, ruWhite);
 	const bool angleFocus = SWB_Track(swbAngle, SWB_Angle);
-	UI_FillRect(323, 359, 86, 2, ruWhite);
-	UI_FillRect(322 + 86 * (swb.angle + 25) / 50.f, 354, 6, 12, angleFocus ? ruCyan : ruGold);
+	SWB_DrawSlider(323, 360, 86, (swb.angle + 25.f) / 50.f, ruGold, angleFocus);
 
 	SWB_Button({437, 81, 82, 24}, "Hilt", SWB_Editor, 0, !swb.crystal);
 	SWB_Button({525, 81, 89, 24}, "Crystal", SWB_Editor, 1, swb.crystal);
@@ -328,10 +351,22 @@ static bool SWB_Paint()
 
 static void SWB_Return(menuDef_t *menu, bool apply)
 {
-	if (apply)
+	if (apply) {
 		UI_UpdateSaberCvars();
-	else
+        if(SWB_JA(true))for(int i=0;i<2;++i){
+            int colors[MAX_BLADES];
+            ST_CrystalParse(UI_Cvar_VariableString(stCrystalDrafts[i]),colors);
+            trap->Cvar_Set(i?"st_jaRGB2":"st_jaRGB1",va("%d",colors[0]));
+            trap->Cvar_Set(i?"st_jaStyle2":"st_jaStyle1",UI_Cvar_VariableString(SWB_JAStyle(i)));
+        }
+        if(!ST_IsPersonalFrontend()){
+		for (int saber = 0; saber < 2; ++saber)
+			trap->Cvar_Set(stCrystalCvars[saber], UI_Cvar_VariableString(stCrystalDrafts[saber]));
+		trap->Cvar_Set(ST_WHITE_CORE_CVAR, UI_Cvar_VariableString(ST_WHITE_CORE_DRAFT));
+        }
+	} else {
 		SWB_Restore(swb.saved);
+	}
 	const bool game = LUI_Name(menu->window.name, "ingame_saber");
 	Menus_CloseByName(menu->window.name);
 	Menus_ActivateByName(game ? "ingame_player" : "playerMenu");
@@ -352,6 +387,7 @@ static void SWB_ChangeFamily(int family)
 	if (family == 1)
 		UI_UpdateSaberHilt(qtrue);
 	swb.second = false;
+	swb.blade = 0;
 	SWB_Filter();
 }
 
@@ -363,23 +399,47 @@ static void SWB_SetAngle()
 static void SWB_Activate(menuDef_t *menu, const SWB_Control &control)
 {
 	swb.searching = false;
-	switch (control.action) {
+	swb.hexEditing = false;
+	if(SWB_Locked(control.action,control.value)){
+        if(SWB_JA() && !SWB_JA(true) && (control.action==SWB_Channel || control.action==SWB_Hex ||
+            control.action==SWB_ResetRgb || control.action==SWB_WhiteCore || (control.action==SWB_Color && control.value==6)))
+            UI_PersonalNotice("RGB sabers are disabled by this JA+ server.");
+        else UI_RequiresTrials();
+        return;
+    }
+    switch (control.action) {
 	case SWB_Back: SWB_Return(menu, false); break;
 	case SWB_Apply: SWB_Return(menu, true); break;
-	case SWB_Cancel: SWB_Restore(swb.saved); swb.second = false; SWB_Filter(); break;
+	case SWB_Cancel: SWB_Restore(swb.saved); swb.second = false; swb.blade = 0; SWB_Filter(); break;
 	case SWB_Family: SWB_ChangeFamily(control.value); break;
 	case SWB_Editor: swb.crystal = control.value != 0; break;
-	case SWB_Slot: swb.second = control.value != 0; break;
+	case SWB_Slot: swb.second = control.value != 0; swb.blade = 0; break;
 	case SWB_Search: swb.searching = true; break;
 	case SWB_Hilt: {
 		const bool staff = SWB_FamilyIndex() == 2;
 		const char *name = staff ? saberStaffHiltInfo[control.value] : saberSingleHiltInfo[control.value];
 		trap->Cvar_Set(swb.second ? "ui_saber2" : "ui_saber", name);
 		UI_UpdateSaberHilt(swb.second ? qtrue : qfalse);
+		swb.blade = 0;
 		break;
 	}
-	case SWB_Color:
-		trap->Cvar_Set(swb.second ? "ui_saber2_color" : "ui_saber_color", swbColors[control.value].name);
+	case SWB_Color: SWB_SetPreset(control.value); break;
+	case SWB_Blade: {
+		const int count = SWB_BladeCount();
+		swb.blade = (swb.blade + count + control.value) % count;
+		break;
+	}
+	case SWB_Channel: SWB_SetChannel(control.value, (ST_CrystalChannel(SWB_CurrentRgb(), control.value) + 5) % 256); break;
+	case SWB_Hex: swb.hexEditing = true; swb.hex[0] = '\0'; break;
+	case SWB_ResetRgb: SWB_StoreRgb(ST_CRYSTAL_DEFAULT, false); break;
+	case SWB_WhiteCore:
+        if(SWB_JA(true)){
+            int style=(int)trap->Cvar_VariableValue(SWB_JAStyle(swb.second));
+            trap->Cvar_Set(SWB_JAStyle(swb.second),va("%d",style<6 || style>=10?6:style+1));
+            SWB_StoreRgb(SWB_CurrentRgb(),true);
+            break;
+        }
+		trap->Cvar_Set(ST_WHITE_CORE_DRAFT, trap->Cvar_VariableValue(ST_WHITE_CORE_DRAFT) != 0 ? "0" : "1");
 		break;
 	case SWB_Ignite: swb.dark = !swb.dark; break;
 	case SWB_Inspect: swb.dark = false; swi.menu = menu; swi.second = swb.second; SWI_ResetView(); break;
@@ -406,8 +466,12 @@ static bool SWB_Mouse()
 {
 	if (!SWI_Menu(Menu_GetFocused()))
 		return false;
+	if (swb.menu != Menu_GetFocused())
+		return true;
 	if (swb.angleDrag)
 		SWB_SetAngle();
+	if (swb.channelDrag >= 0)
+		SWB_DragChannel(swb.channelDrag);
 	if (swb.scrollDrag) {
 		const float travel = swbList.h - SWB_ThumbHeight();
 		const float p = Com_Clamp(0, 1, (uiInfo.uiDC.cursory - swbList.y - swb.scrollGrab) / std::max(1.f, travel));
@@ -422,11 +486,14 @@ static bool SWB_Key(int key, qboolean down)
 	if (!SWI_Menu(menu))
 		return false;
 	if (!down) {
-		if (key == A_MOUSE1)
+		if (key == A_MOUSE1) {
 			swb.angleDrag = swb.scrollDrag = false;
+			swb.channelDrag = -1;
+		}
 		return true;
 	}
 	SWB_Start(menu);
+	if (SWB_HexKey(key)) return true;
 	if (key == A_ESCAPE || key == A_JOY1) {
 		if (swb.searching)
 			swb.searching = false;
@@ -447,6 +514,7 @@ static bool SWB_Key(int key, qboolean down)
 		SWB_Filter();
 	} else if (key == A_MOUSE1) {
 		swb.searching = false;
+		swb.hexEditing = false;
 		if (!swb.crystal && SWB_MaxScroll() && SWI_Hover({607, swbList.y, 11, swbList.h})) {
 			const rectDef_t thumb = SWB_Thumb();
 			swb.scrollGrab = SWI_Hover(thumb) ? uiInfo.uiDC.cursory - thumb.y : thumb.h / 2;
@@ -459,8 +527,12 @@ static bool SWB_Key(int key, qboolean down)
 					if (control.action == SWB_Angle) {
 						swb.angleDrag = true;
 						SWB_SetAngle();
-					} else
+					} else if (control.action == SWB_Channel) {
+						swb.channelDrag = control.value;
+						SWB_DragChannel(control.value);
+					} else {
 						SWB_Activate(menu, control);
+					}
 					break;
 				}
 		}
@@ -468,6 +540,11 @@ static bool SWB_Key(int key, qboolean down)
 		key == A_PAGE_UP || key == A_PAGE_DOWN)) {
 		const int step = key == A_MWHEELUP ? -2 : key == A_MWHEELDOWN ? 2 : key == A_PAGE_UP ? -swbRows : swbRows;
 		swb.scroll = std::max(0, std::min(swb.scroll + step, SWB_MaxScroll()));
+	} else if ((key == A_CURSOR_LEFT || key == A_CURSOR_RIGHT || key == A_JOY13 || key == A_JOY14) &&
+		swb.focus >= 0 && swb.focus < (int)swbControls.size() && swbControls[swb.focus].action == SWB_Channel) {
+		const int channel = swbControls[swb.focus].value;
+		const int step = key == A_CURSOR_LEFT || key == A_JOY13 ? -5 : 5;
+		SWB_SetChannel(channel, ST_CrystalChannel(SWB_CurrentRgb(), channel) + step);
 	} else if ((key == A_ENTER || key == A_JOY0) && swb.searching) {
 		swb.searching = false;
 	} else if ((key == A_ENTER || key == A_JOY0) && swb.focus >= 0 && swb.focus < (int)swbControls.size()) {

@@ -6,7 +6,7 @@ static void SSUI_Field(float x,float y,float w,const char* text,int id,int field
  if(editing&&((uiInfo.uiDC.realTime/400)&1)){char caret[2048];Q_strncpyz(caret,ssui.edit,sizeof(caret));caret[ssui.caret]=0;float cx=x+5+RUI_Width(caret,.56f);if(cx<x+w-5)UI_FillRect(cx,y+4,1,14,scuCyan);}
 }
 static std::string SSUI_Value(int i,stcReply_t r){
- if(!Q_stricmp(ssSettings[i].name,"r_mode")&&!strcmp(r.text,"-1")){auto w=SSUI_Call(101,2),h=SSUI_Call(101,3);return std::string(w.text)+" x "+h.text;}
+ if(!strcmp(ssSettings[i].name,"r_mode"))return stvideo::label(stvideo::current(r.text));
  char choices[4096];SSUI_Choices(i,choices,sizeof(choices));char* p=choices;
  while(*p){char* end=strchr(p,'|');if(end)*end=0;char* eq=strchr(p,'=');if(eq){*eq=0;if(!strcmp(p,r.text))return eq+1;}if(!end)break;p=end+1;}
  return r.text;
@@ -57,16 +57,20 @@ static void SSUI_DrawSettings(){
  if(ssui.tab==0){SCUI_Button(20,181,100,22,"Performance",2910,0,0,qfalse);SCUI_Button(126,181,100,22,"Balanced",2911,0,0,qfalse);SCUI_Button(232,181,100,22,"Quality",2912,0,0,qfalse);SCUI_Button(510,181,98,22,"Driver info",2906,0,0,qfalse);}
  for(auto& g:groups){float gy=g.second-ssui.scroll;if(gy>=top&&gy+22<=bottom){if(g.first=="Advanced video")SCUI_Button(20,gy,588,22,ssui.advanced?"-  Advanced video":"+  Advanced video",2907,0,0,qfalse);else SCUI_Text(24,gy+4,.62f,g.first.c_str(),scuMuted);}}
  int col=0;std::string previous;
- const bool chatPreview=ssui.tab==2&&ssui.scroll<110;
+ float chatTop=bottom,chatBottom=top;
  for(int i:rows){
   if(previous!=ssSettings[i].group){previous=ssSettings[i].group;col=0;}
   const float ry=ssui.itemY[i]-ssui.scroll;
   const bool chat=SSUI_ChatSetting(i);
   const int column=chat?0:col%columns;
-  if(ry>=top&&ry+rowHeight-2<=bottom&&!(chatPreview&&column))SSUI_Setting(20+column*302,ry,i,compact);
+  if(chat){
+   chatTop=std::min(chatTop,std::max(top,ry-20));
+   chatBottom=std::max(chatBottom,std::min(bottom,ry+rowHeight));
+  }
+  if(ry>=top&&ry+rowHeight-2<=bottom)SSUI_Setting(20+column*302,ry,i,compact);
   ++col;
  }
- if(chatPreview)SSUI_ChatPreview();
+ if(chatBottom-chatTop>=rowHeight-2)SSUI_ChatPreview(chatTop,chatBottom);
  SSUI_Scrollbar(top,bottom,compact?259.f:611.f);
  if(compact)UI_FillRect(273,183,1,245,scuLine);
  if(ssui.tab==5){
@@ -91,7 +95,9 @@ static void SSUI_DrawConfigs(){
  if(!count)SCUI_Text(24,218,.6f,"No saved personal configs.",scuMuted);SSUI_Scrollbar(207,405);
 }
 static void SSUI_DrawModal(){
- if(!ssui.modal)return;scui.hitsCount=0;UI_FillRect(45,135,550,288,scuInk);ssui.scrollbar.dragging=false;
+ if(!ssui.modal)return;scui.hitsCount=0;ssui.scrollbar.dragging=false;
+ if(ssui.modal==stvideo::modal){stvideo::draw();return;}
+ UI_FillRect(45,135,550,288,scuInk);
  const char* title=ssui.modal==1?"Discard pending changes?":ssui.modal==2?"Reset this tab?":ssui.modal==3?"Replace saved config?":ssui.modal==4?"Replace pending config edits?":ssui.modal==6?"Keep display changes?":ssui.modal==7?"Installed mods":ssui.modal==9?"Switch mod?":"Driver information";
  SCUI_Text(65,152,.78f,title,scuCyan);
  if(ssui.modal==6){auto state=SSUI_Call(106);char msg[100];Com_sprintf(msg,sizeof(msg),"Reverting in %d seconds.",state.a);SCUI_Text(65,192,.62f,msg,scuText);SCUI_Button(65,373,130,26,"Revert",3202,0,0,qfalse);SCUI_Button(425,373,150,26,"Keep changes",3201,0,0,qtrue);return;}
@@ -115,7 +121,7 @@ static void SSUI_Draw(){
  if(display.b)ssui.modal=6;else if(ssui.modal==6)ssui.modal=0;
  SSUI_Call(115,SSUI_CameraView());
  scui.hitsCount=0;scui.focus=ssui.focus;ssui.scrollbar.visible=false;RUI_Shell();
- if(!SSUI_Ingame()){const char* nav[]={"Play","Profile","Controls","Setup"};for(int i=0;i<4;++i){float x=211+i*67;vec4_t color;MSUI_Color(color,i==3,SCUI_Over(x,17,64,26)||(!scui.pointerMode&&ssui.focus==3300+i));SCUI_Text(x+4,23,.67f,nav[i],color);if(i!=3)SCUI_Hit(x,17,64,26,3300+i,i,0);else RUI_Control(x,42,62,2,"tab",true,false);}}
+ if(!SSUI_Ingame()){const char* nav[]={"Play","Profile","Controls","Setup"};for(int i=0;i<4;++i){float x=211+i*67;vec4_t color;bool focus=SCUI_Over(x,17,64,26)||(!scui.pointerMode&&ssui.focus==3300+i);if(themeClassic)RUI_ClassicControl(x,17,64,26,i==3||focus);MSUI_Color(color,i==3,focus);SCUI_Text(x+4,23,.67f,nav[i],color);if(i!=3)SCUI_Hit(x,17,64,26,3300+i,i,0);else RUI_Control(x,42,62,2,"tab",true,false);}}
  SCUI_Text(35,72,1.18f,ssui.manager?"Saved Configs":"Setup",scuText);
  if(!ssui.manager){float x=20;const float widths[]={64,64,82,100,82,93,73};for(int i=0;i<SSUI_TabCount;++i){SCUI_Button(x,119,widths[i],23,ssTabs[i],2000+i,i,0,ssui.tab==i);x+=widths[i]+6;}SSUI_Field(20,151,600,ssui.search[0]?ssui.search:"Search Setup settings or console names...",2100,2);if(ssui.search[0])SSUI_DrawSearch();else SSUI_DrawSettings();}
  else SSUI_DrawConfigs();

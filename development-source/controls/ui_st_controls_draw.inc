@@ -74,7 +74,7 @@ static void SCUI_Draw(void){
  scui.hitsCount=0;scui.scrollbar.visible=false;RUI_Shell();
  if(!Q_stricmp(scui.menu,"controlsMenu")){
   const char* nav[]={"Play","Profile","Controls","Setup"};
-  for(i=0;i<4;++i){float x=211+i*67;vec4_t color;MSUI_Color(color,i==2,SCUI_Over(x,17,64,26)||(!scui.pointerMode&&scui.focus==1800+i));SCUI_Fit(x+4,23,60,.67f,nav[i],color);SCUI_Hit(x,17,64,26,1800+i,i,0);if(i==2)RUI_Control(x,42,62,2,"tab",true,false);}
+  for(i=0;i<4;++i){float x=211+i*67;vec4_t color;bool focus=SCUI_Over(x,17,64,26)||(!scui.pointerMode&&scui.focus==1800+i);if(themeClassic)RUI_ClassicControl(x,17,64,26,i==2||focus);MSUI_Color(color,i==2,focus);SCUI_Fit(x+4,23,60,.67f,nav[i],color);SCUI_Hit(x,17,64,26,1800+i,i,0);if(i==2)RUI_Control(x,42,62,2,"tab",true,false);}
  }
  SCUI_Text(35,72,1.18f,"Controls",scuText);
  SCUI_Text(35,99,.52f,"Fine-tune input settings without typing console commands.",scuMuted);
@@ -82,7 +82,8 @@ static void SCUI_Draw(void){
  scope=scui.tab==0?STC_ACTIONS:scui.tab==1?STC_BINDLIST:scui.tab==2?STC_SERVER:scui.tab==6?STC_CONFIGS:scui.tab==4&&scui.cat==99?STC_PAD:STC_SETTINGS;
  if(scui.tab==0){left=153;width=467;for(i=0;i<7;++i)SCUI_Button(20,183+i*27,120,23,scuCats[i],200+i,i,0,scui.cat==i);}
  if(scope==STC_ACTIONS||scope==STC_BINDLIST||scope==STC_SERVER||scui.tab==5)
-  SCUI_Field(left,152,width,scui.search[0]?scui.search:scope==STC_BINDLIST?"Search current keys or commands...":scui.tab==5?"Search input settings or console names...":"Search actions...",10,0,NULL);
+  SCUI_Field(left,152,scope==STC_SERVER?width-134:width,scui.search[0]?scui.search:scope==STC_BINDLIST?"Search current keys or commands...":scui.tab==5?"Search input settings or console names...":"Search actions...",10,0,NULL);
+ if(scope==STC_SERVER)SCUI_Button(left+width-128,152,128,21,"Open Management",2810,0,0,qfalse);
  if(scope==STC_SETTINGS){
   const char* group=scui.tab==3?"Mouse":scui.tab==4?"Controller":"Advanced";
   r=SCUI_Row(scope,-1,group);count=r.count;scui.page=0;

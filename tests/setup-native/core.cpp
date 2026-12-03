@@ -1,7 +1,17 @@
 #include "st_setup_core.h"
+#include "../../development-source/compatibility/st_splash.h"
 #include <cassert>
 #include <iostream>
 int main(){
+ STSplashRect title;
+ int stock=1,wide=2;
+ auto stockOnly=[&](const char* path){return !strcmp(path,"menu/splash") ? &stock : nullptr;};
+ auto both=[&](const char* path){return !strcmp(path,"menu/splash_16_9") ? &wide : &stock;};
+ assert(ST_SplashImage(1920,1080,stockOnly,title)==&stock);
+ assert(title.x==240 && title.y==0 && title.w==1440 && title.h==1080);
+ assert(ST_SplashImage(5760,1080,both,title)==&wide);
+ assert(title.x==1920 && title.y==0 && title.w==1920 && title.h==1080);
+ assert(ST_SplashImage(1024,768,both,title)==&stock && title.x==0 && title.w==1024);
  assert(ss::number("0.125",0,1,false,"0"));
  assert(!ss::number("nan",0,1,false,"0"));
  assert(!ss::number("1;quit",0,1,false,"0"));

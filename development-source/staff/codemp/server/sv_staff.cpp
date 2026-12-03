@@ -1,5 +1,9 @@
 #include "server.h"
 #include "sv_staff.h"
+#include <algorithm>
+#include <iterator>
+#include <cctype>
+extern char **FS_ListFilteredFiles(const char*,const char*,char*,int*);
 #include "../staff/st_staff_wire.h"
 #include <memory>
 #include <cstring>
@@ -33,6 +37,8 @@ void PrintAction(const STVerifiedAction& action,bool ok){
  case ST_CMD_ADD:name="add staff";break;
  case ST_CMD_ROLE:name="change role";break;
  case ST_CMD_REMOVE:name="remove staff";break;
+ case ST_CMD_FREEZE_TOGGLE:name="toggle aimed freeze";break;
+ case ST_CMD_GHOST_TOGGLE:name="toggle ghost";break;
  case ST_CMD_FREEZE:name="freeze";break;
  case ST_CMD_UNFREEZE:name="unfreeze";break;
  case ST_CMD_GHOST_ON:name="ghost on";break;
@@ -40,14 +46,17 @@ void PrintAction(const STVerifiedAction& action,bool ok){
  case ST_CMD_SUMMON:name="summon";break;
  case ST_CMD_TRAVEL_PLAYER:case ST_CMD_TRAVEL_COORDS:case ST_CMD_TRAVEL_SERVER:name="travel";break;
  case ST_CMD_LOGOUT:name="logout";break;
+ case ST_CMD_MATCH:if(!strcmp(action.args[0],"maps"))return;name=action.args[0];break;
  case ST_CMD_TOURNAMENT:name="tournament";break;
  default:return; // Read-only queries and target lookups do not need a second console line.
  }
  Com_Printf("Staff action: %s #%d | %s | %s\n",st::RoleName((st::Role)action.role),action.actorSlot,name,ok?"allowed":"denied");
 }
+#include "sv_staff_match.inc"
 std::string Run(const STVerifiedAction& a,bool& ok){
  ok=false;const std::string actor=a.account;
  switch(a.command){
+ case ST_CMD_MATCH:return ManageMatch(a,ok);
  case ST_CMD_WHOAMI:ok=true;return st::RoleName((st::Role)a.role);
  case ST_CMD_LIST:{ok=true;std::string out;for(auto row:store.List()){if(!row.enabled)continue;std::string entry=row.label+" ["+st::RoleName(row.role)+"] "+row.id+"; ";if(out.size()+entry.size()>325){out+="... use server console for full roster";break;}out+=entry;}return out.empty()?"No staff accounts":out;}
  case ST_CMD_ADD:case ST_CMD_ROLE:case ST_CMD_REMOVE:{auto old=store.Get(a.args[0]);st::Role role=a.command==ST_CMD_REMOVE?st::Role::None:ParseRole(a.args[1]);if(a.command!=ST_CMD_REMOVE&&role==st::Role::None)return "Choose admin or moderator";

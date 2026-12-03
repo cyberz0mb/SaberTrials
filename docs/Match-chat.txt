@@ -1,0 +1,15 @@
+Saber Trials 1.20 | Match chat and Discord direct messages
+
+Press Enter during a match to type in the HUD chat box. Your character stops responding to gameplay input while you type. The match continues, and other players can see the typing bubble. Enter sends game chat. Escape closes it. Each channel opens its own message history and draft. Tab or the channel button next to the input switches pages. Shift with the channel key cycles backward. Open Chat returns to your last page. Times are shown in local time. Drag the scrollbar, click its track, or use the mouse wheel or Page Up and Page Down. Click the paper plane or press Enter to send to the displayed channel. You can change Open Chat and Cycle Chat Channel under Controls > Communication.
+
+Sending a message keeps you in the same chat with an empty input. Press Escape to resume playing. While chat is closed, new messages from other players appear with a colored channel label and gradually fade. Open the matching channel to read back or reply. Your own messages stay in history without triggering a notification.
+
+Choose Chat appearance in Setup > Interface. Match Menu Theme follows your menu choice. Classic JKA shows plain messages during play. Opening chat displays the channels on an indigo bar with the active channel in gold. Click a channel or use your channel key to switch. Saber Trials uses the illuminated frame while typing.
+
+In the Classic menus, Profile opens your player editor. For an unfamiliar setting or command, open Setup > Interface > Find commands and settings. Search by name or words like "team health", select a result to read its console syntax, or use st_find <words> in the console. The Keyboard button opens the on-screen keyboard for a search.
+
+Public is green, Team is cyan, Private is pink, Clan is orange and Discord is white. Your chat color preference overrides your outgoing text color. Discord formatting stays local to the game.
+
+For Private, click the arrows beside the recipient or use Up and Down. Clan chat requires a server that enables it and assigns your verified account to a clan.
+
+For Discord, sign in to your Saber Trials profile, open the Discord tab and select Connect Discord. Approve the request in Discord. Pick a Discord friend using the arrows, type a message and press Enter. Both people should have linked their Discord accounts and played Saber Trials when testing conversation history. Discord controls access to recent messages and message delivery. See https://docs.discord.com/developers/discord-social-sdk/development-guides/sending-direct-messages

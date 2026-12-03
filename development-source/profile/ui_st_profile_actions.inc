@@ -1,4 +1,5 @@
 /* Profile edits are staged; existing navigation/team scripts remain native. */
+#include "st_join_ui.inc"
 static bool SPUI_TeamGame(){char info[MAX_INFO_STRING];trap->GetConfigString(CS_SERVERINFO,info,sizeof(info));return atoi(Info_ValueForKey(info,"g_gametype"))>=GT_TEAM;}
 static bool SPUI_ForceAvailable(){if(!spui.wide)return false;char info[MAX_INFO_STRING];trap->GetConfigString(CS_SERVERINFO,info,sizeof(info));int gametype=atoi(Info_ValueForKey(info,"g_gametype"));return gametype!=GT_HOLOCRON&&gametype!=GT_JEDIMASTER&&!UI_AllForceDisabled(atoi(Info_ValueForKey(info,"g_forcePowerDisable")))&&!(UI_TrueJediEnabled()&&uiJediNonJedi==FORCE_NONJEDI);}
 static void SPUI_Cancel(){spui.draft.cancel();spui.field=0;spui.status.clear();SPUI_SyncSelection();}
@@ -23,6 +24,15 @@ static bool SPUI_Appearance(int appearance){
 }
 static void SPUI_Navigate(int destination){
  menuDef_t* menu=Menu_GetFocused();if(!menu)return;spui.field=0;spui.modal=0;spui.active=false;
+ if((destination>=600 && destination<600+ST_TFFA_MAX_TEAMS)||destination==512||destination==513){
+  int slot=destination==512?-1:destination==513?-2:destination-600;
+  if(slot>=ST_JoinCount()){spui.active=true;spui.modal=2;spui.focus=1011;return;}
+  if(itemDef_t* join=Menu_FindItemByName(menu,"sp_action_join")){
+   Item_RunScript(join,"uiScript setForce none ;");
+   if(ST_JoinExecute(slot))Item_RunScript(join,"play sound/interface/button1 ; uiScript closeingame ;");
+  }
+  return;
+ }
  const char* action=destination==510?"sp_action_saber":destination==511?"sp_action_force":destination==421?"sp_action_custom":destination==512?"sp_action_join":destination==513?"sp_action_spectate":destination==514?"sp_action_red":destination==515?"sp_action_blue":NULL;
  if(action){
   itemDef_t* item=Menu_FindItemByName(menu,action);
@@ -70,8 +80,16 @@ static void SPUI_Click(int id,int arg){
   // Role changes are an explicit native action, independent of Profile Apply.
   float special=0;UI_OwnerDrawHandleKey(UI_JEDI_NONJEDI,0,&special,A_MOUSE1);
  }
- else if(id==512){spui.modal=2;spui.focus=SPUI_TeamGame()?1011:1010;spui.hits.clear();}
- else if(id>=1010&&id<=1013){if((id==1010&&SPUI_TeamGame())||((id==1011||id==1012)&&!SPUI_TeamGame()))return;spui.modal=0;SPUI_RequestNavigation(id==1010?512:id==1011?514:id==1012?515:513);}
+ else if(id==512){spui.modal=2;spui.focus=ST_JoinCount()?1011:1013;spui.hits.clear();}
+ else if(id==1011 && spui.modal==2 && ST_JoinCount()){
+  spui.modal=3;spui.focus=1020;spui.hits.clear();
+ }
+ else if(id>=1020 && id<1020+ST_JoinCount() && spui.modal==3){
+  spui.hits.clear();SPUI_RequestNavigation(600+id-1020);
+ }
+ else if((id==1010 || id==1013) && spui.modal==2){
+  spui.hits.clear();SPUI_RequestNavigation(id==1010?512:513);
+ }
  else if(id==1000){if(SPUI_Apply())SPUI_Navigate(spui.destination);}
  else if(id==1001){SPUI_Cancel();SPUI_Navigate(spui.destination);}
  else if(id==1002){spui.focus=spui.modal==2?512:500;spui.modal=0;}

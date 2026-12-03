@@ -30,6 +30,7 @@ toggle(1,'Playback','s_UseOpenAL','OpenAL')
 add(1,'Playback','s_language','Voice language',2,choices='english=English|francais=French|deutsch=German|espanol=Spanish',restart=2)
 for name,label in [('cg_chatBeep','Chat sound'),('cg_teamChatBeep','Team chat sound'),('cg_jumpSounds','Jump sounds')]:
  toggle(1,'Game sounds',name,label)
+add(2,'Chat','st_chatAppearance','Chat appearance',2,0,2,choices='0=Match Menu Theme|1=Classic JKA|2=Saber Trials',help='Choose the look of match chat independently of the server gameplay.')
 add(2,'Chat','st_chatSize','Chat box size (%)',3,75,125,help='Scales the panel and text together.')
 add(2,'Chat','st_chatWidth','Chat box width (%)',3,24,68,help='Adjusts the width across the screen.')
 add(2,'Chat','st_chatHeight','Chat box height (%)',3,12,36,help='Adjusts how many chat lines fit.')
@@ -50,6 +51,7 @@ toggle(2,'HUD','cg_drawStatus','Health and ammo')
 toggle(2,'HUD','cg_drawTimer','Match timer')
 add(2,'Portraits','st_portraitMode','Portrait',2,choices='0=Off|1=Live|2=Static')
 add(2,'Portraits','st_portraitTarget','Subject',2,choices='0=Leader|1=Your character|2=Opponent')
+add(2,'Portraits','st_portraitPosition','Portrait position',2,choices='0=Top right|1=Bottom center')
 add(2,'Portraits','st_portraitSize','Portrait size',3,48,144)
 toggle(2,'Portraits','st_portraitDamage','Damage reactions')
 add(2,'Crosshair and interface','cg_drawCrosshair','Crosshair',0,0,9)
@@ -57,7 +59,7 @@ toggle(2,'Crosshair and interface','cg_drawCrosshairNames','Target names')
 toggle(2,'Crosshair and interface','cg_dynamicCrosshair','Dynamic crosshair')
 toggle(2,'Crosshair and interface','cg_dynamicCrosshairPrecision','Precise crosshair trace')
 toggle(2,'Crosshair and interface','cg_drawVehLeadIndicator','Vehicle lead indicator')
-add(2,'Crosshair and interface','cg_drawTeamOverlay','Team overlay',2,choices='0=Off|1=Top right|2=Bottom right|3=Bottom left')
+add(2,'HUD','cg_drawTeamOverlay','Teammate health and shields',2,help='Show the health and shields reported for your team.',choices='0=Off|1=Top right|2=Bottom right|3=Bottom left')
 toggle(2,'Crosshair and interface','st_notifications','Status notifications')
 toggle(2,'Console','st_consoleOverlay','Console overlay')
 add(2,'Console','con_opacity','Console opacity',3,0,1)
@@ -112,11 +114,14 @@ def main():
      if key not in owners:owners[key]=(v,flags.strip(),rel,text[:m.start()].count('\n')+1)
  for r in rows:
   owner=owners.get(r['name'].lower())
+  if r['name']=='st_chatAppearance':
+   path=ROOT/'development-source/chat/cl_focus_chat.inc'
+   owner=('0','CVAR_ARCHIVE',path.relative_to(ROOT).as_posix(),next(i for i,line in enumerate(path.read_text().splitlines(),1) if 'Cvar_Get("st_chatAppearance"' in line))
   if r['name'].startswith('st_translate'):
    path=ROOT/'development-source/translator/cl_st_translation.inc'
    text=path.read_text();match=re.search(r'Cvar_Get\("'+r['name']+r'","([^"]*)",([^\)]+)',text)
    owner=(match[1],match[2].strip(),path.relative_to(ROOT).as_posix(),text[:match.start()].count('\n')+1)
-  if r['name'] in ('cg_drawRadar','cg_thirdPersonCameraDamp','st_cameraShoulder','cg_teamColorSkins','cg_teamColorSabers','st_chatSize','st_chatWidth','st_chatHeight','st_chatOpacity'):
+  if r['name'] in ('st_portraitPosition','cg_drawRadar','cg_thirdPersonCameraDamp','st_cameraShoulder','cg_teamColorSkins','cg_teamColorSabers','st_chatSize','st_chatWidth','st_chatHeight','st_chatOpacity'):
    path=ROOT/'development-source/client-game/codemp/cgame/cg_xcvar.h'
    text=path.read_text()
    match=re.search(r'XCVAR_DEF\(\s*'+r['name']+r'\s*,\s*"([^"]*)"\s*,\s*[^,]+,\s*([^\)]+)',text)

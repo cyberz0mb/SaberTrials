@@ -1,0 +1,68 @@
+--- a/codemp/game/g_cmds.c
++++ b/codemp/game/g_cmds.c
+@@ -2171,7 +2171,9 @@
+ 
+ qboolean G_VoteMapRestart( gentity_t *ent, int numArgs, const char *arg1, const char *arg2 ) {
+ 	int n = Com_Clampi( 0, 60, atoi( arg2 ) );
+-	if ( numArgs < 3 )
++	if ( trap->Cvar_VariableIntegerValue( "st_voteImmediate" ) )
++		n = 0;
++	else if ( numArgs < 3 )
+ 		n = 5;
+ 	Com_sprintf( level.voteString, sizeof( level.voteString ), "%s %i", arg1, n );
+ 	Q_strncpyz( level.voteDisplayString, level.voteString, sizeof( level.voteDisplayString ) );
+@@ -2392,7 +2394,8 @@
+ 
+ 	level.votingGametype = qfalse;
+ 
+-	level.voteExecuteDelay = vote->voteDelay ? g_voteDelay.integer : 0;
++	level.voteExecuteDelay = vote->voteDelay && !trap->Cvar_VariableIntegerValue( "st_voteImmediate" )
++		? g_voteDelay.integer : 0;
+ 
+ 	// there is still a vote to be executed, execute it and store the new vote
+ 	if ( level.voteExecuteTime ) {
+--- a/codemp/game/g_sabertrials.c
++++ b/codemp/game/g_sabertrials.c
+@@ -404,6 +404,7 @@
+ 	int forceDisableMask;
+ 	int weaponDisableMask;
+ 
++	trap->Cvar_Register( NULL, "st_voteImmediate", "0", CVAR_ARCHIVE | CVAR_NORESTART );
+ 	ST_MatchInit();
+ 	level.stPendingForceMode = -1;
+ 	level.stPendingGametype = -1;
+@@ -1037,12 +1038,26 @@
+ 	level.stDuelSeriesLoser = -1;
+ }
+ 
++// Only the server's accepted-vote commands use the immediate policy.
++// Staff and host commands retain their normal scheduling behavior.
++static qboolean ST_ApplyVoteNow( const char *voteCommand ) {
++	char command[32];
++	if ( !trap->Cvar_VariableIntegerValue( "st_voteImmediate" ) )
++		return qfalse;
++	trap->Argv( 0, command, sizeof( command ) );
++	if ( Q_stricmp( command, voteCommand ) )
++		return qfalse;
++	return ST_ApplyQueuedRuleChanges();
++}
++
+ void ST_QueueForceMode( int mode ) {
+ 	if ( mode != ST_FORCE_RESTRICTED && mode != ST_FORCE_FULL ) {
+ 		return;
+ 	}
+ 
+ 	level.stPendingForceMode = mode;
++	if ( ST_ApplyVoteNow( "st_queue_forcemode" ) )
++		return;
+ 	trap->SendServerCommand( -1, va( "print \"Saber Trials: %s is queued for the next round.\n\"", ST_ForceModeName( mode ) ) );
+ }
+ 
+@@ -1060,5 +1075,7 @@
+ 	}
+ 
+ 	level.stPendingGametype = gametype;
++	if ( ST_ApplyVoteNow( "st_queue_gametype" ) )
++		return;
+ 	trap->SendServerCommand( -1, va( "print \"Saber Trials: %s is queued for the next round.\n\"", ST_GametypeName( gametype ) ) );
+ }

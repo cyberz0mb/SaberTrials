@@ -65,8 +65,10 @@ Authentication and the saved account records still use the same identities.
 | --- | --- |
 | `freeze "player name"` / `freeze #3` | Hold a lower-authority player in place, including in the air |
 | `unfreeze "player name"` / `unfreeze #3` | Release the freeze |
-| `freeze` / `unfreeze` | Use your current aim to select a visible player or bot |
+| `freeze` | Aim at a player or bot and press once to freeze them. Press again while aiming at them to unfreeze. |
+| `ghost` | Aim at a player to toggle their ghost flight. Aim away from players to toggle your own. |
 | `ghost on` / `ghost off` | Enter/leave invisible, noncombat flight through geometry |
+| `summon` / `travel` | Open the player picker to bring someone to you or go to them |
 | `summon "player name"` / `summon #3` | Move a lower-authority player to a clear nearby location |
 | `travel "player name"` / `travel #3` | Move yourself near that player |
 | `travel coords 100 200 300` | Move to validated map coordinates |
@@ -80,6 +82,12 @@ routed to moderation while connected, avoiding a local engine hang.
 These moderation commands have **no `staff` prefix**. For example, use
 `freeze #0`, not `staff freeze 0`. `status` shows the current client IDs.
 Bots can also be targeted; they do not receive staff accounts or login access.
+
+In **Controls → Server Management**, assign a primary or secondary key to
+**Surprise**, **Summon**, **Staff roster**, **My staff role**,
+**Staff sign in**, or **Staff sign out**. Press the assigned key during play.
+The picker shows player names and slot numbers. Select **Refresh** to include
+new arrivals. Staff roster and role results appear in the console.
 
 For convenient keys, enter `bind F6 "freeze"` and `bind F7 "unfreeze"` in your
 game console. Pick different keys if F6/F7 already have bindings you want to keep.
@@ -135,3 +143,18 @@ Build/test entry points: `tools/Build-Staff.py --tests-only`, `--qa`, and
 `development-source/staff/dependencies/`. Runtime tests use isolated fixtures;
 their identities must never ship. Do not install a QA build: it contains
 test-only local input hooks which production builds exclude.
+
+## Match controls
+
+Bind **Server Management** in Controls → Server Management, or type `st_staffmenu` after signing in to a server that has these controls. The map dropdown lists maps installed on that server. Pick a map or game type, then press **Apply**. Restart asks for confirmation. Moderators, admins and owners can also use the following commands.
+
+| Command | Action |
+| --- | --- |
+| `st_map mp/ffa3` | Switch to an installed map. Quote map names that contain spaces. |
+| `st_mode tffa` | Change mode immediately. Choices are ffa, duel, powerduel, tffa, ctf, siege, pug, ladder and tournament. |
+| `st_fraglimit 31` | Set the frag limit, from 0 through 999. |
+| `st_timelimit 15` | Set the time limit in minutes, from 0 through 1440. Zero removes the limit. |
+| `st_announce Teams are ready` | Show an announcement to everyone in the match. |
+| `st_restart` | Restart the current map immediately. |
+
+**Surprise** takes you to the player you select. **Summon** brings the player to you. Their existing `travel` and `summon` bindings still work.

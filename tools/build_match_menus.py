@@ -1,0 +1,64 @@
+"""Generate the Join Team and staff match menus in the game's 640x480 layout."""
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+
+def item(name, rect, label="", action="", *, value="", show="", hide="", field=0, size=.64, limit=0):
+    x,y,w,h=rect
+    interactive=bool(action or field)
+    text=f'text "{label}"' if label else ""
+    cvar=f'cvar "{value}"' if value else ""
+    visible=f'cvarTest "{show}" showCvar {{ "1" }}' if show else ""
+    if hide:visible=f'cvarTest "{hide}" hideCvar {{ "1" }}'
+    behavior=f'action {{ {action} ; }}' if action else ""
+    style='style 1 backcolor .018 .095 .14 1 border 1 bordercolor .16 .45 .57 1' if interactive else 'decoration'
+    limits=f'maxChars {limit} maxPaintChars {max(4,int(w/7)-2)}' if field else ''
+    return f'''itemDef {{ name "{name}" rect {x} {y} {w} {h} type {field or int(interactive)} {text} {cvar}
+    {style} textalignx 6 textaligny 2 font 2 textscale {size} forecolor .80 .92 .98 1 visible 1
+    {visible} {limits} {behavior} }}'''
+
+def menu(name,rect,items,init="",back="uiScript closeingame",onclose=""):
+    leave=f'onClose {{ {onclose} ; }} ' if onclose else ''
+    return f'''menuDef {{ name "{name}" rect {rect} visible 0 popup
+    style 1 backcolor .012 .034 .052 1 border 1 borderColor .12 .66 .82 1 focusColor .26 .87 1 1
+    {leave}onESC {{ {back} ; }} '''+(f'onOpen {{ {init} ; }}' if init else '')+'\n'+'\n'.join(items)+'\n}'
+
+def build():
+    teams=['Red','Blue','Green','Yellow','White','Black','Orange','Purple']
+    title=lambda s,w:item('title',(10,8,w,21),s,size=.82)
+    join=[title('Join',172),
+          item('choose',(12,36,166,25),'Join Team','open st_join_choices',show="ui_stJoinCanChoose"),
+          item('spectate',(12,67,166,25),'Spectate','uiScript stJoinSpectate',hide='ui_stJoinExpanded'),
+          item('auto',(12,98,166,25),'Auto Join','uiScript stJoinAuto',hide='ui_stJoinExpanded')]
+    choices=[item('team'+str(i),(3,3+23*i,82,22),value=f'ui_stJoinName{i}',show=f'ui_stJoinHas{i}',action=f'uiScript stJoin{i}') for i in range(8)]
+    # Opening a dropdown masks the controls below it. Its height follows the host roster.
+    joins=[menu('ingame_join','225 117 190 136',join,'setcvar ui_stJoinExpanded 0 ; uiScript stJoinInit','close ingame_join'),
+           menu('st_join_choices','237 179 88 190',choices,'setcvar ui_stJoinExpanded 1 ; uiScript stJoinInit','close st_join_choices','setcvar ui_stJoinExpanded 0')]
+    write('ui/jamp/ingame_join.menu',joins)
+    items=[title('Server Management',318)]
+    for i,(caption,key,value) in enumerate([('Map','map','Map'),('Game type','mode','Mode'),('Frag limit','fraglimit','Frag'),('Time limit','timelimit','Time')]):
+        y=38+i*31;items.append(item(key+'label',(12,y,73,22),caption))
+        if i<2:
+            opening='exec "st_staffui maps" ; ' if i==0 else ''
+            items.append(item(key+'select',(90,y,180,24),action=opening+'open st_staff_'+key,value='ui_stMatch'+value))
+        else:items.append(item(key+'field',(90,y,180,24),value='ui_stMatch'+value,field=9,limit=4))
+        items.append(item(key+'apply',(277,y,60,24),'Apply',f'exec "st_staffui apply {key}"'))
+    items.extend([item('messageLabel',(12,165,318,20),'Announcement'),
+                  item('message',(12,188,258,23),field=4,value='ui_stMatchMessage',limit=160),
+                  item('send',(277,188,60,23),'Send','exec "st_staffui apply announce"'),
+                  item('status',(12,218,325,21),value='ui_stMatchStatus',size=.49),
+                  item('restart',(12,245,150,24),'Restart map','open st_staff_restart'),
+                  item('close',(232,245,105,24),'Close','uiScript closeingame')])
+    staff=[menu('st_staff_match','145 91 350 280',items)]
+    rows=[item('row'+str(i),(7,7+26*i,210,23),value=f'ui_stMatchRow{i}',show=f'ui_stMatchHas{i}',action=f'exec "st_staffui pick {i}" ; close st_staff_map') for i in range(4)]
+    rows.extend([item('prev',(7,115,93,22),'Previous','exec "st_staffui prev"',show='ui_stMatchPrev'),item('next',(125,115,92,22),'Next','exec "st_staffui next"',show='ui_stMatchNext'),
+                 item('page',(7,144,210,20),value='ui_stMatchStatus',size=.48)])
+    staff.append(menu('st_staff_map','235 153 224 169',rows,back='close st_staff_map'))
+    modes=['Free For All','Duel','Power Duel','Team Free For All','Capture the Flag','Siege','PUG','Ladder','Tournament']
+    rows=[item('mode'+str(i),(5,5+i*22,175,21),m,f'exec "st_staffui mode {i}" ; close st_staff_mode') for i,m in enumerate(modes)]
+    staff.append(menu('st_staff_mode','235 185 185 207',rows,back='close st_staff_mode'))
+    staff.append(menu('st_staff_restart','205 200 230 84',[title('Restart this map?',208),item('confirm',(9,41,101,25),'Restart','exec "st_staffui apply restart" ; close st_staff_restart'),item('cancel',(118,41,102,25),'Cancel','close st_staff_restart')],back='close st_staff_restart'))
+    write('ui/jamp/st_staff_match.menu',staff)
+
+def write(path,menus):
+    (ROOT/path).write_text('// Generated by build_match_menus.py\n{\n'+'\n\n'.join(menus)+'\n}\n',encoding='utf8',newline='\n')
+if __name__=='__main__':build()

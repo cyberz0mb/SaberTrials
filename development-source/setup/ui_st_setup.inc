@@ -27,40 +27,33 @@ static void SSUI_End(){SSUI_Call(ssui.manager?STC_CANCEL:104);ssui.active=0;ssui
 static void SSUI_Go(int destination){
  if(destination==-2){ssui.manager=0;ssui.modal=0;ssui.status[0]=0;ssui.scroll=0;SSUI_Call(100);return;}
  if(destination==-3){SSUI_Call(109);ssui.manager=1;ssui.modal=0;ssui.status[0]=0;ssui.scroll=0;ssui.search[0]=0;return;}
- qboolean ingame=SSUI_Ingame();char old[64];Q_strncpyz(old,ssui.menu,sizeof(old));SSUI_End();Menus_CloseByName(old);
+ qboolean ingame=SSUI_Ingame();char old[64];Q_strncpyz(old,ssui.menu,sizeof(old));SSUI_End();if(ThemeBackToSidebar(ingame?"ingame_setup":"setup_menu",destination))return;
+ Menus_CloseByName(old);
  if(destination>=0){const char* menus[]={"multiplayermenu","playerMenu","controlsMenu","setup_menu"};Menus_OpenByName(ingame&&destination==2?"ingame_controls":menus[destination]);}
  else if(!ingame)Menus_OpenByName("main");
 }
 static void SSUI_Navigate(int destination){if(!SSUI_Commit())return;ssui.destination=destination;if(SSUI_Dirty())ssui.modal=1;else SSUI_Go(destination);}
 static void SSUI_FromControls(){qboolean ingame=!Q_stricmp(scui.menu,"ingame_controls");SCUI_Call(STC_CANCEL,0,0,0,NULL,NULL);scui.active=0;Menus_CloseByName(scui.menu);Menus_OpenByName(ingame?"ingame_setup":"setup_menu");SSUI_Start();SSUI_Go(-3);}
+#include "ui_st_resolutions.inc"
 static void SSUI_Choices(int i,char* out,int size){
  Q_strncpyz(out,ssSettings[i].choices,size);
  if(!Q_stricmp(ssSettings[i].name,"se_language")){
   out[0]=0;for(int n=0;n<trap->SE_GetNumLanguages();++n){char language[128],item[280];trap->SE_GetLanguageName(n,language);Com_sprintf(item,sizeof(item),"%s%s=%s",n?"|":"",language,language);Q_strcat(out,size,item);}
  }
- if(!Q_stricmp(ssSettings[i].name,"r_mode")){
-  // Query the driver's real list. Modes use -1 plus explicit dimensions.
-  Q_strncpyz(out,"-2=Desktop|-1=Custom",size);
-  char modes[4096];trap->Cvar_VariableStringBuffer("r_availableModes",modes,sizeof(modes));char* p=modes;
-  while(*p){int w=0,h=0;if(sscanf(p,"%dx%d",&w,&h)==2){char item[64];Com_sprintf(item,sizeof(item),"|%dx%d=%d x %d",w,h,w,h);Q_strcat(out,size,item);}while(*p&&*p!=' ')++p;while(*p==' ')++p;}
- }
+
 }
 static void SSUI_Cycle(int i){
- auto r=SSUI_Call(101,i);if(r.c){SSUI_Status(r);return;}char choices[4096];SSUI_Choices(i,choices,sizeof(choices));
+ auto r=SSUI_Call(101,i);if(r.c){SSUI_Status(r);return;}
+ if(!strcmp(ssSettings[i].name,"r_mode")){stvideo::open(i,r.text);return;}
+ char choices[4096];SSUI_Choices(i,choices,sizeof(choices));
  char* p=choices;char first[128]={},next[128]={};qboolean found=qfalse;
  std::string current=r.text;
- if(!Q_stricmp(ssSettings[i].name,"r_mode")&&!strcmp(r.text,"-1")){
-  auto w=SSUI_Call(101,2),h=SSUI_Call(101,3);current=std::string(w.text)+"x"+h.text;
- }
  while(*p){char* end=strchr(p,'|');if(end)*end=0;char* eq=strchr(p,'=');if(eq)*eq=0;if(!*first)Q_strncpyz(first,p,sizeof(first));if(found){Q_strncpyz(next,p,sizeof(next));break;}if(current==p)found=qtrue;if(!end)break;p=end+1;}
  if(!*next)Q_strncpyz(next,first,sizeof(next));
- if(!Q_stricmp(ssSettings[i].name,"r_mode")&&strchr(next,'x')){
-  int w,h;sscanf(next,"%dx%d",&w,&h); // Stage custom dimensions before the Custom switch.
-  auto mode=SSUI_Call(102,0,0,0,"r_mode","-1");if(mode.status<0){SSUI_Status(mode);return;}
-  char value[32];Com_sprintf(value,sizeof(value),"%d",w);SSUI_Call(102,0,0,0,"r_customwidth",value);Com_sprintf(value,sizeof(value),"%d",h);SSUI_Status(SSUI_Call(102,0,0,0,"r_customheight",value));
- }else SSUI_Status(SSUI_Call(102,i,0,0,ssSettings[i].name,next));
+ SSUI_Status(SSUI_Call(102,i,0,0,ssSettings[i].name,next));
 }
 static void SSUI_Click(stcHit_t h){
+ if(ssui.modal==stvideo::modal){stvideo::click(h);return;}
  qboolean sameField=(h.id==2100&&ssui.field==2)||(h.id==2102&&ssui.field==3)||(ssui.field==1&&h.id==2200+ssui.setting);
  if(sameField){ssui.focus=h.id;return;}
  if(h.id!=2901&&h.id!=3200&&h.id!=3202&&!SSUI_Commit())return;
@@ -106,7 +99,7 @@ static void SSUI_Mouse(){scui.pointerMode=1;if(ssui.scrollbar.dragging){stmenu::
 static qboolean SSUI_Key(int key,qboolean down){
  if(!SSUI_IsMenu())return qfalse;if(!ssui.active)SSUI_Start();
  if(!down){if(key==A_MOUSE1){ssui.drag=0;ssui.scrollbar.dragging=false;}return qtrue;}
- if(key==A_ESCAPE){if(ssui.modal==6)SSUI_Call(108);else if(ssui.modal)ssui.modal=0;else if(ssui.field)ssui.field=0;else SSUI_Navigate(ssui.manager?-2:-1);return qtrue;}
+ if(key==A_ESCAPE||(themeClassic&&key==A_JOY1)){if(ssui.modal==stvideo::modal){stvideo::close();return qtrue;}if(ssui.modal==6)SSUI_Call(108);else if(ssui.modal)ssui.modal=0;else if(ssui.field)ssui.field=0;else SSUI_Navigate(ssui.manager?-2:-1);return qtrue;}
  if(ssui.field){int len=strlen(ssui.edit);
   if(key&K_CHAR_FLAG){int c=key&~K_CHAR_FLAG;if(c>=32&&c<127&&len<(ssui.field==2?79:ssui.field==3?40:127)){if(ssui.replace){ssui.edit[0]=0;len=ssui.caret=0;ssui.replace=0;}memmove(ssui.edit+ssui.caret+1,ssui.edit+ssui.caret,len-ssui.caret+1);ssui.edit[ssui.caret++]=c;}}
   else if(key==A_BACKSPACE&&ssui.caret){memmove(ssui.edit+ssui.caret-1,ssui.edit+ssui.caret,len-ssui.caret+1);--ssui.caret;ssui.replace=0;}
@@ -117,7 +110,7 @@ static qboolean SSUI_Key(int key,qboolean down){
   if(key!=A_MOUSE1&&key!=A_MWHEELDOWN&&key!=A_MWHEELUP)return qtrue;
  }
  if(key==A_MOUSE1){scui.pointerMode=1;if(!ssui.modal&&SSUI_Commit()&&stmenu::begin(ssui.scrollbar,uiInfo.uiDC.cursorx,uiInfo.uiDC.cursory,ssui.scroll))return qtrue;for(int i=scui.hitsCount-1;i>=0;--i)if(SCUI_Over(scui.hits[i].x,scui.hits[i].y,scui.hits[i].w,scui.hits[i].h)){ssui.mouseActivation=1;SSUI_Click(scui.hits[i]);SSUI_Mouse();ssui.mouseActivation=0;break;}return qtrue;}
- if(key==A_MWHEELDOWN||key==A_MWHEELUP){if(ssui.modal==7)ssui.modalScroll=std::max(0,std::min(std::max(0,uiInfo.modCount-8),ssui.modalScroll+(key==A_MWHEELDOWN?1:-1)));else if(!ssui.modal&&SSUI_Commit())ssui.scroll=std::max(0,std::min(ssui.maxScroll,ssui.scroll+(key==A_MWHEELDOWN?43:-43)));return qtrue;}
+ if(key==A_MWHEELDOWN||key==A_MWHEELUP){if(ssui.modal==stvideo::modal)stvideo::turnPage(key==A_MWHEELDOWN?1:-1);else if(ssui.modal==7)ssui.modalScroll=std::max(0,std::min(std::max(0,uiInfo.modCount-8),ssui.modalScroll+(key==A_MWHEELDOWN?1:-1)));else if(!ssui.modal&&SSUI_Commit())ssui.scroll=std::max(0,std::min(ssui.maxScroll,ssui.scroll+(key==A_MWHEELDOWN?43:-43)));return qtrue;}
  if(key==A_TAB||key==A_CURSOR_DOWN||key==A_CURSOR_UP||key==A_JOY11||key==A_JOY12){scui.pointerMode=0;int at=-1;for(int i=0;i<scui.hitsCount;++i)if(scui.hits[i].id==ssui.focus)at=i;at+=key==A_CURSOR_UP||key==A_JOY11?-1:1;if(at<0)at=scui.hitsCount-1;if(at>=scui.hitsCount)at=0;if(at>=0)ssui.focus=scui.hits[at].id;return qtrue;}
  if(key==A_ENTER||key==A_JOY0){for(int i=0;i<scui.hitsCount;++i)if(scui.hits[i].id==ssui.focus){SSUI_Click(scui.hits[i]);break;}return qtrue;}
  if(key==A_CURSOR_LEFT||key==A_CURSOR_RIGHT||key==A_JOY13||key==A_JOY14){for(int i=0;i<scui.hitsCount;++i){auto h=scui.hits[i];if(h.id==ssui.focus&&h.id>=2400&&h.id<2400+SS_COUNT){auto r=SSUI_Call(101,h.a);auto& s=ssSettings[h.a];SSUI_StageSlider(h.a,Com_Clamp(s.low,s.high,r.number+(key==A_CURSOR_LEFT||key==A_JOY13?-1:1)*(s.high-s.low)/100));return qtrue;}}}

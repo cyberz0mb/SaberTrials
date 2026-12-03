@@ -181,6 +181,7 @@ class AccountApplication:
         if (method, path) == ('GET', '/v1/me'):
             return self.json(store.profile(bearer(env)))
         routes = {
+            '/v1/social/exchange': ({'code', 'verifier', 'redirect'}, lambda d: self.exchange_social(store, env, d)),
             '/v2/server/challenge': ({'instance', 'slot', 'generation', 'client_nonce'}, lambda d: store.challenge(bearer(env), **d)),
             '/v2/connection/authorize': ({'challenge', 'endpoint', 'client_nonce', 'slot'}, lambda d: store.authorize_connection(bearer(env), **d)),
             '/v1/login/start': (set(), lambda d: self.start_login(store, env)),
@@ -189,6 +190,7 @@ class AccountApplication:
             '/v1/connection/authorize': ({'challenge'}, lambda d: store.authorize_connection(bearer(env), d['challenge'])),
             '/v1/server/challenge': ({'instance', 'slot', 'generation'}, lambda d: store.challenge(bearer(env), **d)),
             '/v1/server/redeem': ({'challenge', 'instance', 'slot', 'generation'}, lambda d: store.redeem(bearer(env), **d)),
+            '/v1/server/format-result': ({'event', 'mode', 'participants'}, lambda d: store.format_result(bearer(env), **d)),
             '/v1/server/renew': ({'lease_token'}, lambda d: store.renew(bearer(env), d['lease_token']))
         }
         if method != 'POST' or path not in routes:
@@ -207,6 +209,17 @@ class AccountApplication:
                                        not re.fullmatch(r'[a-f0-9]{32}', data['client_nonce'])):
             raise HTTPError(400, 'Invalid connection nonce')
         return self.json(handler(data))
+
+    def exchange_social(self, store, env, data):
+        from .discord import ProviderError
+        from .social_exchange import exchange
+        player = store.profile(bearer(env))['account']
+        self.limits.take(('discord-social', player), 10)
+        identity = store.db.execute('SELECT discord FROM accounts WHERE player=?', (player,)).fetchone()
+        try:
+            return exchange(self.provider, identity['discord'], data['code'], data['verifier'], data['redirect'])
+        except (ProviderError, ValueError):
+            raise HTTPError(403, 'Discord messaging authorization failed. Sign in with the same Discord account and retry.') from None
 
     def start_login(self, store, env):
         self.limits.take('login-global', 120)
