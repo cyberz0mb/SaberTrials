@@ -2948,7 +2948,7 @@ CG_DrawEnemyInfo
 */
 #include "cg_sabertrials_portrait.inc"
 
-static float CG_DrawEnemyInfo(float y) { return ST_DrawPortrait(y); }
+static float CG_DrawEnemyInfo(float y) { return ST_DrawPortrait(y, qfalse); }
 
 /*
 ==================

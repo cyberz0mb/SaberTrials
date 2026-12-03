@@ -83,6 +83,14 @@ void resetNet() {
 void netFrame() {
     bool active = cls.state == CA_ACTIVE && !clc.demoplaying && !*clc.downloadTempName;
     if (lastMode != netMode->integer || (measuring && !active)) {
+        if (active && measuring && lastMode == 2 && netMode->integer == 1) {
+            // Manual takes ownership of the values this connection is using.
+            for (auto& s : settings) {
+                s.owned = false;
+                s.personal.clear();
+            }
+            cvar_modifiedFlags |= CVAR_ARCHIVE;
+        }
         resetNet();
         lastMode = netMode->integer;
     }
@@ -164,8 +172,15 @@ void netInit() {
 }
 
 const char* CL_NetPersonal(const cvar_t* var) {
+    if (netMode && netMode->integer == 1) return var->string;
     for (auto& s : settings) if (s.owned && s.var == var) return s.personal.c_str();
     return var->string;
+}
+bool CL_NetTuned(const char* name) {
+    if (!netMode || netMode->integer != 2 || !measuring || cls.state != CA_ACTIVE) return false;
+    for (const auto& s : settings)
+        if (s.owned && !netLocked(s) && !Q_stricmp(name, s.name)) return true;
+    return false;
 }
 void CL_NetCommandPacketSent() {
     if (measuring) ++samples.sent;
@@ -208,7 +223,7 @@ bool CL_NetPacing(qboolean& ready) {
     return true;
 }
 void CL_NetDraw() {
-    if (!measuring || !netHud->integer || !Cvar_VariableIntegerValue("cg_draw2D") ||
+    if (!measuring || !netHud->integer || (Key_GetCatcher() & KEYCATCH_UI) || !Cvar_VariableIntegerValue("cg_draw2D") ||
         Cvar_VariableIntegerValue("st_photoMode")) return;
     char top[128], bottom[128];
     netLines(top, sizeof(top), bottom, sizeof(bottom), true);

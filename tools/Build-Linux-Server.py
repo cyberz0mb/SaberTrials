@@ -24,6 +24,9 @@ def beta_source():
         if text.count(before)!=1: raise ValueError('Missing build dependency: '+role)
         text = text.replace(before, '${CMAKE_CURRENT_LIST_DIR}/../../../development-source/'+role)
     cmake.write_text(text)
+    import live_match_update
+    live_match_update.game(path/"codemp")
+    live_match_update.staff_engine(path/"codemp")
     return path
 
 
@@ -42,6 +45,8 @@ def stage(beta=False):
         spec=importlib.util.spec_from_file_location('anti_script_overlay',ROOT/'development-source/anti-script/overlay.py')
         anti_script=importlib.util.module_from_spec(spec);spec.loader.exec_module(anti_script)
         anti_script.apply(source)
+    from rcon_menu import stage_chat_burst
+    stage_chat_burst(source/'codemp/server/sv_client.cpp')
     files={}
     for folder in [source,ROOT/'development-source/staff',ROOT/'development-source/accounts',ROOT/'development-source/bot-roles',ROOT/'development-source/client-game',ROOT/'development-source/server-browser',ROOT/'tests/accounts',ROOT/'tests/staff',ROOT/'tests/tournament',ROOT/'tests/linux',ROOT/'tests/guard-native',ROOT/'tests/server-browser',ROOT/'development-source/anti-script',ROOT/'tests/anti-script']:
         for p in folder.rglob('*'):

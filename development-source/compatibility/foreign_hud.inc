@@ -53,6 +53,10 @@ static void mask(vmCvar_t *v){
     Q_strncpyz(v->string,"0",sizeof(v->string));v->integer=0;v->value=0;v->modificationCount=-1;
 }
 static qhandle_t shader(const char *name){
+    if (name && !Q_stricmp(name,"gfx/sabertrials/hud_theme/letters")) return art("letters");
+    // The personal HUD carries these frames even on stock pure servers.
+    if (name && !Q_stricmp(name,"gfx/sabertrials/hud_theme/team_frame")) return art("team_frame");
+    if (name && !Q_stricmp(name,"gfx/sabertrials/hud_theme/team_frame_fill")) return art("team_frame_fill");
     const qhandle_t handle=re->RegisterShaderNoMip(name);
     if(name && !Q_stricmp(name,"gfx/2d/crosshaira"))stockReticle=handle;
     return handle;

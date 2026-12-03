@@ -1,7 +1,7 @@
 // OpenJK archives to the current mod. Carry explicit personal UI edits back to
 // the launch profile without importing any of the server mod's config or binds.
 static bool sharePreference(const char *name) {
-    static const char *shared[]={"st_chatSize","st_chatWidth","st_chatHeight","st_chatOpacity",
+    static const char *shared[]={"st_chatAppearance","st_chatSize","st_chatWidth","st_chatHeight","st_chatOpacity",
         "st_chatColor","st_translate","st_translateOriginal","st_translateSource","st_translateTarget",
         "st_personalChat","st_personalHud","st_hudScale","st_hudOpacity","st_hudPulse",
         "st_menuLanguage","st_netMode","st_netStats","st_emoteWheelToggle"};

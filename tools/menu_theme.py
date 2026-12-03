@@ -1,6 +1,7 @@
 """Install the menu-theme changes into the existing generated OpenJK trees."""
 from pathlib import Path
 import shutil
+import classic_interface
 
 SOURCE = Path(__file__).resolve().parents[1] / "development-source/menu-theme"
 
@@ -16,6 +17,8 @@ def replace(path, old, new):
 
 def catalog(tree):
     path = tree / "codemp/ui/st_setup_catalog.h"
+    row = next(line for line in (SOURCE.parent/"setup/st_setup_catalog.h").read_text().splitlines() if line.startswith(' {"st_chatAppearance",'))
+    replace(path,' {"st_chatSize",',row+'\n {"st_chatSize",')
     start = ' {"st_personalChat",'
     replace(path, start, ' {"st_menuTheme","Menu Theme","Appearance","Choose the appearance of the menus.",'
             '"0=Classic JKA|1=Saber Trials","1",2,2,0,0,CVAR_ARCHIVE,0,1},\n' + start)
@@ -23,6 +26,7 @@ def catalog(tree):
 
 def engine(tree):
     catalog(tree)
+    classic_interface.engine(tree)
     client = tree / "codemp/client"
     qc = tree / "codemp/qcommon"
     shutil.copyfile(SOURCE / "preference.inc", client / "menu_theme_pref.inc")
@@ -167,3 +171,5 @@ static const char *ThemeAsset(const char *name) {
  }else if(LUI_Name(op,"inventory"))''')
     replace(legacy, "static qboolean LUI_IsFullscreen(){", "static qboolean LUI_IsFullscreen(){\n if(ST_ClassicLayout())return Menus_AnyFullScreenVisible();")
     replace(legacy, "static void LUI_BeginFrame(menuDef_t* forced=NULL){", "static void LUI_BeginFrame(menuDef_t* forced=NULL){\n if(ST_ClassicLayout()){lui.top=NULL;lui.item=NULL;return;}")
+
+    classic_interface.frontend(tree)

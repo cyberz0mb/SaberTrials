@@ -1,7 +1,17 @@
 // UI transitions are deferred until the next refresh. An action can still
 // hold pointers to the current item and script until Menu_HandleKey returns.
 static const char *themeDestination;
-static bool themeInterface;
+static bool themeInterface,themeProfile;
+#include "finder_ui.inc"
+#include "classic_settings.h"
+
+// Returning from an extended settings page reloads the matching retail menu.
+static bool ThemeBackToSidebar(const char *page,int destination) {
+    if (!themeClassic || !themeExtensions || destination>=0) return false;
+    themeProfile=themeExtensions=false;
+    themeDestination=page;
+    return true;
+}
 
 static bool ThemeRoot(const char *name) {
     return !Q_stricmp(name,"main") || !Q_stricmp(name,"mainMenu") || !Q_stricmp(name,"ingame");
@@ -9,8 +19,28 @@ static bool ThemeRoot(const char *name) {
 
 static void ThemeFrame() {
     bool classic = trap->Cvar_VariableValue("st_menuTheme") == 0;
-    if (classic == themeClassic && !themeDestination) return;
+    themeFinder::frame();
     menuDef_t *focused = Menu_GetFocused();
+    RUI_UsePalette(classic);
+#ifdef ST_CONTROLS_QA
+    if(uiInfo.inGameLoad && trap->Cvar_VariableValue("ui_stOfflinePauseFixture"))
+        UI_FillRect(0,0,640,480,classicInk);
+#endif
+    // Follow every original Profile link, including the ones reached through Setup.
+    if (classic && !themeExtensions && !themeDestination && focused &&
+        (!Q_stricmp(focused->window.name,"playerMenu") || !Q_stricmp(focused->window.name,"ingame_player"))) {
+        themeExtensions=themeProfile=true;
+        themeDestination=!Q_stricmp(focused->window.name,"ingame_player")?"ingame_player":"playerMenu";
+    }
+    if (themeProfile && !themeDestination && themeExtensions && focused) {
+        const char *name=focused->window.name;
+        if (ThemeRoot(name) || !Q_stricmp(name,"controlsMenu") || !Q_stricmp(name,"setup_menu") ||
+            !Q_stricmp(name,"ingame_controls") || !Q_stricmp(name,"ingame_setup")) {
+            themeDestination=ThemeRoot(name)?(uiInfo.inGameLoad?"ingame":"main"):name;
+            themeExtensions=themeProfile=false;
+        }
+    }
+    if (classic == themeClassic && !themeDestination) return;
     char destination[MAX_QPATH] = {};
     if (themeDestination) Q_strncpyz(destination,themeDestination,sizeof(destination));
     else if (focused) Q_strncpyz(destination,focused->window.name,sizeof(destination));
@@ -30,6 +60,30 @@ static void ThemeFrame() {
 }
 
 static bool ThemeAction(const char *name) {
+    if(themeFinder::action(name))return true;
+    if(!Q_stricmp(name,"stChatLookInit")) {
+        for(const auto &choice:classicChoices)
+            trap->Cvar_SetValue(choice.draft,trap->Cvar_VariableValue(choice.setting));
+        return true;
+    }
+    if(!Q_stricmpn(name,"stClassicChoice",15)) {
+        int i=atoi(name+15);
+        if(i>=0 && i<ARRAY_LEN(classicChoices)) {
+            const auto &choice=classicChoices[i];
+            const int value=(int)trap->Cvar_VariableValue(choice.draft);
+            SSUI_Call(100);
+            if(SSUI_Call(102,0,0,0,choice.setting,va("%d",value)).status>=0)
+                SSUI_Call(103,uiInfo.inGameLoad);
+            trap->Cvar_SetValue(choice.draft,trap->Cvar_VariableValue(choice.setting));
+        }
+        return true;
+    }
+    if(!Q_stricmp(name,"stThemeProfile")){
+        themeExtensions=themeProfile=true;
+        auto menu=Menu_GetFocused();
+        themeDestination=(uiInfo.inGameLoad || (menu && !Q_stricmp(menu->window.name,"ingame")))?"ingame_player":"playerMenu";
+        return true;
+    }
     if (!Q_stricmp(name,"stThemeModern")) {
         // Both selectors commit through the same engine-owned settings service.
         SSUI_Call(100);
@@ -47,13 +101,15 @@ static bool ThemeAction(const char *name) {
         trap->Cvar_Set("ui_stHostPresetSet","1");
         return true;
     }
-    if (!Q_stricmp(name,"stThemeExtensions") || !Q_stricmp(name,"stThemeInterface")) {
+    if (!Q_stricmp(name,"stThemeControls") || !Q_stricmp(name,"stThemeExtensions") || !Q_stricmp(name,"stThemeInterface")) {
         auto menu = Menu_GetFocused();
         if (menu && themeClassic) {
             const bool ingame = uiInfo.inGameLoad || !Q_stricmpn(menu->window.name,"ingame",6);
+            themeProfile = false;
             themeExtensions = true;
             themeInterface = !Q_stricmp(name,"stThemeInterface");
             themeDestination = themeInterface ? (ingame ? "ingame_setup" : "setup_menu")
+                                             : !Q_stricmp(name,"stThemeControls") ? (ingame ? "ingame_controls" : "controlsMenu")
                                              : (ingame ? "ingame" : "main");
         }
         return true;

@@ -86,6 +86,7 @@ def apply(path, engine=False):
         shutil.copyfile(SOURCE.parent/'weapon-dlc/bg_st_dlc.inc',tree/'game/bg_st_dlc.inc')
         cg=tree/'cgame'
         shutil.copyfile(SOURCE/'cg_st_translation.inc',cg/'cg_st_translation.inc')
+        shutil.copyfile(SOURCE.parent/'chat/st_chat_appearance.h',cg.parent/'ui/st_chat_appearance.h')
         shutil.copyfile(SOURCE/'cg_st_chat_draw.inc',cg/'cg_st_chat_draw.inc')
         replace(cg/'cg_local.h','\tchar\tstring[MAX_SAY_TEXT];','\tchar\tstring[512];')
         replace(cg/'cg_local.h','\tchar\tstamp[8];','\tchar\tstamp[8];\n'

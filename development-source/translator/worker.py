@@ -143,6 +143,7 @@ class Translator:
         self.pair = None
         self.models = OrderedDict()
         self.cache = OrderedDict()
+        self.detected = OrderedDict()
 
     def load(self, source, target):
         if self.pair == (source, target):
@@ -182,7 +183,35 @@ class Translator:
         self.pair = (source, target)
         self.models[self.pair] = (self.model, self.tokenizer, self.encode, self.decode)
 
+    def prepare(self, source, target):
+        # Pay the cold import / model load on the helper thread when joining.
+        if source == 0:
+            self.load_identifier()
+            import ctranslate2
+        elif LANGUAGES[source] != LANGUAGES[target]:
+            a, b = LANGUAGES[source], LANGUAGES[target]
+            if 'en' not in (a, b):
+                self.load(a, 'en')
+                self.load('en', b)
+            else:
+                self.load(a, b)
+
+    def load_identifier(self):
+        if self.identifier is None:
+            from py3langid.langid import LanguageIdentifier
+            import py3langid
+            model = Path(py3langid.__file__).parent / 'data/model.npz.xz'
+            self.identifier = LanguageIdentifier.from_modelpath(model, norm_probs=True)
+
     def detect(self, text):
+        if text not in self.detected:
+            self.detected[text] = self.identify(text)
+            if len(self.detected) > 128:
+                self.detected.popitem(last=False)
+        self.detected.move_to_end(text)
+        return self.detected[text]
+
+    def identify(self, text):
         # Keep accents and combining marks (including Devanagari vowel signs).
         words = ''.join(c if c.isalpha() or unicodedata.category(c).startswith('M') else ' '
                         for c in text.casefold()).split()
@@ -191,11 +220,7 @@ class Translator:
         hints = {CHAT_SOURCE[w] for w in words if w in CHAT_SOURCE}
         if len(words) <= 4 and len(hints) == 1 and all(w in CHAT_SOURCE for w in words):
             return hints.pop()
-        if self.identifier is None:
-            import py3langid
-            from py3langid.langid import LanguageIdentifier
-            model = Path(py3langid.__file__).parent / 'data/model.npz.xz'
-            self.identifier = LanguageIdentifier.from_modelpath(model, norm_probs=True)
+        self.load_identifier()
         ranked = self.identifier.rank(text)
         language, confidence = ranked[0]
         runner_up = ranked[1][1]
@@ -314,9 +339,13 @@ def serve():
             ticket, source, target = map(int, fields[1:4])
             if not 0 < ticket < 2**32 or len(fields[4]) > 1022 or len(fields[5]) > 4096:
                 return
-            text = bytes.fromhex(fields[4])
-            names = b'' if fields[5] == '-' else bytes.fromhex(fields[5])
-            status, translated = translator.translate(text, names, source, target)
+            if fields[4:] == ['-', '-'] and (source == 0 or source in LANGUAGES) and target in LANGUAGES:
+                translator.prepare(source, target)
+                status, translated = 'ready', ''
+            else:
+                text = bytes.fromhex(fields[4])
+                names = b'' if fields[5] == '-' else bytes.fromhex(fields[5])
+                status, translated = translator.translate(text, names, source, target)
         except Exception:
             status, translated = 'failed', ''
         encoded = translated.encode('utf8').hex() if translated else '-'

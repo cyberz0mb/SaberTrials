@@ -144,7 +144,7 @@ static void MRUI_Close(bool keep){
   MRUI_RememberHost();
  }
  mrui.active=false;mrui.drag=-1;mrui.modal=0;if(!keep){mrui.cached=false;mrui.password.clear();mrui.originalPassword.clear();mrui.passwordEdited=false;mrui.rosterEdited=false;mrui.replaceBots=false;}
- if(mrui.menu=="advancedcreateserver")Menus_CloseByName("advancedcreateserver");
+ if(mrui.menu=="advancedcreateserver" && !ST_ClassicLayout())Menus_CloseByName("advancedcreateserver");
 }
 static void MRUI_ListFiles(){
  mrui.files.clear();char list[16384]={0};int count=trap->FS_GetFileList("match-presets","fcf",list,sizeof(list));const char* p=list;
@@ -304,7 +304,7 @@ static void MRUI_DrawRow(const MRRow& row,float y){
  if(row.action==MR_RULE){const auto& r=stmatch::rules[row.index];enabled=stmatch::inactive(r,mrui.draft).empty()&&!(mrui.local&&!Q_stricmp(r.cvar,"ui_dedicated"));value=stmatch::label(row.index,mrui.draft.values[row.index]);if(!enabled)ink=scuMuted;
   SCUI_Fit(29,y+6,267,.63f,row.label.c_str(),ink);
   if(*r.choices)MRUI_Button(308,y,289,24,value,MR_RULE,row.index,0,false,enabled);
-  else{float fraction=float(mrui.draft.values[row.index]-r.low)/std::max(1,r.high-r.low);UI_FillRect(315,y+11,175,3,scuLine);UI_FillRect(315,y+11,175*fraction,3,enabled?scuCyan:scuMuted);RUI_Control(311+175*fraction,y+6,9,14,"field",false,false);MRUI_Hit(308,y,189,24,MR_SLIDER,row.index);MRUI_Button(505,y,92,24,value,MR_NUMBER,row.index,0,false,enabled);}
+  else{float fraction=float(mrui.draft.values[row.index]-r.low)/std::max(1,r.high-r.low);UI_FillRect(315,y+11,175,3,scuLine);UI_FillRect(315,y+11,175*fraction,3,enabled?scuCyan:scuMuted);if(themeClassic)UI_FillRect(313+175*fraction,y+6,4,14,enabled?scuCyan:scuMuted);else RUI_Control(311+175*fraction,y+6,9,14,"field",false,false);MRUI_Hit(308,y,189,24,MR_SLIDER,row.index);MRUI_Button(505,y,92,24,value,MR_NUMBER,row.index,0,false,enabled);}
  }else if(row.action==MR_BOT){auto* bot=MRUI_Bot(row.index);SCUI_Text(29,y+7,.56f,row.label.c_str(),scuMuted);MRUI_Button(81,y,194,24,bot?bot->model:mrui.local&&!mrui.replaceBots?"No addition / choose bot":"Open / choose bot",MR_BOT,row.index);
   if(bot){MRUI_Button(279,y,132,24,stmatch::roleNames[bot->role],MR_ROLE,row.index);MRUI_Button(415,y,65,24,"Skill "+std::to_string(bot->skill),MR_SKILL,row.index);int t=0;for(int i=0;i<9;++i)if(mrTeamIds[i]==bot->team)t=i;MRUI_Button(484,y,113,24,mrTeamNames[t],MR_TEAM,row.index);}
  }else{
@@ -328,7 +328,7 @@ static void MRUI_DrawMain(){
  MRUI_Button(559,343,27,21,"^",MR_PREV);MRUI_Button(590,343,27,21,"v",MR_NEXT);
  if(mrui.help.empty())mrui.help="Select a rule for its description. Mouse wheel scrolls; arrows / controller move focus. Left / right adjusts a focused value; Enter edits numbers.";
  MRUI_Wrap(28,348,518,.52f,mrui.help,scuMuted,3);
- if(!mrui.local)MRUI_Button(24,404,126,27,"Map chooser / Back",MR_HOSTCHOOSER);
+ if(!mrui.local)MRUI_Button(24,404,126,27,ST_ClassicLayout() && mrui.menu=="advancedcreateserver"?"Keep draft / Back":"Map chooser / Back",MR_HOSTCHOOSER);
  else MRUI_Button(24,404,126,27,"Back / discard draft",MR_CANCEL);
  MRUI_Button(156,404,104,27,"Cancel edits",MR_CANCEL);MRUI_Button(266,404,104,27,"Presets",MR_PRESETS);MRUI_Button(376,404,129,27,mrui.local?"Review changes":"Review / Start",MR_REVIEW);
  if(mrui.local)MRUI_Button(511,404,106,27,"Discard queue",MR_QUEUECANCEL);
@@ -391,10 +391,17 @@ static void MRUI_DrawRotation(){
 }
 static void MRUI_Draw(){
  if(!mrui.active)return;if(MRUI_Remote()||!Menu_GetFocused()||mrui.menu!=Menu_GetFocused()->window.name){MRUI_Close(false);return;}
+ if (themeClassic) {
+  // The underlying host form remains open while the draft is edited.
+  RUI_ClassicPanel(0,0,640,480);
+  UI_DrawHandlePic(10,8,620,28,trap->R_RegisterShaderNoMip("gfx/menus/menu_blendbox"));
+  SCUI_Centered(10,8,620,28,.89f,"Advanced Server Rules",colorWhite);
+ } else {
  const vec4_t background={.006f,.021f,.033f,.99f};UI_FillRect(0,0,640,480,background);SMUI_Image("ui/assets/sabertrials/arena.tga",0,0,640,480);const vec4_t shade={.004f,.017f,.027f,.96f};UI_FillRect(0,0,640,480,shade);
  RUI_Image("wordmark",24,18,150,15);SCUI_Text(194,16,.91f,"MATCH RULES",scuText);
+ }
  std::string subtitle=mrui.local?"Local host draft":"New match draft";if(mrui.local){int pending=int(trap->Cvar_VariableValue("st_matchPendingCount"));if(pending)subtitle+=" | "+std::to_string(pending)+(trap->Cvar_VariableValue("st_matchPendingApply")?" queued for next round/map":" pending, not armed");if(MRUI_Cvar("st_matchPending_password")=="1")subtitle+=" | password change queued";}
- SCUI_Fit(194,37,419,.47f,subtitle.c_str(),scuMuted);mrui.hits.clear();
+ SCUI_Fit(themeClassic?24:194,37,419,.47f,subtitle.c_str(),scuMuted);mrui.hits.clear();
  switch(mrui.modal){case MR_SUMMARY:MRUI_DrawSummary();break;case MR_FILES:MRUI_DrawFiles();break;case MR_EDIT:MRUI_DrawEdit();break;case MR_CONFIRM:MRUI_DrawConfirm();break;case MR_BOTS:MRUI_DrawBots();break;case MR_MAPS:MRUI_DrawMaps();break;case MR_ROTATIONS:MRUI_DrawRotation();break;default:MRUI_DrawMain();break;}
  if(!mrui.status.empty())MRUI_Wrap(27,444,586,.51f,mrui.status,scuGold,2);mrui.focus=std::max(0,std::min(mrui.focus,std::max(0,int(mrui.hits.size())-1)));LUI_Frame();
 }

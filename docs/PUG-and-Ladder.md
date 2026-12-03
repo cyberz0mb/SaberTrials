@@ -1,6 +1,6 @@
 # PUG and Ladder
 
-Select **PUG** or **Ladder** in Host a Match or Solo. The in-game vote menu offers both under Game Type. An accepted vote queues the change for the next round. The Saber Trials server browser shows the format by name, and Quick Match can filter by either one. Tournament registration and bracket play have their own controls.
+Select **PUG** or **Ladder** in Host a Match or Solo. The in-game vote menu offers both under Game Type. An accepted vote normally queues the change for the next round. Hosts using the four-team PUG preset and its updated game module switch immediately when the vote passes. The Saber Trials server browser shows the format by name, and Quick Match can filter by either one. Tournament registration and bracket play have their own controls.
 
 ## PUG
 

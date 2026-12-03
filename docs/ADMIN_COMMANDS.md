@@ -5,7 +5,9 @@ For permanent Owner/Admin/Moderator accounts and the plain-name `freeze`,
 [STAFF_ACCOUNTS.md](STAFF_ACCOUNTS.md). Those commands require authenticated
 staff access; the operator-console commands below retain their existing paths.
 
-Commands can be entered directly in the host/dedicated-server console. A remote administrator can enter `/rconPassword <password>` once, followed by `/rcon <command>`. For example: `/rcon st_status`. Keep that password private.
+On a dedicated server, set `rconPassword` in the host's private server configuration. The Linux example leaves this setting commented out. The server join password is a separate setting.
+
+Join the server and enter `/rconPassword <password>` in the Saber Trials game console. The client masks the password and reports the server's reply. After “Password accepted by the server,” enter `/rcon st_status` to check match status. “Password rejected” means the server received the check and declined it. “No verification reply” means the client could not confirm the password. The same check is available under **Pause → Server Admin**.
 
 ## Saber Trials rule commands
 

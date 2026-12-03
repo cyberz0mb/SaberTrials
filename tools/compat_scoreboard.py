@@ -53,10 +53,13 @@ def stage_engine(tree):
 
 
 def stage_module(tree, archive):
+    from observed_scores import stage
     cg = tree / "codemp/cgame"
     ui = tree / "codemp/ui"
     for name in ("st_presentation_draw.inc", "st_presentation_policy.inc"):
         copyfile(ROOT / "development-source/bot-roles/codemp/ui" / name, ui / name)
+    stage_team_order(ui)
+    stage_live_team_scores(cg)
     copyfile(ROOT / "development-source/bot-roles/codemp/ui/st_score_stats.h", ui / "st_score_stats.h")
     stage_score_rows(cg)
     native = (ROOT / "development-source/client-game/codemp/cgame/cg_sabertrials_presentation.inc").read_text()
@@ -91,6 +94,29 @@ def stage_module(tree, archive):
 
 """ + draw)
     (cg / "cg_scoreboard.c").write_text(before + '#include "st_classic_scoreboard.inc"\n' + entry + body)
+    stage(tree)
+
+
+def stage_live_team_scores(cg):
+    from rcon_menu import inject
+    for index in (0, 1):
+        score = f"cgs.scores{index + 1}"
+        anchor = score + " = atoi( str );"
+        inject(cg / "cg_servercmds.c", anchor, anchor +
+               f"\n\t\tif (cgs.gametype >= GT_TEAM && *str && {score} != SCORE_NOT_PRESENT) cg.teamScores[{index}] = {score};")
+
+
+def stage_team_order(ui):
+    from rcon_menu import inject
+    policy = ui / "st_presentation_policy.inc"
+    old = "for(team=0;team<4;team++)for(i=0;i<limit;i++)if(b->rows[i].team==team)out[n++]=i;"
+    new = """const int blueFirst = b->teams && b->blue > b->red;
+ int groups[] = {0, blueFirst ? 2 : 1, blueFirst ? 1 : 2, 3};
+ for(team=0;team<4;team++)for(i=0;i<limit;i++)if(b->rows[i].team==groups[team])out[n++]=i;"""
+    inject(policy, old, new)
+    draw = ui / "st_presentation_draw.inc"
+    old = 'snprintf(text,sizeof(text),"RED %d     /     BLUE %d",b->red,b->blue);'
+    inject(draw, old, 'if(b->blue>b->red)snprintf(text,sizeof(text),"BLUE %d     /     RED %d",b->blue,b->red);else ' + old)
 
 
 def stage_score_rows(cg):

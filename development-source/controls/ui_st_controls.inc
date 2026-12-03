@@ -47,7 +47,9 @@ static void SCUI_Button(float x,float y,float w,float h,const char* text,int id,
 static void SCUI_Field(float x,float y,float w,const char* text,int id,int a,const char* name){UI_FillRect(x,y,w,22,scuPanel);SCUI_Border(x,y,w,22,scui.field==id?scuCyan:scuLine);SCUI_Fit(x+5,y+4,w-10,.56f,scui.field==id?scui.edit:text,scuText);SCUI_Hit(x,y,w,22,id,a,0);if(scui.field==id){float cx=x+5;char caret[2048];Q_strncpyz(caret,scui.edit,sizeof(caret));caret[scui.caret]=0;cx+=RUI_Width(caret,.56f);if(cx<x+w-5&&((uiInfo.uiDC.realTime/400)&1))UI_FillRect(cx,y+4,1,14,scuCyan);}(void)name;}
 static qboolean SCUI_IsMenu(void){menuDef_t* m=Menu_GetFocused();return m&&(!Q_stricmp(m->window.name,"controlsMenu")||!Q_stricmp(m->window.name,"ingame_controls"));}
 static void SCUI_Start(void){menuDef_t* m=Menu_GetFocused();memset(&scui,0,sizeof(scui));scui.active=1;scui.destination=-1;scui.key=-1;scui.newkey=-1;scui.focus=100;Q_strncpyz(scui.menu,m->window.name,sizeof(scui.menu));SCUI_Status(SCUI_Call(STC_OPEN,0,0,0,NULL,NULL));}
-static void SCUI_Close(void){qboolean ingame=!Q_stricmp(scui.menu,"ingame_controls");SCUI_Call(STC_CANCEL,0,0,0,NULL,NULL);Menus_CloseByName(scui.menu);scui.active=0;if(!ingame){const char* menus[]={"multiplayermenu","playerMenu","controlsMenu","setup_menu"};Menus_OpenByName(scui.destination>=0?menus[scui.destination]:"main");}}
+static bool ThemeBackToSidebar(const char*,int);
+static void SCUI_Close(void){qboolean ingame=!Q_stricmp(scui.menu,"ingame_controls");SCUI_Call(STC_CANCEL,0,0,0,NULL,NULL);scui.active=0;if(ThemeBackToSidebar(ingame?"ingame_controls":"controlsMenu",scui.destination))return;
+ Menus_CloseByName(scui.menu);if(!ingame){const char* menus[]={"multiplayermenu","playerMenu","controlsMenu","setup_menu"};Menus_OpenByName(scui.destination>=0?menus[scui.destination]:"main");}}
 static void SCUI_Edit(int field,const char* text,const char* name,int setting){scui.field=field;scui.setting=setting;scui.replace=field!=10;Q_strncpyz(scui.edit,text,sizeof(scui.edit));Q_strncpyz(scui.fieldName,name?name:"",sizeof(scui.fieldName));scui.caret=strlen(scui.edit);}
 static qboolean SCUI_CommitField(void){stcReply_t r;if(!scui.field)return qtrue;if(scui.field==10){Q_strncpyz(scui.search,scui.edit,sizeof(scui.search));scui.page=0;}else if(scui.field==11){r=SCUI_Call(STC_VAR,0,0,0,scui.fieldName,scui.edit);SCUI_Status(r);if(r.status<0)return qfalse;}else if(scui.field==12){Q_strncpyz(scui.filename,scui.edit,sizeof(scui.filename));}scui.field=0;return qtrue;}
 static stcReply_t SCUI_Row(int scope,int index,const char* group){return SCUI_Call(STC_ROWS,scope,index,0,group,scui.search);}
@@ -62,6 +64,7 @@ static int SCUI_PageSize(void){if(scui.modal==3)return 12;if(scui.tab==0)return 
 static void SCUI_CaptureKey(int key){stcReply_t r;scui.newkey=key;if(scui.capture==1)r=SCUI_Call(STC_BIND,scui.action,scui.slot,key,NULL,"");else r=SCUI_Call(STC_MOVE,scui.key,key,0,NULL,NULL);SCUI_Result(r);if(r.status==2)scui.capture=0;}
 static void SCUI_Click(stcHit_t hit){stcReply_t r;int id=hit.id;char value[128];
  if(id!=13&&id!=10&&id!=11&&id!=12&&!SCUI_CommitField())return;
+ if(id==2810){if(scui.dirty){Q_strncpyz(scui.status,"Apply or cancel pending bindings first.",sizeof(scui.status));return;}trap->Cmd_ExecuteText(EXEC_APPEND,"st_staffmenu\n");return;}
  if(id>=100&&id<107){scui.tab=hit.a;scui.cat=0;scui.page=0;scui.mouseScroll=0;scui.search[0]=0;scui.status[0]=0;scui.drag=0;}
  else if(id>=200&&id<207){scui.cat=hit.a;scui.page=0;scui.search[0]=0;}
  else if(id==10)SCUI_Edit(10,scui.search,NULL,0);
@@ -85,7 +88,10 @@ static void SCUI_Click(stcHit_t hit){stcReply_t r;int id=hit.id;char value[128];
  else if(id==1300||(id>=1800&&id<1804)){scui.destination=id==1300?-1:id-1800;if(scui.destination==2)return;if(scui.dirty){scui.modal=1;Q_strncpyz(scui.status,"Discard pending controls changes and return?",sizeof(scui.status));}else SCUI_Close();}
  else if(id==1301){SCUI_Status(SCUI_Call(STC_CANCEL,0,0,0,NULL,NULL));scui.field=0;}
  else if(id==1302){SCUI_Status(SCUI_Call(STC_APPLY,0,0,0,NULL,NULL));scui.field=0;}
- else if(id==1400){int key=scui.key;if(scui.capture==1){r=SCUI_Call(STC_ACTIONINFO,scui.action,0,0,NULL,NULL);key=scui.slot?r.c:r.b;}if(key>=0)SCUI_Status(SCUI_Call(STC_RAW,key,0,0,NULL,""));scui.capture=0;}
+ else if(id==1400){int key=scui.key;if(scui.capture==1){r=SCUI_Call(STC_ACTIONINFO,scui.action,0,0,NULL,NULL);key=scui.slot?r.c:r.b;}if(key>=0){
+ if(scui.capture==1 && !strcmp(stcActions[scui.action].command,"st_chatcycle"))SCUI_Status(SCUI_Call(STC_BIND,scui.action,scui.slot,-1,NULL,""));
+ else SCUI_Status(SCUI_Call(STC_RAW,key,0,0,NULL,""));
+ }scui.capture=0;}
  else if(id==1401){scui.modal=0;scui.capture=0;scui.field=0;scui.search[0]=0;}
  else if(id>=1500&&id<1512){r=SCUI_Row(STC_ACTIONS,scui.page*SCUI_PageSize()+id-1500,NULL);SCUI_Status(SCUI_Call(STC_RAW,scui.key,0,0,NULL,r.name));scui.modal=0;scui.field=0;scui.search[0]=0;scui.page=0;}
  else if(id==1600)SCUI_SelectAction(scui.key);
@@ -97,7 +103,7 @@ static void SCUI_Click(stcHit_t hit){stcReply_t r;int id=hit.id;char value[128];
 static void SCUI_Mouse(void){scui.pointerMode=1;if(scui.active&&scui.scrollbar.dragging){stmenu::move(scui.scrollbar,uiInfo.uiDC.cursory,scui.mouseScroll);return;}if(scui.active&&scui.drag){char value[64];const auto& setting=stcSettings[scui.setting];float n=setting.min+Com_Clamp(0,1,(uiInfo.uiDC.cursorx-scui.sliderX)/scui.sliderW)*(setting.max-setting.min);Com_sprintf(value,sizeof(value),"%.2f",n);SCUI_Status(SCUI_Call(STC_VAR,0,0,0,scui.fieldName,value));}}
 static qboolean SCUI_HandleKey(int key,qboolean down){int i,len;if(!SCUI_IsMenu())return qfalse;if(!scui.active)SCUI_Start();
  if(!down){if(key==A_MOUSE1){scui.drag=0;scui.scrollbar.dragging=false;}return qtrue;}
- if(key==A_ESCAPE){if(scui.capture||scui.modal){scui.capture=0;scui.modal=0;scui.field=0;}else if(scui.field){scui.field=0;}else{stcHit_t h;memset(&h,0,sizeof(h));h.id=1300;SCUI_Click(h);}return qtrue;}
+ if(key==A_ESCAPE||(themeClassic&&key==A_JOY1&&!scui.capture)){if(scui.capture||scui.modal){scui.capture=0;scui.modal=0;scui.field=0;}else if(scui.field){scui.field=0;}else{stcHit_t h;memset(&h,0,sizeof(h));h.id=1300;SCUI_Click(h);}return qtrue;}
  if(scui.capture){if(key==A_MOUSE1){for(i=scui.hitsCount-1;i>=0;--i){stcHit_t h=scui.hits[i];if((h.id==1400||h.id==1401)&&SCUI_Over(h.x,h.y,h.w,h.h)){SCUI_Click(h);return qtrue;}}}if(!(key&K_CHAR_FLAG))SCUI_CaptureKey(key);return qtrue;}
  if(scui.field&&scui.tab==3&&!scui.modal&&(key==A_MWHEELDOWN||key==A_MWHEELUP)&&!SCUI_CommitField())return qtrue;
  if(scui.field){len=strlen(scui.edit);if(key&K_CHAR_FLAG){int c=key&~K_CHAR_FLAG;if(c>=32&&c<127&&len<(scui.field==10?79:scui.field==12?40:2047)){if(scui.replace){scui.edit[0]=0;len=scui.caret=0;scui.replace=0;}memmove(scui.edit+scui.caret+1,scui.edit+scui.caret,len-scui.caret+1);scui.edit[scui.caret++]=(char)c;}}

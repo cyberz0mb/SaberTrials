@@ -32,6 +32,8 @@ static qboolean BG_InRoll(playerState_t *s,int a){(void)s;(void)a;return rolling
 static qboolean PM_InKnockDown(playerState_t *s){(void)s;return knocked;}
 static qboolean BG_SaberInSpecialAttack(int a){return a==90;}
 static int PM_GetSaberStance(void){return 50;}
+static qboolean PM_WalkingAnim(int anim){return anim==51;}
+static qboolean PM_RunningAnim(int anim){return anim==52;}
 static void PM_SetAnim(int parts,int anim,int flags){
  if(parts!=SETANIM_TORSO || flags!=SETANIM_FLAG_OVERRIDE)exit(2);
  if(ps.torsoAnim!=anim){ps.torsoAnim=anim;draws++;}
@@ -105,6 +107,12 @@ int main(void){
  }
  reset();ps.saberMove=LS_PARRY_UP;ps.torsoAnim=70;ps.torsoTimer=150;
  CHECK(!PM_ST_ManualGuardFrame());CHECK(ps.torsoAnim==70 && ps.torsoTimer==150);
+ for(i=50;i<=52;i++){
+  reset();ps.torsoAnim=i;ps.torsoTimer=150;
+  CHECK(PM_ST_ManualGuardFrame());CHECK(ps.torsoAnim==BOTH_ST_GUARD_SINGLE);
+ }
+ reset();ps.torsoAnim=70;ps.torsoTimer=150;
+ CHECK(!PM_ST_ManualGuardFrame());CHECK(ps.torsoAnim==70);
  reset();anims[100].numFrames=0;CHECK(!PM_ST_ManualGuardFrame());CHECK(ps.torsoAnim==50);
  reset();pm->cmd.upmove=-127;CHECK(PM_ST_ManualGuardFrame()); /* crouch remains available */
  reset();pm->cmd.upmove=127;CHECK(PM_ST_ManualGuardFrame()); /* normal jump remains available */

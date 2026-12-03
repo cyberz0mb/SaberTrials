@@ -10,7 +10,7 @@ FILES = {
     'railway.json': 'services/accounts/deployment.json',
     'services/__init__.py': 'services/__init__.py',
     **{f'services/accounts/{name}.py': f'services/accounts/{name}.py' for name in
-       ('__init__', '__main__', 'store', 'http', 'discord', 'runtime', 'operator')},
+       ('__init__', '__main__', 'store', 'http', 'discord', 'runtime', 'operator', 'social_exchange')},
     **{f'services/ranking/{name}.py': f'services/ranking/{name}.py' for name in
        ('__init__', 'store', 'rating', 'tournament')},
 }

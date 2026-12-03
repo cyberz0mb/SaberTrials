@@ -153,12 +153,13 @@ below a millisecond. The final run was measured after the other test clients exi
 These are local measurements, not minimum-hardware certification. Detailed
 inputs, outputs and timing are in `dist/translator-02/benchmark.json`.
 
-Enforced limits: 4 GiB helper committed memory; 16 queued jobs and 16 results;
-8-second work expiry/response deadline; 30-second retry delay after helper
-failure; 128 cached messages; 511-byte received body and 1,536-byte translated
-body. Rendering never waits for inference. Native tests check nonblocking submit,
+The helper starts preparing the selected language settings when you join with translation enabled.
+It can queue 16 jobs and hold 16 results, with 30 seconds each for queueing and processing.
+After a helper failure it can retry after five seconds. Other limits include 4 GiB of committed
+memory, 128 cached translations, a 511-byte received body and a 1,536-byte translated body.
+Rendering never waits for inference. Native tests check nonblocking submit,
 cancellation and repeated language/model changes inside the job's memory limit.
-A slow first load can finish after a message has expired from the chat panel.
+A completed translation gets its own reading time if the original line is still in chat history.
 
 ## Terminology, provenance and licenses
 

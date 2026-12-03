@@ -2,6 +2,19 @@
 #include "check.h"
 #include <cstdio>
 RUN_TEST(
+    for (int command : {ST_CMD_FREEZE_TOGGLE, ST_CMD_GHOST_TOGGLE}) {
+        st::Request toggle, decoded; toggle.sequence=1; toggle.command=command;
+        CHECK(st::ParseRequest(st::Encode(toggle),decoded) && decoded.command==command);
+        toggle.args={"#3"}; CHECK(st::Encode(toggle).empty());
+        toggle.args.clear(); toggle.target.slot=3; CHECK(st::Encode(toggle).empty());
+    }
+    st::Request match, decodedMatch; match.sequence=1;match.command=ST_CMD_MATCH;
+    match.args={"maps","0"};CHECK(st::ParseRequest(st::Encode(match),decodedMatch));
+    CHECK(decodedMatch.args==match.args);
+    match.args={"restart"};CHECK(!st::Encode(match).empty());
+    match.args={"map"};CHECK(st::Encode(match).empty());
+    match.args={"restart","extra"};CHECK(st::Encode(match).empty());
+    match.args={"anything"};CHECK(st::Encode(match).empty());
     st::Request event; event.sequence=1; event.command=17; event.args={"pause","Connection issue"};
     st::Request decodedEvent;
     CHECK(st::ParseRequest(st::Encode(event),decodedEvent));

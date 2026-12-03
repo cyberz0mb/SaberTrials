@@ -6,8 +6,9 @@ typedef struct {
     void *model, *source;
     int client, mode, headBolt, eyeLeft, eyeRight, faceBolt, time;
     qhandle_t skin;
-    qboolean attempted, ready;
-    float yaw, pitch, kick, distance, offset;
+    qboolean attempted, ready, fitted, splitHelmet, trackingLook;
+    vec3_t center, previousLook;
+    float yaw, pitch, kick, distance, offset, widthFraction;
 } stPortrait_t;
 static stPortrait_t st_portrait;
 
@@ -101,6 +102,8 @@ static void ST_PortraitProfile(const char *modelName) {
     }
 }
 
+#include "cg_st_portrait_fit.inc"
+
 static qboolean ST_PortraitPrepare(int clientNum, int mode) {
     clientInfo_t *ci = &cgs.clientinfo[clientNum];
     if (st_portrait.client != clientNum || st_portrait.source != ci->ghoul2Model ||
@@ -112,15 +115,35 @@ static qboolean ST_PortraitPrepare(int clientNum, int mode) {
     st_portrait.source = ci->ghoul2Model;
     st_portrait.skin = ci->torsoSkin;
     st_portrait.mode = mode;
-    trap->G2API_DuplicateGhoul2Instance(ci->ghoul2Model, &st_portrait.model);
-    if (!st_portrait.model) return qfalse;
-    if (!trap->G2API_SetRootSurface(st_portrait.model, 0, "head")) {
+    char path[MAX_QPATH];
+    Com_sprintf(path,sizeof(path),"models/players/%s/model.glm",ci->modelName);
+    if (trap->G2API_InitGhoul2Model(&st_portrait.model,path,0,ci->torsoSkin,0,0,0)<0 || !st_portrait.model)
+        return qfalse;
+    trap->G2API_SetSkin(st_portrait.model,0,ci->torsoSkin,ci->torsoSkin);
+    int meshSize;
+    byte *mesh=ST_PortraitRead(path,64*1024*1024,qfalse,&meshSize);
+    if (mesh) ST_PortraitCopySurfaces(mesh,meshSize,ci->ghoul2Model);
+    // The Martian glass is split between the head and torso for dismemberment.
+    // Keep both surfaces together on the HUD's independent Ghoul2 instance.
+    st_portrait.splitHelmet = !Q_stricmp(ci->modelName,"marsattacks") &&
+        trap->G2API_GetSurfaceRenderStatus(st_portrait.model,0,"torso_helmet_00") == 0 &&
+        trap->G2API_GetSurfaceRenderStatus(st_portrait.model,0,"head_helmet_00") == 0;
+    if (!trap->G2API_SetRootSurface(st_portrait.model,0,st_portrait.splitHelmet ? "torso" : "head")) {
+        free(mesh);
         trap->G2API_CleanGhoul2Models(&st_portrait.model);
         return qfalse;
+    }
+    if (st_portrait.splitHelmet) {
+        const int hideBranch = G2SURFACEFLAG_OFF | G2SURFACEFLAG_NODESCENDANTS;
+        trap->G2API_SetSurfaceOnOff(st_portrait.model,"l_arm",hideBranch);
+        trap->G2API_SetSurfaceOnOff(st_portrait.model,"r_arm",hideBranch);
+        trap->G2API_SetSurfaceOnOff(st_portrait.model,"torso_body_00",G2SURFACEFLAG_OFF);
+        trap->G2API_SetSurfaceOnOff(st_portrait.model,"torso_head_00",G2SURFACEFLAG_OFF);
     }
     ST_PortraitProfile(ci->modelName);
     st_portrait.headBolt = trap->G2API_AddBolt(st_portrait.model, 0, "cranium");
     if (st_portrait.headBolt < 0) {
+        free(mesh);
         trap->G2API_CleanGhoul2Models(&st_portrait.model);
         return qfalse;
     }
@@ -130,6 +153,8 @@ static qboolean ST_PortraitPrepare(int clientNum, int mode) {
     ST_PortraitFreeze("model_root", BOTH_STAND1);
     if (st_portrait.faceBolt >= 0) ST_PortraitFreeze("face", FACE_ALERT);
     st_portrait.time = cg.time;
+    ST_PortraitFit(mesh,meshSize);
+    free(mesh);
     st_portrait.ready = qtrue;
     return qtrue;
 }
@@ -157,7 +182,27 @@ static void ST_PortraitFace(centity_t *cent, clientInfo_t *ci, qboolean live) {
         BONE_ANGLES_POSTMULT, POSITIVE_Y, POSITIVE_Z, POSITIVE_X, NULL, 80, cg.time);
 }
 
-static qboolean ST_PortraitRender(int clientNum, float x, float y, float w, float h, int mode) {
+static float ST_PortraitSize(float setting) {
+    const float size = ST_PortraitClamp(setting, 48, 144);
+    // Give the upper end of the existing slider a little more reach.
+    return size + fmaxf(0.f, size - 101.f) * (21.6f / 43.f);
+}
+
+// The anchor is the first visible pixel at the top, or the last at the bottom.
+// A shorter viewport and matching field of view preserve the head's proportions.
+static float ST_PortraitFrame(float size, float anchor, qboolean bottom,
+                              float lower, float upper, float *y, float *height, float *fov) {
+    const float focal = .5f * size / tanf(DEG2RAD(15.f));
+    const float radius = fmaxf(fabsf(lower), fabsf(upper)) * focal + 2.f + size*.03f;
+    const float chin = bottom ? anchor : anchor + (upper - lower) * focal;
+    *y = chin + lower * focal - radius;
+    *height = 2.f * radius;
+    *fov = RAD2DEG(2.f * atanf(radius / focal));
+    return chin;
+}
+
+static qboolean ST_PortraitRender(int clientNum, float x, float anchor, float w, float size,
+                                  int mode, qboolean bottom, float *chin) {
     refdef_t rd;
     refEntity_t ent;
     mdxaBone_t matrix;
@@ -166,27 +211,32 @@ static qboolean ST_PortraitRender(int clientNum, float x, float y, float w, floa
     clientInfo_t *ci = &cgs.clientinfo[clientNum];
     centity_t *cent = &cg_entities[clientNum];
     qboolean live;
-    float yaw = 0, pitch = 0, blend, kick = 0;
+    float yaw = 0, pitch = 0, kick = 0;
+    float h = size, y = bottom ? anchor - size : anchor;
     int elapsed, pain;
-    if (!ST_PortraitPrepare(clientNum, mode)) return qfalse;
     // The local predicted player is generated from playerState and is not in
     // the entity snapshot list, so currentValid alone excludes our own face.
     live = mode == 1 && (cent->currentValid || (clientNum == cg.predictedPlayerState.clientNum &&
         cg.predictedPlayerState.persistant[PERS_TEAM] != TEAM_SPECTATOR)) &&
         cent->ghoul2 && cent->currentState.eType == ET_PLAYER;
+    const int dt = cg.time - st_portrait.time;
     if (live) {
-        // Compress look angles to keep the face readable even while spinning.
-        yaw = ST_PortraitClamp(AngleSubtract(cent->lerpAngles[YAW], cent->pe.legs.yawAngle), -50, 50) * .35f;
-        pitch = ST_PortraitClamp(AngleNormalize180(cent->lerpAngles[PITCH]), -45, 45) * .25f;
-        yaw += 2.0f * sinf(cg.time * .0012f + clientNum);
-        pitch += sinf(cg.time * .0017f + clientNum);
+        const float *look = (clientNum==cg.clientNum && clientNum==cg.predictedPlayerState.clientNum)
+            ? cg.predictedPlayerState.viewangles : cent->lerpAngles;
+        // React to turns, then settle forward even if the player keeps looking up or away.
+        if (st_portrait.trackingLook && dt>0 && dt<=250) {
+            yaw = ST_PortraitClamp(AngleSubtract(look[YAW],st_portrait.previousLook[YAW])*80.f/dt,-13,13);
+            pitch = ST_PortraitClamp(AngleSubtract(look[PITCH],st_portrait.previousLook[PITCH])*70.f/dt,-7,7);
+        }
+        VectorCopy(look,st_portrait.previousLook);
         if (st_portraitDamage.integer) {
             pain = clientNum == cg.clientNum ? cg.damageTime : cent->pe.painTime;
             elapsed = cg.time - pain;
             if (pain > 0 && elapsed >= 0 && elapsed < 450) kick = 1.0f - elapsed / 450.0f;
         }
     }
-    blend = ST_PortraitClamp((cg.time - st_portrait.time) / 120.0f, 0, 1);
+    st_portrait.trackingLook=live;
+    const float blend = dt<0 || dt>250 ? 1.f : 1.f-expf(-dt/140.f);
     st_portrait.yaw += (yaw - st_portrait.yaw) * blend;
     st_portrait.pitch += (pitch - st_portrait.pitch) * blend;
     st_portrait.time = cg.time;
@@ -199,14 +249,20 @@ static qboolean ST_PortraitRender(int clientNum, float x, float y, float w, floa
     }
     memset(&ent, 0, sizeof(ent));
     memset(&rd, 0, sizeof(rd));
-    if (!trap->G2API_GetBoltMatrix(st_portrait.model, 0, st_portrait.headBolt, &matrix,
-            angles, zero, cg.time, cgs.gameModels, scale)) return qfalse;
-    // Anchor on the cranium, not the animated body's origin; attacks cannot
-    // drag the portrait off-screen. Leave room for hoods and long hair.
-    ent.origin[0] = st_portrait.distance - matrix.matrix[0][3];
-    ent.origin[1] = -matrix.matrix[1][3];
-    ent.origin[2] = -matrix.matrix[2][3] - st_portrait.offset;
     AnglesToAxis(angles, ent.axis);
+    if (st_portrait.fitted) {
+        // Rotate around the measured center, independent of scaling, look and recoil.
+        for (int i=0; i<3; ++i)
+            ent.origin[i] = (i == 0 ? st_portrait.distance : 0)
+                - st_portrait.center[0]*ent.axis[0][i] - st_portrait.center[1]*ent.axis[1][i]
+                - st_portrait.center[2]*ent.axis[2][i];
+    } else {
+        if (!trap->G2API_GetBoltMatrix(st_portrait.model, 0, st_portrait.headBolt, &matrix,
+                angles, zero, cg.time, cgs.gameModels, scale)) return qfalse;
+        ent.origin[0] = st_portrait.distance - matrix.matrix[0][3];
+        ent.origin[1] = -matrix.matrix[1][3];
+        ent.origin[2] = -matrix.matrix[2][3] - st_portrait.offset;
+    }
     VectorCopy(scale, ent.modelScale);
     ent.ghoul2 = st_portrait.model;
     ent.radius = 100;
@@ -216,9 +272,20 @@ static qboolean ST_PortraitRender(int clientNum, float x, float y, float w, floa
     rd.rdflags = RDF_NOWORLDMODEL | RDF_NOFOG;
     AxisClear(rd.viewaxis);
     rd.fov_x = rd.fov_y = 30;
+    if (st_portrait.fitted) {
+        float lower, upper;
+        ST_PortraitVerticalSlopes(ent.axis, &lower, &upper);
+        *chin = ST_PortraitFrame(size, anchor, bottom, lower, upper, &y, &h, &rd.fov_y);
+        if (!bottom) {
+            // Crop horizontal empty space with a matching lens so the head keeps its size.
+            const float fraction = w * cgs.screenXScale / (size * cgs.screenYScale);
+            rd.fov_x = RAD2DEG(2.f * atanf(fraction * tanf(DEG2RAD(15.f))));
+        }
+    }
     x *= cgs.screenXScale; w *= cgs.screenXScale;
     y *= cgs.screenYScale; h *= cgs.screenYScale;
-    rd.x = (int)x; rd.y = (int)y; rd.width = (int)w; rd.height = (int)h;
+    rd.x = (int)floorf(x+.5f); rd.y = (int)floorf(y+.5f);
+    rd.width = (int)floorf(w+.5f); rd.height = (int)floorf(h+.5f);
     rd.time = cg.time;
     trap->R_ClearScene();
     trap->R_AddRefEntityToScene(&ent);
@@ -227,10 +294,56 @@ static qboolean ST_PortraitRender(int clientNum, float x, float y, float w, floa
     return qtrue;
 }
 
-static float ST_DrawPortrait(float y) {
+static void ST_PortraitCaption(float center, float y, float maxWidth, float scale, const char *text) {
+    float width = CG_Text_Width(text,scale,FONT_SMALL2);
+    if (width > maxWidth) scale *= maxWidth / width;
+    CG_Text_Paint(center - .5f * CG_Text_Width(text,scale,FONT_SMALL2), y, scale,
+                  colorWhite, text, 0, 0, 0, FONT_SMALL2);
+}
+
+static float ST_PortraitName(const char *name, float maxWidth, char out[MAX_QPATH + 4]) {
+    const float scale = .8f;
+    Q_strncpyz(out, name, MAX_QPATH);
+    const float fullWidth = CG_Text_Width(out, scale, FONT_SMALL2);
+    if (fullWidth <= maxWidth) return fullWidth;
+
+    // Only cut after a complete visible character. Color codes stay with the next letter.
+    int ends[MAX_QPATH] = {0}, count = 0;
+    const int length = (int)strlen(out);
+    for (int i = 0; i < length;) {
+        if (out[i] == '^' && out[i+1] >= '0' && out[i+1] <= '9') { i += 2; continue; }
+        int step = 1;
+        unsigned char lead = (unsigned char)out[i];
+        if (lead >= 128) {
+            trap->R_AnyLanguage_ReadCharFromString(out+i, &step, NULL);
+            if (step < 1 || step > length-i) step = 1;
+            if (step == 1 && lead >= 0xc2 && lead <= 0xf4) {
+                int bytes = lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
+                int j = 1;
+                while (j < bytes && i+j < length && ((unsigned char)out[i+j] & 0xc0) == 0x80) ++j;
+                if (j == bytes) step = bytes;
+            }
+        }
+        i += step;
+        if (lead > ' ') ends[++count] = i;
+    }
+    int low = 0, high = count;
+    while (low < high) {
+        int mid = (low + high + 1) / 2;
+        memcpy(out, name, ends[mid]);
+        memcpy(out+ends[mid], "...", 4);
+        if (CG_Text_Width(out, scale, FONT_SMALL2) <= maxWidth) low = mid;
+        else high = mid-1;
+    }
+    memcpy(out, name, ends[low]);
+    memcpy(out+ends[low], "...", 4);
+    return CG_Text_Width(out, scale, FONT_SMALL2);
+}
+
+static float ST_DrawPortrait(float y, qboolean suppressDuelScore) {
     const char *label;
     int client, mode = st_portraitMode.integer;
-    float h, w, x, textScale;
+    float h, w;
     clientInfo_t *ci;
     if (!cg.snap || mode <= 0 || !cg_drawEnemyInfo.integer) {
         ST_PortraitClear();
@@ -245,30 +358,42 @@ static float ST_DrawPortrait(float y) {
     client = ST_PortraitTarget(&label);
     if (!ST_PortraitClient(client)) { ST_PortraitClear(); return y; }
     ci = &cgs.clientinfo[client];
-    h = ST_PortraitClamp(st_portraitSize.value, 48, 144);
+    h = ST_PortraitSize(st_portraitSize.value);
     w = h * cgs.screenYScale / cgs.screenXScale;
-    x = 630 - w;
-    y += 5;
-    if (!ST_PortraitRender(client, x, y, w, h, mode == 2 ? 2 : 1) && ci->modelIcon)
-        CG_DrawPic(x, y, w, h, ci->modelIcon); // Unsupported custom head hierarchy.
-    y += h;
-    textScale = .8f;
-    if (CG_Text_Width(ci->name, textScale, FONT_SMALL2) > 200)
-        textScale *= 200.0f / CG_Text_Width(ci->name, textScale, FONT_SMALL2);
-    CG_Text_Paint(630 - CG_Text_Width(ci->name, textScale, FONT_SMALL2), y,
-        textScale, colorWhite, ci->name, 0, 0, 0, FONT_SMALL2);
-    y += 13;
-    CG_Text_Paint(630 - CG_Text_Width(label, .7f, FONT_SMALL2), y,
-        .7f, colorWhite, label, 0, 0, 0, FONT_SMALL2);
-    if (cgs.gametype == GT_DUEL && client == ST_PortraitOpponent()) {
-        const char *score = va("%i/%i", ci->score, cgs.fraglimit);
-        y += 13;
-        CG_Text_Paint(630 - CG_Text_Width(score, .7f, FONT_SMALL2), y,
-            .7f, colorWhite, score, 0, 0, 0, FONT_SMALL2);
+    const qboolean bottom = st_portraitPosition.integer == 1;
+    const float aspect = w / h;
+    const float captionWidth = 144.f * aspect;
+    const int opponent = ST_PortraitOpponent();
+    const qboolean score = cgs.gametype == GT_DUEL && client == opponent && !suppressDuelScore;
+    const int healthSlot = cgs.showDuelHealths >= 2 && client == opponent ?
+        (client == cgs.duelist1 ? 1 : client == cgs.duelist2 ? 2 : 0) : 0;
+    const int renderMode = mode == 2 ? 2 : 1;
+    const qboolean ready = ST_PortraitPrepare(client, renderMode);
+    char name[MAX_QPATH + 4], scoreText[32];
+    const float nameWidth = ST_PortraitName(ci->name, bottom ? captionWidth : 108.f * aspect, name);
+    if (score) Com_sprintf(scoreText,sizeof(scoreText),"%i/%i",ci->score,cgs.fraglimit);
+    float center = 320.f, viewWidth = w;
+    if (!bottom) {
+        if (ready && st_portrait.fitted)
+            viewWidth = fminf(w, w * st_portrait.widthFraction + (4.f+h*.06f) * aspect);
+        float textWidth = fmaxf(nameWidth, CG_Text_Width(label,.7f,FONT_SMALL2));
+        if (score) textWidth = fmaxf(textWidth, CG_Text_Width(scoreText,.7f,FONT_SMALL2));
+        const float groupWidth = fmaxf(healthSlot ? w : viewWidth, fminf(textWidth,captionWidth));
+        center = 633.f - .5f * groupWidth; // Same seven-unit inset as the team overlay.
     }
-    if (cgs.showDuelHealths >= 2 && client == ST_PortraitOpponent()) {
-        int slot = client == cgs.duelist1 ? 1 : client == cgs.duelist2 ? 2 : 0;
-        if (slot) { y += 13; CG_DrawDuelistHealth(630 - w, y, w, 8, slot); }
+    const float captionHeight = 26.f + (score ? 13.f : 0.f) + (healthSlot ? 10.f : 0.f);
+    const float gap = 3.f;
+    const float anchor = bottom ? 475.f - captionHeight - gap : y + 5.f;
+    float chin = bottom ? anchor : anchor + h;
+    const float x = center - viewWidth * .5f;
+    if ((!ready || !ST_PortraitRender(client,x,anchor,viewWidth,h,renderMode,bottom,&chin)) && ci->modelIcon)
+        CG_DrawPic(x,chin-h,viewWidth,h,ci->modelIcon);
+    float line = chin + gap;
+    ST_PortraitCaption(center,line,captionWidth,.8f,name); line+=13;
+    ST_PortraitCaption(center,line,captionWidth,.7f,label); line+=13;
+    if (score) {
+        ST_PortraitCaption(center,line,captionWidth,.7f,scoreText); line+=13;
     }
-    return y + 20;
+    if (healthSlot) { CG_DrawDuelistHealth(center - .5f*w,line,w,8,healthSlot); line+=10; }
+    return bottom ? y : line+3;
 }

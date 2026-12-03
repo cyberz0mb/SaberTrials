@@ -26,7 +26,9 @@ static qboolean PM_ST_ManualGuardFrame(void) {
    !ps->stCombat.recoveryMs && !ps->stHybrid.recoveryMs &&
    /* Defense levels are server-only. The known-power bit is replicated, so
       prediction must use it or it will erase the authoritative guard pose. */
-   ps->weaponTime<=0 && ps->torsoTimer==0 && (ps->fd.forcePowersKnown&(1<<FP_SABER_DEFENSE)) &&
+   ps->weaponTime<=0 &&
+   (ps->torsoTimer==0 || ps->torsoAnim==PM_GetSaberStance() ||
+    PM_WalkingAnim(ps->torsoAnim) || PM_RunningAnim(ps->torsoAnim)) && (ps->fd.forcePowersKnown&(1<<FP_SABER_DEFENSE)) &&
    (ps->saberMove==LS_READY || ps->saberMove==LS_NONE) &&
    !BG_SaberInSpecialAttack(ps->torsoAnim) &&
    !BG_InRoll(ps,ps->legsAnim) && !PM_InKnockDown(ps) &&

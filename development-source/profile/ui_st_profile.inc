@@ -50,7 +50,8 @@ static void SPUI_Button(float x,float y,float w,float h,const char* text,int id,
  const bool focus=SPUI_Over(x,y,w,h)||(!spui.mouse&&spui.focus==id);
  const bool collection=id>=110&&id<=112;
  const bool centered=collection||(id>=500&&id<=502)||id>=1000;
- const bool modalAction=spui.modal&&id>=1000&&id<=1013;
+ const bool teamChoice=themeClassic && spui.modal==3 && id>=1020 && id<1020+ST_TFFA_MAX_TEAMS;
+ const bool modalAction=(spui.modal&&id>=1000&&id<=1013)||teamChoice;
  vec4_t color;MSUI_Color(color,selected,focus,enabled||selected);
  if(modalAction||(id<520&&w>=32&&(id<130||id==137||id>=410))){
   const bool compact=id==121||id==137||id==412;
@@ -88,7 +89,8 @@ static qboolean SPUI_Key(int key,qboolean down){
  if(spName.active){SPN_Key(key,down);return qtrue;}
  if(!down){if(key==A_MOUSE1)spui.scrollbar.dragging=false;return qtrue;}
  if(key==A_ESCAPE||key==A_JOY1){
-  if(spui.modal)SPUI_Click(1002,0);
+  if(spui.modal==3){spui.modal=2;spui.focus=1011;spui.hits.clear();}
+  else if(spui.modal)SPUI_Click(1002,0);
   else if(spui.field){spui.field=0;}
   else SPUI_Click(500,0);return qtrue;
  }

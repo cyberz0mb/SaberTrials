@@ -16,6 +16,7 @@ def prepare():
   for name in files:shutil.copy2(BASE/kind/name,dest/name)
   patch(dest/'codemp/ui/ui_public.h','#define UI_API_VERSION 284','#define UI_API_VERSION 285')
   shutil.copy2(SRC/'st_setup_catalog.h',dest/'codemp/ui/st_setup_catalog.h')
+  shutil.copy2(ROOT/'development-source/chat/st_chat_appearance.h',dest/'codemp/ui/st_chat_appearance.h')
   shutil.copy2(ROOT/'development-source/client-game/codemp/ui/st_chat_layout.h',dest/'codemp/ui/st_chat_layout.h')
   if kind=='engine':
    for n in ('cl_st_setup.inc','st_setup_core.h'):shutil.copy2(SRC/n,dest/'codemp/client'/n)
@@ -34,6 +35,8 @@ def prepare():
    patch(p,'void CL_Frame ( int msec ) {','extern void STSetup_Frame();\nvoid CL_Frame ( int msec ) {\n STSetup_Frame();')
   else:
    for n in ('ui_st_setup.inc','ui_st_setup_draw.inc','ui_st_chat_preview.inc'):shutil.copy2(SRC/n,dest/'codemp/ui'/n)
+   import display_modes
+   display_modes.stage(dest)
    p=dest/'codemp/ui/ui_st_controls.inc'
    patch(p,'#include "ui_st_controls_draw.inc"','#include "ui_st_controls_draw.inc"\n#include "ui_st_setup.inc"')
    patch(p,'if(id>=100&&id<107){','if(id==106){if(scui.dirty){scui.modal=10;Q_strncpyz(scui.status,"Discard pending controls changes and open Saved Configs?",sizeof(scui.status));}else SSUI_FromControls();return;}\n if(id>=100&&id<107){')

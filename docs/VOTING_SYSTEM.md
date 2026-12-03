@@ -27,7 +27,7 @@ See `MENU_CONTROLS.md` for menu locations, ranges, and configuration.
 - `Restricted Force`
 - `Full Force`
 
-A passed Force Mode vote is queued. It is announced immediately and applied at the next round boundary. The selected mode persists until another Force Mode vote passes or an administrator overrides it.
+By default, a passed Force Mode vote is announced and applied at the next round boundary. With immediate voting enabled, the server restarts the round with the new Force Mode as soon as the vote passes. The selected mode persists until another Force Mode vote passes or an administrator overrides it.
 
 ### Game Type
 
@@ -36,7 +36,7 @@ A passed Force Mode vote is queued. It is announced immediately and applied at t
 - `TFFA`
 - `CTF`
 
-A passed Game Type vote is queued and applied at the next safe round boundary.
+A passed Game Type vote normally takes effect at the next round boundary. With immediate voting enabled, the server loads the voted mode as soon as the vote passes.
 
 Announcements use the readable proposal (for example, `Game Type: TFFA`).
 Ordinary gametype changes do not announce or perform a tournament reset.
@@ -68,6 +68,8 @@ registration/match state is cleared and saved before queuing the new mode.
 - The server announces the proposal, running tally/status, result, and when a queued change becomes active.
 
 ## Approved vote policy
+
+The four-team PUG host preset enables `st_voteImmediate 1`. On a server with the immediate-vote update, this removes the execution delay on successful votes, including the restart countdown. Map votes load the selected map, Next Map advances the rotation, and Game Type and Force Mode votes can interrupt the current round. A failed vote leaves the match running. Other hosts can use `st_voteImmediate 0` for the default timing.
 
 - A proposal requires more than 50 percent of eligible connected human voters to vote yes.
 - Each vote remains open for 30 seconds unless it passes or becomes impossible to pass sooner.

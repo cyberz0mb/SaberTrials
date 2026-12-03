@@ -37,7 +37,7 @@ qhandle_t CL_PersonalArt(const char *name) {
 }
 
 void CL_PersonalPic(const char *name,float x,float y,float w,float h) {
-    const auto shader=CL_PersonalArt(name);
+    const auto shader=!strcmp(name,"classic_cursor") ? re->RegisterShaderNoMip("cursor") : CL_PersonalArt(name);
     if (shader) { re->SetColor(nullptr); re->DrawStretchPic(x,y,w,h,0,0,1,1,shader); }
 }
 

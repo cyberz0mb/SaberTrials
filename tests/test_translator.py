@@ -21,6 +21,12 @@ class TranslationTests(unittest.TestCase):
         status,text=self.translator.translate('¿Dónde está mi equipo? Necesito ayuda.'.encode('cp1252'),b'',2,1)
         self.assertEqual(status,'ok');self.assertIn('team',text.lower());self.assertIn('help',text.lower())
 
+    def test_prepare_automatic_and_manual(self):
+        self.translator.prepare(0,1)
+        self.assertIsNotNone(self.translator.identifier)
+        self.translator.prepare(2,1)
+        self.assertEqual(self.translator.pair,('es','en'))
+
     def test_real_english_and_accents(self):
         status,text=self.translator.translate(b'Good game everyone, see you tomorrow.',b'',1,2)
         self.assertEqual(status,'ok');self.assertIn('mañana',text);text.encode('cp1252')

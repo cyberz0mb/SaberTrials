@@ -4,6 +4,7 @@ static struct {menuDef_t* top;itemDef_t* item;bool connected,bypass;qhandle_t fo
 static char luiLastTheme[64];
 #endif
 
+#include "ui_pause_panels.inc"
 static bool LUI_Name(const char* a,const char* b){return a&&Q_stricmp(a,b)==0;}
 static bool LUI_Menu(const menuDef_t* m){
  if(!m||!m->window.name||!m->window.name[0])return false;
@@ -15,6 +16,7 @@ static bool LUI_Rail(const menuDef_t* m){return LUI_Name(m->window.name,"multipl
 static bool LUI_Full(const menuDef_t* m){return m->fullScreen||(m->window.rect.w>=630&&m->window.rect.h>=470&&!(m->window.flags&WINDOW_POPUP));}
 static bool LUI_MainModal(const menuDef_t* m){return LUI_Name(m->window.name,"st_main_account")||LUI_Name(m->window.name,"st_main_exit");}
 static void LUI_BeginFrame(menuDef_t* forced=NULL){
+ if(ST_ClassicLayout()){lui.top=NULL;lui.item=NULL;return;}
  lui.top=forced?forced:Menu_GetFocused();lui.item=NULL;lui.connected=RUI_Connected();lui.bypass=false;
  if(!LUI_Menu(lui.top)||LUI_MainModal(lui.top))return;
  lui.focusArt[0]=trap->R_RegisterShaderNoMip("ui/assets/sabertrials/focus");
@@ -25,6 +27,10 @@ static void LUI_BeginFrame(menuDef_t* forced=NULL){
 }
 static void LUI_EndFrame(){lui.top=NULL;lui.item=NULL;}
 static qboolean LUI_IsFullscreen(){
+#ifdef ST_CONTROLS_QA
+ if(uiInfo.inGameLoad && trap->Cvar_VariableValue("ui_stOfflinePauseFixture"))return qtrue;
+#endif
+ if(ST_ClassicLayout())return Menus_AnyFullScreenVisible();
  menuDef_t* m=Menu_GetFocused();if(LUI_Menu(m))return RUI_Connected()?qfalse:qtrue;
  return RUI_IsFullscreen();
 }
@@ -37,10 +43,14 @@ qboolean ST_LegacyShouldPaint(menuDef_t* m){
 static void LUI_Panel(float x,float y,float w,float h,bool gold=false){
  if(w<=0||h<=0)return;
  const vec4_t panel={.008f,.032f,.048f,.98f};
- UI_FillRect(x+1,y+1,w-2,h-2,panel);
+ UI_FillRect(x+1,y+1,w-2,h-2,themeClassic?classicInk:panel);
  RUI_FieldArt(gold?"panel_idle":"field_idle",x,y,w,h);
 }
 static void LUI_Frame(){
+ if(themeClassic){
+  UI_DrawHandlePic(0,0,640,28,trap->R_RegisterShaderNoMip("gfx/menus/menu_blendbox"));
+  return;
+ }
  SMUI_Image("ui/assets/sabertrials/rollout/frame",0,0,640,480);
  if(RUI_Motion()){
   static const std::vector<stmain::Point> p={{3,21},{17,5},{623,5},{637,21},{637,460},{623,478},{17,478},{3,460},{3,21}};
@@ -48,6 +58,8 @@ static void LUI_Frame(){
   for(int i=0;i<3;++i)RUI_Light(p,phase+i/3.f,ruCyan);
  }
 }
+#include "ui_st_about_server.inc"
+
 qboolean ST_LegacyMenuBegin(menuDef_t* m){
  if(!lui.top||!LUI_Menu(m))return qfalse;
  const auto& r=m->window.rect;
@@ -61,9 +73,10 @@ qboolean ST_LegacyMenuBegin(menuDef_t* m){
   RUI_Image("wordmark",18,10,132,13);
   SCUI_Label(162,10,90,.70f,"Find a Server",ruWhite);
  }else if(LUI_Name(m->window.name,"Connect")){
-  RUI_Image("logo",180,28,280,85);
+  ST_DrawBrand(105, 24, 153, 111, .62f);
  }else if(!LUI_Full(m)&&r.w>40&&r.h>26&&r.w<628){
   LUI_Panel(r.x,r.y,r.w,r.h,true);
+  if(LUI_Name(m->window.name,"ingame_about"))LUI_AboutServer(r);
   if(LUI_Name(m->window.name,"ingame_playerforce"))for(int j=0;j<m->itemCount;++j){
    const auto* i=m->items[j];if(i->window.ownerDraw!=UI_FORCE_RANK_LEVITATION||i->text)continue;
    for(int rank=1;rank<=3;++rank){char label[2]={char('0'+rank),0};float cx=i->window.rect.x+i->textalignx+8+(rank-1)*20;RUI_Text(cx-RUI_Width(label,.64f)/2,r.y+112,.64f,label,ruCyan);}break;
@@ -76,7 +89,10 @@ void ST_LegacyMenuEnd(menuDef_t* m){
 #ifdef ST_CONTROLS_QA
  if(m==lui.top)Q_strncpyz(luiLastTheme,m->window.name,sizeof(luiLastTheme));
 #endif
- if((m==lui.top||LUI_Rail(m))&&(LUI_Full(m)||LUI_Rail(m))&&!LUI_MainModal(m))LUI_Frame();
+ if (m == lui.top && ST_PausePanel(m)) {
+  const menuDef_t *pause = Menus_FindByName("ingame");
+  if (pause && (pause->window.flags & WINDOW_VISIBLE)) LUI_Frame();
+ } else if((m==lui.top||LUI_Rail(m))&&(LUI_Full(m)||LUI_Rail(m))&&!LUI_MainModal(m))LUI_Frame();
 }
 static bool LUI_EndWith(const char* s,const char* suffix){size_t n=s?strlen(s):0,k=strlen(suffix);return n>=k&&!Q_stricmp(s+n-k,suffix);}
 static bool LUI_Ghost(const itemDef_t* i,const menuDef_t* m){
@@ -85,7 +101,9 @@ static bool LUI_Ghost(const itemDef_t* i,const menuDef_t* m){
  const char* n=i->window.name;if(!n)return false;
  if(LUI_EndWith(n,"_glow")||!Q_stricmpn(n,"mainhighlight",13)||LUI_Name(n,"button_glow2")||LUI_Name(n,"applyjoinbutton"))return true;
  if(LUI_Name(n,"st_editor_arena")||LUI_Name(n,"st_editor_shade")||LUI_Name(n,"st_editor_edge")||LUI_Name(n,"st_editor_cardedge")||LUI_Name(n,"arena")||LUI_Name(n,"shade"))return true;
- if(LUI_Name(m->window.name,"rulesMenu_games")&&(LUI_Name(n,"st_editor_ruledetails")||LUI_Name(n,"setup_background")))return true;
+ const bool rules = !Q_stricmpn(m->window.name, "rulesMenu", 9);
+ if (rules && LUI_Name(n, "st_editor_ruledetails")) return true;
+ if (LUI_Name(m->window.name, "rulesMenu_games") && LUI_Name(n, "setup_background")) return true;
  if(LUI_Name(n,"background_pic"))return i->window.rect.w>=m->window.rect.w-3&&i->window.rect.h>=m->window.rect.h-3;
  if(LUI_Rail(m))return LUI_EndWith(n,"_icon")||LUI_EndWith(n,"_line")||LUI_Name(n,"rail")||LUI_Name(n,"rail_edge")||LUI_Name(n,"brand")||LUI_Name(n,"starwars")||LUI_Name(n,"multiplayer")||LUI_Name(n,"section")||LUI_Name(n,"subtitle")||LUI_Name(n,"rank_note");
  if(LUI_Name(m->window.name,"joinserver")&&LUI_Name(n,"join_title"))return true;
@@ -97,8 +115,12 @@ static bool LUI_Ghost(const itemDef_t* i,const menuDef_t* m){
 static const char* LUI_RailIcon(const char* n){
  struct Icon {const char* id;const char* art;};static const Icon icons[]={
   {"joinserver_button","join"},{"startserver_button","settings"},{"quickserver_button","play"},{"playdemo_button","camera"},{"ranked","rank"},{"tournament","trophy"},{"rules_button","info"},
-  {"about","info"},{"join","join"},{"player","player"},{"vote","vote"},{"controls","controls"},{"setup","settings"},{"photo","camera"},{"respawn","refresh"},{"exit","exit"},{"account_link","player"}};
+  {"about","info"},{"join","join"},{"find_server","stream"},{"player","player"},{"vote","vote"},{"controls","controls"},{"setup","settings"},{"photo","camera"},{"respawn","refresh"},{"exit","exit"},{"account_link","player"},{"server_menu","info"},{"st_music","play"},{"rcon_admin","rank"},{"resume","play"},{"pugqueue","join"}};
  for(const auto& e:icons)if(LUI_Name(n,e.id))return e.art;return NULL;
+}
+static bool LUI_RightRail(const itemDef_t* i){
+ const auto *menu = static_cast<const menuDef_t *>(i->parent);
+ return LUI_Name(menu->window.name,"ingame") && i->window.rectClient.x >= menu->window.rect.w * .5f;
 }
 static bool LUI_Button(const itemDef_t* i){
  return !(i->window.flags&WINDOW_DECORATION)&&i->window.foreColor[3]>.05f&&i->text&&i->text[0]&&i->window.rect.w>=20&&i->window.rect.h>=13&&
@@ -107,7 +129,7 @@ static bool LUI_Button(const itemDef_t* i){
 static bool LUI_Value(const itemDef_t* i){return i->type==ITEM_TYPE_EDITFIELD||i->type==ITEM_TYPE_NUMERICFIELD||i->type==ITEM_TYPE_MULTI||i->type==ITEM_TYPE_YESNO||i->type==ITEM_TYPE_BIND;}
 static bool LUI_Focus(const itemDef_t* i){return i->parent==lui.top&&(i->window.flags&WINDOW_HASFOCUS);}
 static bool LUI_CenterAction(const char* name){
- return LUI_Name(name,"apply")||LUI_Name(name,"cancel")||LUI_Name(name,"done")||
+ return LUI_Name(name,"back")||LUI_Name(name,"apply")||LUI_Name(name,"cancel")||LUI_Name(name,"done")||
   LUI_Name(name,"yes")||LUI_Name(name,"no")||LUI_Name(name,"previous")||LUI_Name(name,"next");
 }
 static bool LUI_Selected(const itemDef_t* item){
@@ -121,11 +143,14 @@ static bool LUI_Primary(const char* name){
  return LUI_Name(name,"applyjoin")||LUI_Name(name,"applycurrent")||LUI_Name(name,"newgame_begin")||
   LUI_Name(name,"join_button")||LUI_Name(name,"accept")||LUI_Name(name,"apply");
 }
+#include "ui_st_selection.inc"
+
 int ST_LegacyItemWindow(itemDef_t* i){
  auto* m=(menuDef_t*)i->parent;if(!lui.top||!LUI_Menu(m))return 0;
  if(LUI_Ghost(i,m))return 2;
  const auto& r=i->window.rect;bool focus=LUI_Focus(i);const char* n=i->window.name;
  if(r.w<4||r.h<4)return 0;
+ if(ST_SelectionSlotWindow(i))return 1;
  if((i->window.flags&WINDOW_DECORATION)&&(LUI_Name(n,"brand")||LUI_Name(n,"st_editor_brand"))&&i->text){
   std::string wordmark;for(const char* p=i->text;*p;++p)if(*p!=' ')wordmark+=*p;
   if(LUI_Name(wordmark.c_str(),"SABERTRIALS")){RUI_Image("wordmark",r.x,r.y+2,std::min(153.f,r.w),16);return 2;}
@@ -133,10 +158,10 @@ int ST_LegacyItemWindow(itemDef_t* i){
  if(LUI_Name(m->window.name,"ingame_playerforce")&&(LUI_Name(n,"forcedivlight")||LUI_Name(n,"forcedivdark"))){RUI_FieldArt("field_idle",r.x+7,r.y-5,r.w-14,r.h+5);return 1;}
  if(LUI_Button(i)){
   if(LUI_Rail(m)||i->text2){
-   RUI_Control(r.x+1,r.y+1,r.w-2,r.h-2,"action",LUI_Primary(n),focus);
+   RUI_Control(r.x+1,r.y+1,r.w-2,r.h-2,"action",LUI_Primary(n),focus,LUI_RightRail(i));
    if(LUI_Rail(m))if(const char* icon=LUI_RailIcon(n)){
     char path[MAX_QPATH];Com_sprintf(path,sizeof(path),"ui/assets/sabertrials/%s",icon);
-    float h=std::min(17.f,r.h-5);SMUI_Icon(path,r.x+18,r.y+(r.h-h)/2,h,focus?ruCyan:ruWhite);
+    float h=std::min(17.f,r.h-5);const float inset=18.f*std::min(1.f,r.w/148.f);SMUI_Icon(path,LUI_RightRail(i) ? r.x+r.w-inset : r.x+inset,r.y+(r.h-h)/2,h,focus?ruCyan:ruWhite);
    }
   }
   return 1;
@@ -152,16 +177,76 @@ int ST_LegacyItemWindow(itemDef_t* i){
 }
 itemDef_t* ST_LegacySetItem(itemDef_t* i){auto* prev=lui.item;lui.item=i;return prev;}
 static bool LUI_UseItem(){return lui.top&&lui.item&&!lui.bypass&&LUI_Menu((menuDef_t*)lui.item->parent);}
-void ST_LegacyEditField(itemDef_t* item,float x,float textY,const char* value){
- if(!LUI_UseItem()||item->window.background)return;
- const auto& r=item->window.rect;
- const float right=std::min(632.f,r.x+r.w);
- const float width=std::min(right-x+2,std::max(item->type==ITEM_TYPE_NUMERICFIELD?27.f:48.f,
-   8.f+Text_Width(value,item->textscale,item->iMenuFont)));
- if(width<16)return;
- const float height=std::max(12.f,4.f+Text_Height("0",item->textscale,item->iMenuFont));
- // The renderer's text coordinate is the top of the line, including its font inset.
- RUI_FieldArt(LUI_Focus(item)?"field_focus":"field_idle",x-3,textY-1,width,height);
+static void LUI_Caption(float x, float y, float w, float h, float scale, const char* label,
+ const float* color, int align = ITEM_ALIGN_CENTER, float padding = 0.f) {
+ const bool bypass = lui.bypass;
+ lui.bypass = true;
+ RUI_ButtonLabel(x, y, w, h, scale, label, color, align, padding);
+ lui.bypass = bypass;
+}
+
+// Use the same bounds for a field's plate, glyphs and caret.
+static float LUI_FieldRight(const itemDef_t* item) {
+ const auto& r = item->window.rect;
+ return std::min(632.f, r.x + r.w - 2.f);
+}
+
+static float LUI_FieldSplit(const itemDef_t* item) {
+ const auto* menu = static_cast<const menuDef_t*>(item->parent);
+ const auto& r = item->window.rect;
+ if (!item->text || !*item->text) return r.x + 3.f;
+ if (LUI_Name(menu->window.name, "joinserver") &&
+     (LUI_Name(item->window.name, "viewEmpty") || LUI_Name(item->window.name, "viewFull") ||
+      LUI_Name(item->window.name, "datarate"))) return r.x + 91.f;
+ return std::min(item->textRect.x + item->textRect.w + 5.f, LUI_FieldRight(item) - 25.f);
+}
+
+static void LUI_FieldLabel(itemDef_t* item, const char* label, float scale, const float* color) {
+ const auto& r = item->window.rect;
+ const float width = LUI_FieldSplit(item) - r.x - 3.f;
+ LUI_Caption(r.x, r.y, width, r.h, scale, label, color, item->textalignment, 3.f);
+}
+
+static rectDef_t LUI_FieldRect(itemDef_t* item, const char* value, float scale, bool editing) {
+ const auto& r = item->window.rect;
+ const float left = LUI_FieldSplit(item);
+ const float space = LUI_FieldRight(item) - left;
+ const bool unlabelledEdit = item->type == ITEM_TYPE_EDITFIELD && (!item->text || !*item->text);
+ const bool fill = editing || unlabelledEdit || LUI_Name(item->window.name, "server_search") ||
+                   LUI_Name(item->cvar, "ui_stDirectAddress");
+ const float minimum = item->type == ITEM_TYPE_EDITFIELD ? 49.f : 27.f;
+ const float width = fill ? space : std::min(space, std::max(minimum, RUI_Width(value, scale) + 12.f));
+ return {left, r.y + 1.f, width, r.h - 2.f};
+}
+
+qboolean ST_LegacyEditField(itemDef_t* item, const char* value, vec4_t color, bool editing, int cursor) {
+ if (!LUI_UseItem() || item->window.background || item->window.rect.h < 12.f) return qfalse;
+ const float scale = std::min(item->textscale, (item->window.rect.h - 7.f) / 22.f);
+ STML_Raw raw;
+ const auto box = LUI_FieldRect(item, value, scale, editing);
+ if (box.w < 12.f) return qfalse;
+ RUI_FieldArt(LUI_Focus(item) ? "field_focus" : "field_idle", box.x, box.y, box.w, box.h);
+ if (!editing) {
+  LUI_Caption(box.x, box.y, box.w, box.h, scale, value, color, ITEM_ALIGN_LEFT, 5.f);
+  return qtrue;
+ }
+ const float textWidth = RUI_Width(value, scale);
+ const float paintScale = textWidth > box.w - 12.f ? scale * (box.w - 12.f) / textWidth : scale;
+ const bool bypass = lui.bypass;
+ lui.bypass = true;
+ RUI_Text(box.x + 5.f, RUI_CaptionY(box.y, box.h, value, paintScale), paintScale, value, color);
+ lui.bypass = bypass;
+ if ((uiInfo.uiDC.realTime / 400) & 1) {
+  char prefix[1024];
+  Q_strncpyz(prefix, value, sizeof(prefix));
+  prefix[std::min(std::max(0, cursor), (int)strlen(prefix))] = 0;
+  const float caretX = box.x + 5.f + RUI_Width(prefix, paintScale);
+  if (trap->Key_GetOverstrikeMode())
+   UI_FillRect(caretX, box.y + box.h - 4.f, 3.f, 1.f, color);
+  else
+   UI_FillRect(caretX, box.y + 3.f, 1.f, box.h - 6.f, color);
+ }
+ return qtrue;
 }
 static void LUI_Fit(float x,float y,float w,float scale,const char* text,const float* color){
  if(w<=0||!text||!*text)return;
@@ -170,32 +255,73 @@ static void LUI_Fit(float x,float y,float w,float scale,const char* text,const f
 qboolean ST_LegacyText(float x,float y,float scale,vec4_t color,const char* text,int limit,int style,int font){
  if(!LUI_UseItem()||!text)return qfalse;
  auto* i=lui.item;auto* m=(menuDef_t*)i->parent;const auto& r=i->window.rect;
- if(!RUI_Ascii(text)||style==ITEM_TEXTSTYLE_BLINK||style==ITEM_TEXTSTYLE_PULSE){
+ if(LUI_Name(m->window.name,"ingame_callvote")&&LUI_Name(i->window.name,"error")&&LUI_Name(text,";"))return qtrue;
+ if((!RUI_Ascii(text)&&!STML_UTF8(text))||style==ITEM_TEXTSTYLE_BLINK||style==ITEM_TEXTSTYLE_PULSE){
   if(LUI_Button(i)&&!LUI_Rail(m)&&!i->text2)
    RUI_Control(r.x+1,r.y+1,r.w-2,r.h-2,"action",LUI_Primary(i->window.name)||LUI_Selected(i),LUI_Focus(i));
   return qfalse;
  }
- if(i->type==ITEM_TYPE_EDITFIELD||i->type==ITEM_TYPE_NUMERICFIELD||i->type==ITEM_TYPE_LISTBOX||i->type==ITEM_TYPE_TEXTSCROLL)return qfalse;
+ if (i->type == ITEM_TYPE_LISTBOX || i->type == ITEM_TYPE_TEXTSCROLL) return qfalse;
+ const bool edit = i->type == ITEM_TYPE_EDITFIELD || i->type == ITEM_TYPE_NUMERICFIELD;
+ const bool choice = i->type == ITEM_TYPE_MULTI || i->type == ITEM_TYPE_YESNO;
+ if ((edit || choice) && !i->window.background && r.h >= 12.f) {
+  const bool hasLabel = i->text && *i->text;
+  if (hasLabel && std::abs(x - i->textRect.x) < 1.f) {
+   LUI_FieldLabel(i, text, std::min(scale, .86f), color);
+   return qtrue;
+  }
+  if (edit) return qtrue;
+  const float paintScale = std::min(scale, (r.h - 7.f) / 22.f);
+  const auto box = LUI_FieldRect(i, text, paintScale, false);
+  RUI_FieldArt(LUI_Focus(i) ? "field_focus" : "field_idle", box.x, box.y, box.w, box.h);
+  LUI_Caption(box.x, box.y, box.w, box.h, paintScale, text, color, ITEM_ALIGN_LEFT, 5.f);
+  return qtrue;
+ }
+ if (edit) return qfalse;
+ if (LUI_Name(m->window.name, "joinserver") && i->type == ITEM_TYPE_OWNERDRAW &&
+     (LUI_Name(i->window.name, "netsource") || LUI_Name(i->window.name, "netfilter") ||
+      LUI_Name(i->window.name, "gametypefilter"))) {
+  LUI_Caption(x, r.y, r.x + r.w - x, r.h, .72f, text, color, ITEM_ALIGN_LEFT, 0.1f);
+  return qtrue;
+ }
  float w=std::max(0.f,std::min(632.f,m->window.rect.x+m->window.rect.w-5)-x);
  if(LUI_Button(i)&&i->text2==NULL){
-  float left=r.x+8,right=std::min(r.x+r.w-7,631.f);
-  if(LUI_Rail(m)&&LUI_RailIcon(i->window.name))left=r.x+37;
-  w=right-left;scale=std::min(.88f,std::max(.51f,r.h/34));
-  float tw=RUI_Width(text,scale);if(tw>w&&tw>0)scale*=w/tw;
-  bool centered=i->textalignment==ITEM_ALIGN_CENTER||LUI_CenterAction(i->window.name)||LUI_Name(text,"Cancel");
-  tw=RUI_Width(text,scale);
-  x=centered?left+(w-tw)/2:i->textalignment==ITEM_ALIGN_RIGHT?right-tw:left;
-  y=r.y+(r.h-17*scale)/2;
-  if(!LUI_Rail(m)){
-   const bool navigation=LUI_Name(i->window.group,"toprow");
-   const bool rulesCategory=LUI_Name(m->window.name,"rulesMenu")&&LUI_Name(i->window.group,"default_submenu");
-   const float boxWidth=navigation?r.w-2:rulesCategory?r.w-14:std::min(right-left+12,std::max(27.f,tw+23.f));
-   const float boxX=navigation||rulesCategory?r.x+(r.w-boxWidth)/2:
-    centered?x+(tw-boxWidth)/2:i->textalignment==ITEM_ALIGN_RIGHT?x+tw+6-boxWidth:x-7;
-   RUI_Control(std::max(r.x+1,boxX),r.y+1,boxWidth,r.h-2,"action",LUI_Primary(i->window.name)||LUI_Selected(i),LUI_Focus(i));
+  const bool rules = !Q_stricmpn(m->window.name, "rulesMenu", 9);
+  const bool host = LUI_Name(m->window.name, "createserver");
+  const bool votes = LUI_Name(m->window.name, "ingame_callvote");
+  const bool browserActions = LUI_Name(m->window.name, "joinserver") && r.y >= 398.f && r.y < 423.f;
+  const bool rail = LUI_Rail(m);
+  const bool railIcon = rail && LUI_RailIcon(i->window.name);
+  const bool fixed = rules || host || votes || browserActions || LUI_Name(i->window.group, "toprow");
+  const bool selected = LUI_Selected(i);
+  const bool focus = LUI_Focus(i);
+  vec4_t ink;
+  MSUI_Color(ink, selected, focus, color[0] > .4f || color[1] > .4f);
+  ink[3] = color[3];
+  if (ST_IsPersonalFrontend() && (LUI_Name(i->window.name, "photo") ||
+      LUI_Name(i->window.name, "account_link") || LUI_Name(i->window.name, "match_rules")))
+   memcpy(ink, scuMuted, sizeof(ink));
+
+  int align = i->textalignment;
+  if (LUI_CenterAction(i->window.name) || LUI_Name(text, "Cancel") || browserActions) align = ITEM_ALIGN_CENTER;
+  if ((host || votes || rules) && !LUI_Name(i->window.group, "game_submenu"))
+   align = LUI_Name(i->window.group, "grpbutton") ? ITEM_ALIGN_RIGHT : ITEM_ALIGN_CENTER;
+  const float paintScale = std::min(.83f, r.h / 33.f);
+  rectDef_t box = {r.x + 1.f, r.y + 1.f, r.w - 2.f, r.h - 2.f};
+  if (!fixed && !rail) {
+   box.w = std::min(box.w, std::max(29.f, RUI_Width(text, paintScale) + 23.f));
+   if (align == ITEM_ALIGN_CENTER) box.x = r.x + (r.w - box.w) * .5f;
+   if (align == ITEM_ALIGN_RIGHT) box.x = r.x + r.w - box.w - 1.f;
   }
-  vec4_t c;MSUI_Color(c,LUI_Selected(i),LUI_Focus(i),color[0]>.4f||color[1]>.4f);c[3]=color[3];
-  LUI_Fit(x,y,right-x,scale,text,c);return qtrue;
+  if (!rail) RUI_Control(box.x, box.y, box.w, box.h, "action", LUI_Primary(i->window.name) || selected, focus);
+  if (railIcon) {
+   const float gutter=33.f*std::min(1.f,r.w/148.f);
+   box.w -= gutter;
+   if (LUI_RightRail(i)) align = ITEM_ALIGN_RIGHT;
+   else box.x += gutter;
+  }
+  LUI_Caption(box.x, box.y, box.w, box.h, paintScale, text, ink, align);
+  return qtrue;
  }
  if(limit>0&&limit<(int)strlen(text))return qfalse;
  if(LUI_Name(m->window.name,"ingame_playerforce")&&LUI_Name(i->window.name,"playerconfigtitle")&&i->text&&LUI_Name(i->text,"@MENUS_CHOOSE_YOUR_FORCE_TRAINING"))text="Force Training";
@@ -210,13 +336,13 @@ qboolean ST_LegacyText(float x,float y,float scale,vec4_t color,const char* text
  if(r.w>8&&x>=r.x-1&&x<r.x+r.w)w=std::min(w,r.x+r.w-x-3);
  // Native anchors for owner draws can represent individual rank/cost labels.
  // Keep their footprint and their light/dark/disabled colors.
+ if(i->type==ITEM_TYPE_OWNERDRAW&&LUI_Name(i->window.name,"humanbotfield")&&r.h>=12){
+  scale=std::min(scale,(r.h-3.f)/17.f);
+  y=r.y+(r.h-17.f*scale)*.5f;
+ }
  if(i->type==ITEM_TYPE_OWNERDRAW||LUI_Value(i))w=std::min(w,float(Text_Width(text,scale,font)));
  else if(i->textalignment==ITEM_ALIGN_CENTER&&r.w>16){float rw=RUI_Width(text,scale);if(rw>r.w-8)scale*=float(r.w-8)/rw;x=r.x+(r.w-RUI_Width(text,scale))/2;w=r.w;}
- if((i->type==ITEM_TYPE_MULTI||i->type==ITEM_TYPE_YESNO)&&!i->window.background&&
-    (!i->text||!*i->text||x>=i->textRect.x+i->textRect.w+7)){
-  const float width=std::min(std::min(632.f,r.x+r.w)-x+3,std::max(28.f,w+12));
-  if(width>=18)RUI_FieldArt(LUI_Focus(i)?"field_focus":"field_idle",x-4,y-2,width,std::max(12.f,17*scale+4));
- }
+ if(ST_SelectionSlotText(i,x,y,w,scale,text,color))return qtrue;
  if(!(i->window.flags&WINDOW_DECORATION)&&LUI_Focus(i)&&(LUI_Value(i)||i->type==ITEM_TYPE_OWNERDRAW)){
   vec4_t focusColor;MSUI_Color(focusColor,false,true);focusColor[3]=color[3];
   LUI_Fit(x,y,w,scale,text,focusColor);
@@ -224,9 +350,7 @@ qboolean ST_LegacyText(float x,float y,float scale,vec4_t color,const char* text
  return qtrue;
 }
 qboolean ST_LegacyListText(itemDef_t* i,float x,float y,float width,const char* s){
- if(!LUI_UseItem()||!s||!RUI_Ascii(s))return qfalse;
- float scale=std::min(i->textscale,i->typeData.listbox->elementHeight*.045f);
- SCUI_Fit(x,y,std::max(8.f,width),scale,s,i->window.foreColor);return qtrue;
+ return ST_SelectionListText(i,x,y,width,s);
 }
 qboolean ST_LegacyForceRanks(const rectDef_t* r,int power,int value,int max){
  if(!LUI_UseItem()||!LUI_Name(((menuDef_t*)lui.item->parent)->window.name,"ingame_playerforce"))return qfalse;
@@ -251,23 +375,37 @@ static void LUI_DrawPic(float x,float y,float w,float h,qhandle_t shader){
  UI_DrawHandlePic(x,y,w,h,shader);
 }
 void ST_LegacyBrowserPanel(const char* info){
- LUI_Panel(446,112,178,264,true);
- if(!info||!*info){SCUI_Label(458,126,154,.66f,"Select a server",scuMuted);return;}
- char map[MAX_QPATH],line[128];Q_strncpyz(map,Info_ValueForKey(info,"mapname"),sizeof(map));
- int gt=atoi(Info_ValueForKey(info,"gametype")),ping=atoi(Info_ValueForKey(info,"ping"));
- if(ping<=0&&!map[0]){RUI_Text(458,125,.69f,"Awaiting reply",ruCyan);return;}
- RUI_Text(458,124,.70f,STP_Mode(gt,0,0),ruCyan);RUI_Divider(458,145,152);
+ LUI_Panel(446,134,178,241,true);
+ if(!info||!*info){SCUI_Label(458,149,154,.66f,"Select a server",scuMuted);return;}
+ const int ping=atoi(Info_ValueForKey(info,"ping"));
+ if(ping<=0){RUI_Text(458,149,.65f,"Awaiting reply",ruCyan);return;}
+ SCUI_Fit(458,140,154,.59f,Info_ValueForKey(info,"hostname"),ruWhite);
+ char map[MAX_QPATH];
+ Q_strncpyz(map,Info_ValueForKey(info,"mapname"),sizeof(map));
  if(map[0]&&!strstr(map,"..")&&!strchr(map,'\\')&&!strchr(map,':')){
-  qhandle_t shot=trap->R_RegisterShaderNoMip(va("levelshots/%s",map));
-  if(shot){float h=86,w=h*4/3*uiInfo.uiDC.yscale/uiInfo.uiDC.xscale;if(w>150){h*=150/w;w=150;}UI_DrawHandlePic(535-w/2,153,w,h,shot);}
-  else RUI_Text(458,177,.53f,"Map preview unavailable",scuMuted);
+  const qhandle_t shot=trap->R_RegisterShaderNoMip(va("levelshots/%s",map));
+  if(shot){
+   float h=86,w=h*4/3*uiInfo.uiDC.yscale/uiInfo.uiDC.xscale;
+   if(w>150){h*=150/w;w=150;}
+   UI_DrawHandlePic(535-w/2,159,w,h,shot);
+  }
+  else RUI_Text(458,180,.53f,"Map preview unavailable",scuMuted);
  }
- SCUI_Fit(458,245,154,.68f,map[0]?map:"Map not reported",ruWhite);
- Com_sprintf(line,sizeof(line),"Players  %s / %s",Info_ValueForKey(info,"clients"),Info_ValueForKey(info,"sv_maxclients"));SCUI_Fit(458,270,154,.57f,line,ruWhite);
- Com_sprintf(line,sizeof(line),ping>0?"Ping  %d ms":"Awaiting reply",ping);RUI_Text(458,288,.57f,line,ping>150?ruGold:ruCyan);
- RUI_Text(458,307,.55f,atoi(Info_ValueForKey(info,"needpass"))?"Password required":"No password",ruWhite);
- RUI_Text(458,327,.53f,atoi(Info_ValueForKey(info,"wdisable"))?"Weapons: restricted":"Weapons: unrestricted",scuMuted);
- RUI_Text(458,346,.53f,atoi(Info_ValueForKey(info,"fdisable"))?"Force: restricted":"Force: unrestricted",scuMuted);
+ RUI_Divider(458,248,152);
+ const int password=atoi(Info_ValueForKey(info,"needpass"));
+ RUI_Text(458,257,.55f,password>0?"Password required":password==0?"Open access":"Password unknown",ruWhite);
+ const char *mod=Info_ValueForKey(info,"game");
+ if(!*mod) mod="Not advertised";
+ else if(!Q_stricmp(mod,"base")) mod="Base JKA";
+ else if(!Q_stricmp(mod,"japlus")) mod="JA+";
+ else if(!Q_stricmp(mod,"japro")) mod="JAPro";
+ else if(!Q_stricmp(mod,"SaberTrials")) mod="Saber Trials";
+ SCUI_Fit(458,276,154,.55f,va("Mod  %s",mod),ruWhite);
+ const int combat=stb_number(Info_ValueForKey(info,"st_combatMode"),1);
+ if(combat>=0)
+  RUI_Text(458,295,.55f,combat==1?"Manual combat":"Classic combat",ruCyan);
+ RUI_Text(458,319,.53f,atoi(Info_ValueForKey(info,"wdisable"))?"Weapons: restricted":"Weapons: unrestricted",scuMuted);
+ RUI_Text(458,338,.53f,atoi(Info_ValueForKey(info,"fdisable"))?"Force: restricted":"Force: unrestricted",scuMuted);
 }
 #ifdef ST_CONTROLS_QA
 extern void ST_LegacyInventory();
@@ -277,7 +415,43 @@ qboolean ST_LegacyQA(){
  if(Q_stricmp(SMUI_Arg(0),"st_legacyqa"))return qfalse;
  const char* op=SMUI_Arg(1);const char* a=SMUI_Arg(2);auto* m=Menu_GetFocused();
  auto fail=[](const char* why){Com_Printf("ST_LEGACY_FAIL %s\n",why);};
- if(LUI_Name(op,"inventory")){Com_Printf("ST_LEGACY_INVENTORY %s\n",a);ST_LegacyInventory();}
+ if (LUI_Name(op, "refilter-host")) {
+  auto* browser = Menus_FindByName("joinserver");
+  auto* list = browser ? Menu_FindItemByName(browser, "serverlist") : nullptr;
+  auto* slot = m ? Menu_FindItemByName(m, "tffaSlot3") : nullptr;
+  if (!m || !LUI_Name(m->window.name, "createserver") || !slot ||
+      slot->type != ITEM_TYPE_OWNERDRAW || slot->special != FEEDER_SERVERS ||
+      !list || list->type != ITEM_TYPE_LISTBOX || list->special != FEEDER_SERVERS ||
+      !list->typeData.listbox) {
+   fail("browser refresh collision fixture missing");
+   return qtrue;
+  }
+  const int slotCursor = slot->cursorPos;
+  list->cursorPos = list->typeData.listbox->cursorPos = list->typeData.listbox->startPos = 1;
+  Com_Printf("ST_FEEDER_REFRESH_HOST\n");
+  UI_BuildServerDisplayList(qtrue);
+  if (list->cursorPos || list->typeData.listbox->cursorPos || list->typeData.listbox->startPos)
+   fail("browser refresh did not reset its list");
+  Menu_SetFeederSelection(m, FEEDER_SERVERS, 0, nullptr);
+  Menu_ScrollFeeder(m, FEEDER_SERVERS, qtrue);
+  if (slot->cursorPos != slotCursor || Menu_GetFocused() != m)
+   fail("browser refresh changed the host menu");
+  Com_Printf("ST_FEEDER_REFRESH_DONE\n");
+ } else if(LUI_Name(op,"load-pause")){
+  trap->Cvar_Set("ui_stOfflinePauseFixture","1");uiInfo.inGameLoad=qtrue;UI_LoadPage("ingame");UI_SetActiveMenu(UIMENU_INGAME);
+ } else if(LUI_Name(op,"layout")){
+  if(ST_ClassicLayout() != !!atoi(a)) fail("unexpected cosmetic layout");
+ }else if(LUI_Name(op,"pointer")){
+  uiInfo.uiDC.cursorx=atoi(a);uiInfo.uiDC.cursory=atoi(SMUI_Arg(3));UI_MouseEvent(0,0);
+  UI_KeyEvent(A_MOUSE1,qtrue);UI_KeyEvent(A_MOUSE1,qfalse);
+ }else if(LUI_Name(op,"pad")){
+  int key=LUI_Name(a,"up")?A_JOY11:LUI_Name(a,"down")?A_JOY12:LUI_Name(a,"back")?A_JOY1:A_JOY0;
+  UI_KeyEvent(key,qtrue); UI_KeyEvent(key,qfalse);
+ }else if(LUI_Name(op,"inventory")){Com_Printf("ST_LEGACY_INVENTORY %s\n",a);ST_LegacyInventory();}
+ else if(LUI_Name(op,"child")) {
+  if (!Menus_FindByName(a)) fail(va("missing Classic menu %s",a));
+  else Menus_OpenByName(a);
+ }
  else if(LUI_Name(op,"assertmenu")){if(!m||!LUI_Name(m->window.name,a))fail(va("expected %s got %s",a,m?m->window.name:"none"));}
  else if(LUI_Name(op,"assertpaint")){if(!m||!LUI_Name(m->window.name,a)||!LUI_Name(luiLastTheme,a))fail(va("theme did not paint %s",a));}
  else if(LUI_Name(op,"asserttournament")){

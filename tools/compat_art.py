@@ -27,6 +27,8 @@ def stage_art(root, engine):
             for name in names:
                 assets[name + ".png"] = archive.read(prefix + "/" + name + ".png")
     assets["movement_keycaps.png"] = (root / "assets/runtime-packages/training-hud/movement_keycaps.png").read_bytes()
+    for name in ("chat_send.png", "chat_cycle.png", "chat_control.png"):
+        assets[name] = (root / "development-source/chat/art" / name).read_bytes()
     ids, rc = [], []
     for i, (filename, data) in enumerate(assets.items(), 4200):
         (folder / filename).write_bytes(data)

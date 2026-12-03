@@ -125,8 +125,8 @@ static void MusicButton(itemDef_t *item, const char *label, bool enabled = true,
     const bool focused = (item->window.flags & WINDOW_HASFOCUS) != 0;
     static const vec4_t inactive = {.11f,.15f,.17f,1}, dim = {.46f,.54f,.57f,1};
     if (enabled) RUI_Control(r.x,r.y,r.w,r.h,"field",false,focused);
-    else UI_FillRect(r.x,r.y,r.w,r.h,inactive);
-    const float *ink = !enabled ? dim : (focused || primary ? ruCyan : ruWhite);
+    else if(!themeClassic) UI_FillRect(r.x,r.y,r.w,r.h,inactive);
+    const float *ink = !enabled ? dim : themeClassic ? (focused ? colorWhite : classicGold) : (focused || primary ? ruCyan : ruWhite);
     RUI_ButtonLabel(r.x,r.y,r.w,r.h,.73f,label,ink);
 }
 
@@ -166,7 +166,7 @@ bool ST_MusicPaint(menuDef_t *menu) {
     const bool playing = trap->Cvar_VariableValue("st_musicPlaying") != 0;
     const bool canToggle = trap->Cvar_VariableValue("st_musicCanToggle") != 0;
     const bool canVolume = trap->Cvar_VariableValue("st_musicCanVolume") != 0;
-    UI_FillRect(x,y,r.w,r.h,surface);
+    if(themeClassic)RUI_ClassicPanel(x,y,r.w,r.h);else UI_FillRect(x,y,r.w,r.h,surface);
     RUI_FieldArt("panel_idle",x,y,r.w,r.h);
     if (RUI_Motion()) {
         const std::vector<stmain::Point> border = {
@@ -176,7 +176,8 @@ bool ST_MusicPaint(menuDef_t *menu) {
         RUI_Light(border,stmain::phase(uiInfo.uiDC.realTime,true,8500),ruGold,3.5f);
     }
     UI_FillRect(x+11,y+31,r.w-22,.8f,rule);
-    RUI_Image("wordmark",x+14,y+12,100,10);
+    if(themeClassic)UI_DrawHandlePic(x+8,y+3,r.w-16,26,trap->R_RegisterShaderNoMip("gfx/menus/menu_blendbox"));
+    else RUI_Image("wordmark",x+14,y+12,100,10);
     RUI_Text(x+123,y+9,.78f,"Music player",ruWhite);
     const float aspect = uiInfo.uiDC.yscale / uiInfo.uiDC.xscale;
     const float cover = 61*std::min(1.f,aspect), discX=x+14+(64-cover)/2;

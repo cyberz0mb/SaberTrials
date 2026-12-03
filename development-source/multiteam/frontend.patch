@@ -587,7 +587,7 @@
 +   snprintf(text,sizeof(text),"%s %d",ST_TffaName(team),b->tffaScores[team]);
 +   p->text(353+(slot%4)*60,39+(slot/4)*13,57,.55f,text,team==7?stpMuted:ST_TffaColor(team),1);
 +  }
-+ }else if(b->teams){if(b->mode==6 && b->blue>b->red)snprintf(text,sizeof(text),"BLUE %d     /     RED %d",b->blue,b->red);else snprintf(text,sizeof(text),"RED %d     /     BLUE %d",b->red,b->blue);p->text(388,43,204,.65f,text,stpText,1);}
++ }else if(b->teams){if(b->blue>b->red)snprintf(text,sizeof(text),"BLUE %d     /     RED %d",b->blue,b->red);else snprintf(text,sizeof(text),"RED %d     /     BLUE %d",b->red,b->blue);p->text(388,43,204,.65f,text,stpText,1);}
   p->text(48,88,544,.76f,b->result?b->outcome:"GLOBAL RANK: unavailable",b->result?stpGold:stpMuted,0);
   p->fill(48,112,544,.5f,stpCyan);
   p->text(74,115,200,.53f,"PLAYER",stpMuted,0);
@@ -618,7 +618,7 @@
 + for(int slot=0;slot<count;++slot) {
 +  int team=ST_TffaTeamAt(slot), pos=slot;
 +  int score=board->tffaCount>2?board->tffaScores[team]:(team==1?board->red:board->blue);
-+  while(board->mode==6 && pos>0) {
++  while(board->teams && pos>0) {
 +   int prev=teams[pos-1];
 +   int other=board->tffaCount>2?board->tffaScores[prev]:(prev==1?board->red:board->blue);
 +   if(other>=score)break;

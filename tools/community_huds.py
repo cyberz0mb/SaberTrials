@@ -11,6 +11,8 @@ STYLES="|2=Simple HUD|3=Jedi Outcast|4=Elegance|5=Quake"
 
 
 def stage_menu(tree):
+    from portrait_layout import catalog
+    catalog(tree)
     p=tree/"codemp/ui/st_setup_catalog.h"
     lines=p.read_text().splitlines(keepends=True)
     for i,line in enumerate(lines):

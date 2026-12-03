@@ -141,7 +141,9 @@ static void RUI_ButtonLabel'''),
  const char* kind = tab ? "tab" : binding || value ? "field" : "action";
  rectDef_t art = {x, y, w, h};
  const float labelWidth = RUI_Width(text, .57f);
- if (binding) {
+ if (themeClassic) {
+  RUI_ClassicControl(x,y,w,h,selected||focus);
+ } else if (binding) {
   art.w = std::min(w - 4.f, std::max(30.f, labelWidth + 16.f));
   art.x += (w - art.w) * .5f;
   art.y += 2.f;
@@ -177,7 +179,8 @@ static void RUI_ButtonLabel'''),
  const bool modalAction=spui.modal&&id>=1000&&id<1020+ST_TFFA_MAX_TEAMS;
  vec4_t color;MSUI_Color(color,selected,focus,enabled||selected);
  rectDef_t art={x,y,w,h};
- if(modalAction||(id<520&&w>=32&&(id<130||id==137||id>=410))){
+ if(themeClassic) RUI_ClassicControl(x,y,w,h,selected||(focus&&enabled));
+ else if(modalAction||(id<520&&w>=32&&(id<130||id==137||id>=410))){
   const bool compact=id==121||id==137||id==412;
   if(compact)art.w=std::min(w,std::max(34.f,20.f+RUI_Width(text,.53f)));
   if(centered)art.x+=(w-art.w)*.5f;

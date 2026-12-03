@@ -13,9 +13,9 @@ enum {BUTTON_ATTACK=1,BUTTON_TALK=2,BUTTON_WALKING=16,BUTTON_ALT_ATTACK=128,
  STAT_HEALTH=0,TEAM_SPECTATOR=3,PMF_FOLLOW=1,SVF_BOT=8,ET_NPC=12,
  ST_TOURNAMENT_PAUSED=4,HANDEXTEND_NONE=0,LS_NONE=0,LS_READY=1,
  LS_PARRY_UP=10,LS_REFLECT_LL=20,FP_SABER_DEFENSE=0,FORCE_LEVEL_1=1,
- FORCE_LEVEL_2=2,FORCE_LEVEL_3=3,ST_COMBAT_DEFENSE=0,WEAPON_RAISING=1,
+ FORCE_LEVEL_2=2,FORCE_LEVEL_3=3,ST_COMBAT_DEFENSE=0,WEAPON_RAISING=1,WEAPON_DROPPING=2,
  LS_S_TL2BR=30,LS_S_T2B=36,SABER_NONATTACK_DAMAGE=2,
- BLOCKED_NONE=0,BLOCKED_PARRY_BROKEN=2,SEF_PARRIED=1,SEF_BLOCKED=2,
+ BLOCKED_NONE=0,BLOCKED_PARRY_BROKEN=2,BLOCKED_UPPER_RIGHT=4,BLOCKED_TOP_PROJ=13,SEF_PARRIED=1,SEF_BLOCKED=2,
  SETANIM_TORSO=1,SETANIM_FLAG_OVERRIDE=1,SETANIM_FLAG_HOLD=2};
 typedef struct {int buttons,weapon,forwardmove,rightmove,upmove,serverTime;} usercmd_t;
 typedef struct {
@@ -181,6 +181,17 @@ int main(void){
   client.pers.cmd.buttons=BUTTON_BLOCK;
   CHECK(ST_BlockInputAllowed(&entity,&client.pers.cmd));
   client.ps.stCombat.recoveryMs=100;CHECK(!ST_BlockInputAllowed(&entity,&client.pers.cmd));
+  reset();g_manualBlocking.integer=2;st_attackParry.integer=1;
+  client.ps.weaponTime=240;client.ps.saberMove=LS_PARRY_UP;client.ps.saberBlocking=1;
+  input(BUTTON_BLOCK);
+  CHECK(WP_SaberCanBlock(&entity,contact,0,0,qfalse,1));
+  CHECK(client.ps.weaponTime==240 && !client.stAttackParryEnd && !client.stParryWindowEnd);
+  client.ps.saberBlocked=BLOCKED_UPPER_RIGHT;
+  CHECK(WP_SaberCanBlock(&entity,contact,0,0,qfalse,1));
+  client.ps.saberBlocked=BLOCKED_PARRY_BROKEN;
+  CHECK(!WP_SaberCanBlock(&entity,contact,0,0,qfalse,1));
+  client.ps.saberBlocked=BLOCKED_NONE;input(0);
+  CHECK(!WP_SaberCanBlock(&entity,contact,0,0,qfalse,1));
  }
  reset();input(0);CHECK(!ST_ActiveGuard(&entity));
  CHECK(WP_SaberCanBlock(&entity,contact,0,0,qfalse,1)); /* automatic defense retained */

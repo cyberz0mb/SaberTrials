@@ -44,12 +44,11 @@ def apply(source, change):
            '\tstDirectionalPlayback_t stPose;\n'
            '\tqboolean stPoseValid, stPoseSkipEvents;\n'
            '\tvoid *stPoseModel;\n} lerpFrame_t;')
-    change(source, 'codemp/cgame/cg_local.h', 'typedef struct centity_s {',
-           'typedef struct centity_s {\n'
+    # Movement reads the start of each centity_t as a bgEntity_t.
+    change(source, 'codemp/cgame/cg_local.h', '} centity_t;',
            '\tqboolean stHandPoseFallback, stHandPoseValidated;\n'
            '\tunsigned stHandPoseRevision;\n'
-           '\tvoid *stHandPoseModel;')
-    change(source, 'codemp/cgame/cg_local.h', '} centity_t;',
+           '\tvoid *stHandPoseModel;\n'
            '} centity_t;\nqboolean CG_STPrepareHandPose(centity_t *cent);')
     change(source, 'codemp/game/g_local.h', '\tqboolean\ttorsoLastFlip;',
            '\tqboolean\ttorsoLastFlip;\n'

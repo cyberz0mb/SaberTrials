@@ -38,17 +38,22 @@ static qboolean STCT_Layout(const stChatLayoutRequest_t *request,stChatLayoutRes
     return qfalse;
 #endif
 }
-static void STCT_Draw(int slot,float x,float y,int firstLine,int lineCount) {
+static void STCT_DrawAlpha(int slot,float x,float y,int firstLine,int lineCount,float alpha) {
 #ifdef _WIN32
     if(slot<0 || slot>=32 || firstLine<0 || lineCount<1)return;
     const auto& cache=stChatCache[slot];
     if(!cache.shader || firstLine>=cache.lines)return;
     int count=std::min(lineCount,cache.lines-firstLine);
     float top=firstLine*cache.row*cache.scale,span=count*cache.row*cache.scale;
-    re->SetColor(nullptr);
+    const vec4_t tint={1,1,1,alpha};
+    re->SetColor(tint);
     re->DrawStretchPic(x,y,cache.width,count*cache.row,0,top/cache.pixelHeight,
         cache.width*cache.widthScale/cache.pixelWidth,(top+span)/cache.pixelHeight,cache.shader);
+    re->SetColor(nullptr);
 #endif
+}
+static void STCT_Draw(int slot,float x,float y,int firstLine,int lineCount) {
+    STCT_DrawAlpha(slot,x,y,firstLine,lineCount,1.f);
 }
 qboolean STCT_DrawInput(const char *text,int cursor,float x,float y) {
 #ifdef _WIN32

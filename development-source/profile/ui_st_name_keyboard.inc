@@ -5,7 +5,7 @@ struct SPNameKey {float x,y,w; int action; const char* label;};
 static bool SPUI_Over(float x,float y,float w,float h);
 enum {SPN_Shift=0x110000,SPN_Symbols,SPN_Left,SPN_Right,SPN_Erase,SPN_Clear,SPN_Cancel,SPN_Done,SPN_Language,SPN_Color};
 static struct {
- bool active,shift,symbols,focusNavigation;
+ bool active,shift,symbols,focusNavigation,finder;
  size_t cursor;
  int focus;
  std::string text;
@@ -14,19 +14,24 @@ static struct {
 
 static void SPN_Close(bool keep){
  if(!spName.active)return;
- if(keep)spui.draft.value.name=spName.text;
+ if(keep){
+  if(spName.finder)trap->Cvar_Set("ui_stFindQuery",spName.text.c_str());
+  else spui.draft.value.name=spName.text;
+ }
+ spName.finder=false;
  spName.active=false;
  spui.field=0;
  trap->Cvar_Set("st_uiNameKeyboard","0");
 }
 
-static void SPN_Open(){
+static void SPN_Open(bool finder=false){
  trap->Cvar_Register(NULL,"st_keyboardLanguage","0",CVAR_ARCHIVE);
  spName={};
  spName.active=true;
  spName.focusNavigation=true;
  spName.focus=stkeys::columns;
- spName.text=spui.draft.value.name;
+ spName.finder=finder;
+ spName.text=finder?UI_Cvar_VariableString("ui_stFindQuery"):spui.draft.value.name;
  spName.cursor=spName.text.size();
  spui.field=0;
  spui.scrollbar.dragging=false;
@@ -45,6 +50,7 @@ static size_t SPN_Previous(){
  return ST_UTF8Previous(spName.text.c_str(),(int)spName.cursor);
 }
 static bool SPN_HasName(){
+ if(spName.finder)return true;
  for(size_t i=0;i<spName.text.size();++i){
   if(SPN_ColorToken(i)){++i;continue;}
   if(spName.text[i]!=' ')return true;
@@ -82,7 +88,7 @@ static void SPN_Action(int action){
  // These separators are rejected by the network user-info format.
  if(action<32||(action>=127&&action<160)||action=='\\'||action=='"'||action==';')return;
  char bytes[4];const int n=ST_UTF8Write(action,bytes);
- if(!n||spName.text.size()+n>MAX_NETNAME-1)return;
+ if(!n||spName.text.size()+n>(spName.finder?60:MAX_NETNAME-1))return;
  spName.text.insert(spName.cursor,bytes,n);spName.cursor+=n;
 }
 
@@ -111,11 +117,11 @@ static void SPN_Draw(){
  const vec4_t shade={.008f,.021f,.029f,.74f};
  UI_FillRect(8,45,624,419,shade);
  const vec4_t panel={.015f,.043f,.061f,.98f};
- UI_FillRect(76,101,488,332,panel);
+ if(themeClassic)RUI_ClassicPanel(76,101,488,332);else UI_FillRect(76,101,488,332,panel);
  RUI_Control(74,99,492,336,"panel",false,false);
- SCUI_Text(93,112,.77f,"Player name",scuText);
+ SCUI_Text(93,112,.77f,spName.finder?"Search":"Player name",scuText);
  RUI_FieldArt("field_focus",93,139,454,31);
- SCUI_Fit(104,147,420,.74f,spName.text.empty()?"Enter your name":spName.text.c_str(),spName.text.empty()?scuMuted:scuText);
+ SCUI_Fit(104,147,420,.74f,spName.text.empty()?(spName.finder?"Search commands and settings":"Enter your name"):spName.text.c_str(),spName.text.empty()?scuMuted:scuText);
  if((uiInfo.uiDC.realTime/400)&1){
   const float caret=104+RUI_Width(spName.text.substr(0,spName.cursor).c_str(),.74f);
   if(caret<535)UI_FillRect(caret,145,1,17,scuCyan);
@@ -135,8 +141,8 @@ static void SPN_Draw(){
   {93,393,94,SPN_Cancel,"Cancel"},{235,393,150,SPN_Language,languageLabel},{453,393,94,SPN_Done,"Done"}
  };
  for(const auto& key:utility)spName.keys.push_back(key);
- for(int col=0;col<10;++col)spName.keys.push_back({93+46.f*col,352,40,SPN_Color+(col+1)%10,nullptr});
- SCUI_Text(93,342,.45f,"Text color",scuMuted);
+ if(!spName.finder)for(int col=0;col<10;++col)spName.keys.push_back({93+46.f*col,352,40,SPN_Color+(col+1)%10,nullptr});
+ if(!spName.finder)SCUI_Text(93,342,.45f,"Text color",scuMuted);
  const int focus=spName.focusNavigation?spName.focus:SPN_Hover();
  for(int i=0;i<int(spName.keys.size());++i){
   const auto& k=spName.keys[i];char letter[5]={};

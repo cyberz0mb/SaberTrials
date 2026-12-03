@@ -90,8 +90,9 @@ def run(fixture):
                   "wait 3", "disconnect", "wait 3", "quit"])
         assert player.wait(timeout=15) == 0
         log = runtime.log(mod)
-        assert re.search(r"Manual .*\n[^\n]*Nudge -11  MaxPPS 42  Snaps req 17  Rate req 25000", log)
-        assert re.search(r"Off .*\n[^\n]*Nudge -11  MaxPPS 55", log)
+        expected = "Nudge 0  MaxPPS 1000  Snaps req 30  Rate req 90000" if fixture else "Nudge -11  MaxPPS 42  Snaps req 17  Rate req 25000"
+        assert re.search(r"Manual .*\n[^\n]*" + expected, log)
+        assert re.search(r"Off .*\n[^\n]*Nudge " + ("0" if fixture else "-11") + r"  MaxPPS 55", log)
         assert (mod / "screenshots/network-hud.png").is_file()
         if fixture:
             assert re.search(r"\brate\s+90000\b", log), "Server did not receive Auto's rate request"

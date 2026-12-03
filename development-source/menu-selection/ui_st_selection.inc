@@ -21,6 +21,13 @@ static std::string ST_SelectionPlain(const char* text) {
  */
 qboolean ST_LegacyListRow(itemDef_t* item, int row, float x, float y, float w, float h) {
     stListRow.item = NULL;
+    if (ST_ClassicLayout() && item->parent==Menu_GetFocused() && !item->disabled &&
+        !item->typeData.listbox->notselectable) {
+        bool hover=(item->window.flags&WINDOW_MOUSEOVER) && uiInfo.uiDC.cursorx>=x &&
+            uiInfo.uiDC.cursorx<x+w && uiInfo.uiDC.cursory>=y && uiInfo.uiDC.cursory<y+h;
+        RUI_ClassicControl(x,y,w,h,hover || row==item->cursorPos);
+        return qtrue;
+    }
     if (!LUI_UseItem() || item->type != ITEM_TYPE_LISTBOX ||
         (item->window.flags & WINDOW_HORIZONTAL)) return qfalse;
     stListRow.item = item;

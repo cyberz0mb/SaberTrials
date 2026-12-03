@@ -1,11 +1,14 @@
 #include "../ui/st_chat_layout.h"
 #include "qcommon/st_translation_languages.h"
 
+#include "st_chat_appearance.h"
+namespace focusChat { static void printed(const char *); }
+namespace focusChat { static void voice(const char *); }
 namespace foreignChat {
 struct Line {
     std::string original,prefix,translated;
     unsigned ticket=0;
-    int time=0,source=0,target=0;
+    int time=0,translatedAt=0,source=0,target=0;
     char stamp[8]={};
 };
 static Line history[16];
@@ -22,7 +25,7 @@ static void reset() {
 }
 
 static void mask(vmCvar_t *v) {
-    if (v && v->handle==chatHandle && painting && enabled()) {
+    if (v && v->handle==chatHandle && (painting || Cvar_VariableIntegerValue("cl_stChannelFeed")) && enabled()) {
         // Hide the stock duplicate locally. Keep its real duration and archive intact.
         v->integer=0; v->value=0; v->string[0]='0'; v->string[1]=0; v->modificationCount=-1;
     }
@@ -89,7 +92,9 @@ static void print(const char *fmt,...) {
     va_list args; va_start(args,fmt);
     char text[MAXPRINTMSG]; Q_vsnprintf(text,sizeof(text),fmt,args); va_end(args);
     Com_Printf("%s",text);
-    accept(text);
+    if (!strcmp(fmt,"*%s") && text[0]=='*' && text[1]=='<') focusChat::voice(text+1);
+    else focusChat::printed(text);
+    if (!CL_TrialsGame()) accept(text);
 }
 static void picture(float x,float y,float w,float h,float u,float v,float s,float t,qhandle_t shader,const float *tint) {
     if (shader) { re->SetColor(tint); re->DrawStretchPic(x,y,w,h,u,v,s,t,shader); re->SetColor(nullptr); }
@@ -113,27 +118,32 @@ void CL_DrawForeignChat() {
     while (STTR_Poll(&result)) for (auto &line:history) {
         if (!line.ticket || result.ticket!=line.ticket) continue;
         line.ticket=0;
-        if (result.target==line.target && cls.realtime-line.time<9000)
+        if (result.target==line.target && line.source==stTranslateSource->integer && line.target==stTranslateTarget->integer) {
             line.translated=std::string("^5[")+ST_LanguageTag(line.target)+"] ^7"+line.prefix+result.text;
+            line.translatedAt=cls.realtime;
+        }
     }
-    if (hidden) return;
+    if (hidden || (Key_GetCatcher() & KEYCATCH_MESSAGE)) return;
+    if (Cvar_VariableIntegerValue("cl_stChannelFeed")) {painting=true;return;}
     auto layout=ST_ChatLayout(Cvar_Get("st_chatSize","100",CVAR_ARCHIVE)->value,Cvar_Get("st_chatWidth","42",CVAR_ARCHIVE)->value,
         Cvar_Get("st_chatHeight","20",CVAR_ARCHIVE)->value,Cvar_Get("st_chatOpacity","65",CVAR_ARCHIVE)->value);
     struct Visible {int slot,first,count;};
     Visible visible[ARRAY_LEN(history)];
     int n=0;
+    const bool classic=ST_ChatUsesClassic(Cvar_VariableIntegerValue("st_chatAppearance"),Cvar_VariableIntegerValue("st_menuTheme"));
     const float s=layout.size,row=16*s;
+    const float textX=classic ? 30 : 10+36*s;
     const float bottom=Com_Clampi(190,400,Cvar_VariableIntegerValue("cg_chatBoxHeight")+33);
     const float height=std::min(layout.height,bottom-25*s),top=bottom-height;
     int room=int((height-16*s)/row);
     for (int i=1; i<=(int)ARRAY_LEN(history) && room>0; ++i) {
         int slot=(next+ARRAY_LEN(history)-i)%ARRAY_LEN(history);
         const auto &line=history[slot];
-        if (line.original.empty() || (!expanded && cls.realtime-line.time>=duration)) continue;
         bool translated=stTranslate->integer && line.source==stTranslateSource->integer && line.target==stTranslateTarget->integer && !line.translated.empty();
+        if (line.original.empty() || (!expanded && cls.realtime-(translated ? line.translatedAt : line.time)>=duration)) continue;
         std::string shown=!translated ? line.original : Cvar_VariableIntegerValue("st_translateOriginal") ?
             line.original+"\n"+line.translated : line.translated;
-        stChatLayoutRequest_t request={slot,shown.c_str(),layout.width-45*s,11*s,row,translated?line.target:0};
+        stChatLayoutRequest_t request={slot,shown.c_str(),layout.width-(classic?8:45)*s,11*s,row,translated?line.target:0};
         stChatLayoutResult_t lines;
         if (!STCT_Layout(&request,&lines)) {painting=false;return;}
         painting=true;
@@ -141,15 +151,19 @@ void CL_DrawForeignChat() {
         visible[n++]={slot,lines.lines-count,count}; room-=count;
     }
     if (!n && !expanded) return;
-    ST_ChatDrawFrame(picture,CL_PersonalArt("chat_frame_fill"),CL_PersonalArt("chat_frame"),10,top,layout.width,height,s,s,layout.opacity);
+    if (!classic) ST_ChatDrawFrame(picture,CL_PersonalArt("chat_frame_fill"),CL_PersonalArt("chat_frame"),10,top,layout.width,height,s,s,layout.opacity);
     const float aspect=(cls.glconfig.vidHeight/480.f)/(cls.glconfig.vidWidth/640.f);
-    CL_PersonalPic("chat_header",10,top-11*s,102*s*aspect,26*s);
+    if (!classic) CL_PersonalPic("chat_header",10,top-11*s,102*s*aspect,26*s);
     const float white[]={.86f,.95f,1,1},blue[]={.51f,.77f,.89f,1};
-    CL_PersonalText("CHAT",.48f*s,10+32*s*aspect,top-5*s,white,false);
+    if (!classic) CL_PersonalText("CHAT",.48f*s,10+32*s*aspect,top-5*s,white,false);
     float y=top+10*s;
+    if (classic) {
+        y=bottom;
+        for (int i=0;i<n;++i) y-=visible[i].count*row;
+    }
     for (int i=n-1;i>=0;--i) {
         const auto &v=visible[i];
-        if (!v.first) CL_PersonalText(history[v.slot].stamp,.46f*s,16,y+2*s,blue,false);
-        STCT_Draw(v.slot,10+36*s,y,v.first,v.count); y+=v.count*row;
+        if (!classic && !v.first) CL_PersonalText(history[v.slot].stamp,.46f*s,16,y+2*s,blue,false);
+        STCT_Draw(v.slot,textX,y,v.first,v.count); y+=v.count*row;
     }
 }

@@ -92,6 +92,8 @@ def package(platform, linux, vc_crt=None):
         for path in sorted((ROOT/"server").glob("sabertrials-*.cfg")):
             add_mod(path)
     if platform in ("windows", "windows-client"):
+        add_mod(ROOT/"st_startup_art.pk3")
+        add_mod(ROOT/"st_classic_menu.pk3")
         files.update(windows_launchers.build())
         add_mod(ROOT/"SaberTrialsDed.x86_64.exe")
         if client_only:
@@ -99,7 +101,10 @@ def package(platform, linux, vc_crt=None):
         else:
             add_mod(ROOT/"docs/Client-Compatibility.md")
         add_mod(ROOT/"docs/Music-Player.md")
+        add_mod(ROOT/"docs/Match-chat.txt")
+        add_mod(ROOT/"docs/Discord-SDK-Notices.txt")
         for name in ("SaberTrials.x86_64.exe", "SaberTrials Music.exe", "SaberTrialsUI.x86_64.dll", "SDL2.dll", "OpenAL32.dll",
+                     "SaberTrialsDiscord.dll", "discord_partner_sdk.dll",
                      "rd-vanilla_x86_64.dll", "rd-rend2_x86_64.dll", "rd-vulkan_x86_64.dll"):
             add_mod(ROOT/"client"/name)
         for folder in ("translator", "licenses", "stock", "ja-compat"):

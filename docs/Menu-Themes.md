@@ -2,7 +2,7 @@
 
 Choose **Setup → Interface → Menu Theme**. Saber Trials is the default. Choose Classic JKA and select **Apply changes** to switch immediately. In Classic, open **Setup → Interface** and activate the **Menu Theme** row to return to Saber Trials. **All interface settings** opens the existing settings editor.
 
-Classic uses the installed Jedi Academy multiplayer menus, fonts and artwork. Its main menu and pause menu each have a **Saber Trials** button for the expanded menus, including the advanced browser, controller settings and profile tools. **Back to Classic JKA**, Escape or controller Back on the expanded root returns to Classic. The shared match review uses the Saber Trials layout in both themes.
+Classic uses the installed Jedi Academy multiplayer menus, fonts and artwork. Choose **Profile** on the main or pause menu to edit your player. **Setup → Interface → Saber Trials menus** opens the full set of tools, including the advanced browser and controller settings. **Find commands and settings** searches the client’s console registry, Setup and Controls and lists match and staff commands with their syntax. The console equivalent is `st_find <words>`. **Chat appearance** follows Menu Theme by default and also offers independent Classic JKA and Saber Trials choices. **Back to Classic JKA**, Escape or controller Back on the expanded root returns to Classic. The shared match review uses the Saber Trials layout in both themes.
 
 **Host a Match → Gameplay** chooses the existing Classic JKA or Saber Trials combat preset. Review the match and select **Start this match** to apply it. The menu theme and HUD each have their own preference. Both Windows editions include the listen-server game module and use the existing launcher.
 
@@ -22,15 +22,6 @@ The client registers `st_menuTheme` as an archived, protected client variable. V
 
 The frontend loads one menu layout at a time. Its Classic lookup accepts only the two retail menu indexes, menu definitions and the menu header from the installed base asset packs. The usual pure-pack check still applies. Both layouts share the same menu parser, game actions, browser data and match-rule service.
 
-## Windows validation
+## Testing menu navigation
 
-- Captured main, play, browser, host, solo, profile, setup and controls screens in both themes at 640 × 480. Rechecked main, host, setup and browser with the installed Release client at 1280 × 720. Checked the host selector against the map list, preview and footer.
-- Tested both directions through the menu controls, including mouse activation and simulated controller navigation, Accept and Back. Checked the expanded menus and the Classic Interface dialog.
-- Restarted with a conflicting theme entry in the per-mod configuration. The selected theme, player name, HUD setting and test key binding persisted.
-- Started all four theme and gameplay combinations through the host screen and match review. Each client entered active play, opened its pause menu and disconnected with its theme selection intact.
-- Connected to a local pure server using the stock client modules and a compatible local server fixture. Opened the personal pause menu, switched themes in both directions while connected and verified the saved preference after disconnecting.
-- Verified the release engine, both UI DLLs, local game DLL and launcher in the Full and Lite archives against their installed or source files. Both archives passed complete CRC checks.
-
-The automated navigation tests use the same UI source built with `ST_CONTROLS_QA`. The Windows packages use the Release UI. To run the regression on Windows, pass the QA UI DLL to `tests/compatibility/menu_theme.py` after building and installing the Release engine.
-
-Physical controller testing and a live dedicated-server join remain unverified. The separate dedicated-server process started, but UDP packets sent to localhost timed out in this environment, including an independent socket check. The optional `--udp` regression covers that path on a host with working loopback UDP.
+On Windows, use the Release engine and pass a UI DLL built with `ST_CONTROLS_QA` to `tests/compatibility/menu_theme.py`. The `--udp` option also checks joining a local dedicated server.

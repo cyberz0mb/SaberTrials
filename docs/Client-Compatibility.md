@@ -76,6 +76,8 @@ Run `python tests/compatibility/ja_features.py` to exercise the saber menu, outg
 
 Run `python tests/compatibility/ja_presentation.py rd-rend2` and repeat with `rd-vulkan` for the crystal swatches, emote previews, the Controls binding and the lighting grid on `t2_rancor`. On a live JA+ server, `/st_jaLight` reports the map, player position and sampled lighting for comparison if an area still renders dark.
 
+The Saber Trials scoreboard uses server-reported kills and deaths when supported. Otherwise it counts the death events your client receives. In FFA and TFFA, the higher of a player's current score and observed kills estimates their kills. The displayed ratio uses that estimate and deaths observed since joining. Objective modes use observed kills alone because objectives can award points. Suicides, world deaths and team kills add a death to the victim. Only an opposing player's kill adds to the attacker's kills. The ratio is kills divided by deaths and displays a dash at zero deaths. Reconnecting or restarting the map starts a new observation period.
+
 ### Optional build inputs
 
 Some compatibility and packaging scripts expect locally supplied community HUD

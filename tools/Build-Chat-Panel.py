@@ -54,6 +54,7 @@ def wire():
     engine = OUT/'engine/codemp'
     for role in (front,engine):
         shutil.copyfile(source/'setup/st_setup_catalog.h',role/'ui/st_setup_catalog.h')
+        shutil.copyfile(source/'chat/st_chat_appearance.h',role/'ui/st_chat_appearance.h')
         shutil.copyfile(native/'ui/st_chat_layout.h',role/'ui/st_chat_layout.h')
     shutil.copyfile(native/'cgame/cg_st_chat_panel.inc',front/'cgame/cg_st_chat_panel.inc')
     shutil.copyfile(source/'setup/ui_st_chat_preview.inc',front/'ui/ui_st_chat_preview.inc')

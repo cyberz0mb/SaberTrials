@@ -101,19 +101,31 @@ def stage_ui(tree):
          "  if (mirror) for (auto& point : p) point.x = 2*x+w-point.x;\n"
          "  RUI_Light(p,stmain::phase(uiInfo.uiDC.realTime,true,2800),ruCyan,3.5f);"),
     ])
-    _stage(ui / "ui_st_legacy.inc", [
+    rail = ui / "ui_st_legacy.inc"
+    if "static bool LUI_RightRail(" not in rail.read_text():
+        anchor = "static bool LUI_Button(const itemDef_t* i){"
+        _stage(rail, [(anchor,
+            "static bool LUI_RightRail(const itemDef_t* i){\n"
+            " return LUI_Name(((const menuDef_t*)i->parent)->window.name,\"ingame\") && LUI_Name(i->window.name,\"st_music\");\n"
+            "}\n" + anchor)])
+    old_icon = "SMUI_Icon(path,LUI_RightRail(i) ? r.x+r.w-18 : r.x+18,"
+    old_gutter = ("if (railIcon) {\n"
+                  "   box.w -= 33.f;\n"
+                  "   if (LUI_RightRail(i)) align = ITEM_ALIGN_RIGHT;\n"
+                  "   else box.x += 33.f;\n"
+                  "  }")
+    installed = rail.read_text()
+    _stage(rail, [
         ('{"server_menu","info"}', '{"server_menu","info"},{"st_music","play"}'),
-        ("static bool LUI_Button(const itemDef_t* i){",
-         "static bool LUI_RightRail(const itemDef_t* i){\n"
-         " return LUI_Name(((const menuDef_t*)i->parent)->window.name,\"ingame\") && LUI_Name(i->window.name,\"st_music\");\n"
-         "}\nstatic bool LUI_Button(const itemDef_t* i){"),
         ('"action",LUI_Primary(n),focus);', '"action",LUI_Primary(n),focus,LUI_RightRail(i));'),
-        ("SMUI_Icon(path,r.x+18,", "SMUI_Icon(path,LUI_RightRail(i) ? r.x+r.w-18 : r.x+18,"),
-        ("if (railIcon) { box.x += 33.f; box.w -= 33.f; }",
+        (old_icon if old_icon in installed else "SMUI_Icon(path,r.x+18,",
+         "const float inset=18.f*std::min(1.f,r.w/148.f);SMUI_Icon(path,LUI_RightRail(i) ? r.x+r.w-inset : r.x+inset,"),
+        (old_gutter if old_gutter in installed else "if (railIcon) { box.x += 33.f; box.w -= 33.f; }",
          "if (railIcon) {\n"
-         "   box.w -= 33.f;\n"
+         "   const float gutter=33.f*std::min(1.f,r.w/148.f);\n"
+         "   box.w -= gutter;\n"
          "   if (LUI_RightRail(i)) align = ITEM_ALIGN_RIGHT;\n"
-         "   else box.x += 33.f;\n"
+         "   else box.x += gutter;\n"
          "  }"),
     ])
     for name in ("ui_st_music.inc", "ui_st_music_edit.inc"):
@@ -124,8 +136,8 @@ def stage_ui(tree):
     _stage(ui / "ui_main.c", [
         ("static void ST_AddPauseBrowserButton();",
          "static void ST_AddPauseBrowserButton();\nstatic void ST_MusicLoad();"),
-        ("    ST_AddPauseBrowserButton();\n}",
-         "    ST_AddPauseBrowserButton();\n    ST_MusicLoad();\n}"),
+        ("    ST_AddPauseBrowserButton();",
+         "    ST_AddPauseBrowserButton();\n    ST_MusicLoad();"),
         ("if (!handle) handle = trap->PC_LoadSource(ThemeAsset(menuFile));",
          'if (!handle) handle = trap->PC_LoadSource(!Q_stricmp(menuFile,"st_music/ui/player.menu") ? menuFile : ThemeAsset(menuFile));'),
         ('#include "ui_st_legacy.inc"', '#include "ui_st_legacy.inc"\n#include "ui_st_music.inc"'),

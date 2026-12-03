@@ -1,6 +1,6 @@
 # Adaptive network optimization
 
-Open **Setup → Network**, choose a mode and select **Apply changes**. Auto is the default. Manual exposes the five connection values. Off releases adaptive settings. Network statistics is a separate toggle in all three modes. The console command `st_netStatus` prints the same information.
+Open **Setup → Network**, choose a mode and select **Apply changes**. Auto is the default. Switching from Auto to Manual during play copies the five current connection values into the editor. Adjust any of them and select **Apply changes** to keep them. Off releases adaptive settings. Network statistics is a separate toggle in all three modes. The console command `st_netStatus` prints the same information.
 
 ## What Auto adjusts
 
@@ -32,12 +32,4 @@ The engine subtracts nudge from its client game clock. A value of -10 advances t
 
 The current Full and Lite Windows clients use `tools/Build-Mod-Compatibility.py build`. Both that build and the standalone network test build use `development-source/network/st_network.h` for policy and pacing, `cl_st_network.inc` for runtime tuning and measurements, and `live_settings.py` for the native Setup, cvar and transmit hooks. The standalone fixture is built with `python tests/network/local.py build-fixture` after preparing the standalone engine with `python tools/Build-Adaptive-Network.py build`. Run it with `python tests/network/local.py fixture`.
 
-| Local check | Result |
-|---|---|
-| Release client on `mp/duel1` | Loaded the updated modules, entered play, displayed diagnostics and retained custom network values through Auto, Manual and Off. |
-| Native Setup UI with test input enabled | Cycled all modes, gated manual edits, saved a manual rate and toggled diagnostics. |
-| In-process transport fixture with a 30 Hz server and a 90000 B/s budget | Checks the server-received rate, 30-snapshot request, full packet target, loss backoff, recovery, and restoration of saved Manual values. |
-| Deterministic policy and pacing tests | Exercised positive and absent rate caps, packet adjustment with no usable ping acknowledgments, stable high ping, jitter, loss, server rate delay, rollback, cooldown, frame rounding and recovery after a stall. |
-| Separate dedicated-server IPv4 session | Both programs started. Localhost UDP datagrams did not reach their receiver in this environment, including in an independent two-socket check. The end-to-end test is available in `tests/network/runtime.py`. |
-
-For the US and European beta, compare Auto against the same player's manual configuration on the same server and map. Check both directions of transatlantic play, Wi-Fi jitter, motion corrections and perceived hit consistency. Include one standard Jedi Academy/OpenJK server and reconnect after switching servers. Real-route improvement, stock-server interoperability and live anti-cheat coexistence still need player testing.
+Use `tests/network/runtime.py` to check a dedicated server and client on loopback.

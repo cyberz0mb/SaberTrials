@@ -2,6 +2,7 @@
 from pathlib import Path
 import subprocess
 import shutil
+from rcon_menu import stage_server
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "dist/pug-01"
@@ -30,6 +31,7 @@ STARTUP = r'''
 
 
 def build():
+    stage_server(BASE / "engine")
     path = BASE / "engine/shared/sys/sys_main.cpp"
     source = path.read_text()
     if STARTUP not in source:

@@ -7,7 +7,7 @@ Use [STAFF_ACCOUNTS.md](STAFF_ACCOUNTS.md) to enroll an Owner, authenticate,
 appoint lower roles, revoke access and recover an identity. Use the updated
 Overhaul client and matching server/game modules.
 
-Authenticated staff use `freeze`, `unfreeze`, `ghost on|off`, `summon` and
+Authenticated staff use the bindable `freeze` and `ghost` toggles, `unfreeze`, `ghost on|off`, `summon` and
 `travel` directly. Role assignments persist until changed or removed; names,
 clan tags and Discord roles do not grant authority. Existing server-console
 rule commands below remain separate and keep their current names.

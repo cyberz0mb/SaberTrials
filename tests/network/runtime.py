@@ -43,7 +43,8 @@ def relay(sock, server, impaired, done):
             serial += 1
             if dest:
                 heapq.heappush(queue, (time.monotonic() + .060, serial, dest, packet))
-        except TimeoutError:
+        except (TimeoutError, ConnectionResetError):
+            # Windows reports an ICMP reply when the other endpoint shuts down.
             pass
         while queue and queue[0][0] <= time.monotonic():
             _, _, dest, packet = heapq.heappop(queue)
@@ -69,7 +70,7 @@ def wait_for(process, mod, pattern, timeout):
     raise RuntimeError(f"Missing {pattern!r} in {mod / 'qconsole.log'}")
 
 
-def main():
+def main(compat=False):
     directory = Path(mkdtemp(prefix="runtime-", dir=OUT))
     print(directory, flush=True)
     with ExitStack() as stack:
@@ -92,9 +93,12 @@ def main():
         wait_for(dedicated, smod, r"(?i)InitGame:", 45)
         _, mod = runtime.stage(client, renderer, installed=True, use_pack=False)
         exe = client / "bin/SaberTrials.x86_64.exe"
-        shutil.copyfile(OUT / "b-engine/Release/openjk.x86_64.exe", exe)
-        shutil.copyfile(OUT / "b-frontend/Release/uix86_64.dll", mod / "uix86_64.dll")
-        shutil.copyfile(OUT / "b-frontend/Release/cgamex86_64.dll", mod / "cgamex86_64.dll")
+        engine = ROOT/"dist/compat/build" if compat else OUT/"b-engine"
+        frontend = ROOT/"dist/compat/ui-build" if compat else OUT/"b-frontend"
+        cgame = ROOT/"dist/menu-audit-20261123/cgame-build" if compat else frontend
+        shutil.copyfile(engine / "Release/openjk.x86_64.exe", exe)
+        shutil.copyfile(frontend / "Release/uix86_64.dll", mod / "uix86_64.dll")
+        shutil.copyfile(cgame / "Release/cgamex86_64.dll", mod / "cgamex86_64.dll")
         poll = mod / "net-poll.cfg"
         def commands(lines):
             temp = poll.with_suffix(".tmp")
@@ -112,14 +116,23 @@ def main():
         commands(["st_netStatus", "writeconfig during-auto.cfg", "wait 18", "exec net-poll.cfg"])
         wait_for(player, mod, "Writing during-auto.cfg", 6)
         impaired.set()
-        wait_for(player, mod, r"Auto \(restored\).*\n[^\n]*Nudge 0  MaxPPS \d+  Snaps req 20  Rate req 32000  Dup 3", 26)
-        commands(["set st_netMode 1", "wait 3", "st_netStatus", "set cl_maxpackets 55",
+        restored = wait_for(player, mod, r"Auto \(restored\).*\n[^\n]*Nudge 0  MaxPPS (\d+)  Snaps req 20  Rate req 32000  Dup 3", 26)
+        switch = ["set st_netMode 1"]
+        if compat:
+            def tap(key):
+                return [f"st_emoteinputqa {key} 1", f"st_emoteinputqa {key} 0", "wait 3"]
+            def click(x,y):
+                return ["st_emoteinputqa motion -1000 -1000",f"st_emoteinputqa motion {x} {y}","wait 3"]+tap("MOUSE1")
+            # Use the shipping Setup UI: Network, Optimization Auto -> Manual, Apply.
+            switch = ["ui_openmenu ingame_setup","wait 15"] + tap("TAB")*4 + tap("ENTER")
+            switch += click(230,217) + click(555,452)
+        commands(switch + ["wait 3", "st_netStatus", "set cl_maxpackets 55",
                   "set st_netMode 0", "wait 3", "st_netStatus", "disconnect", "wait 3", "quit"])
         if player.wait(timeout=15):
             raise RuntimeError("Client exited with an error")
         log = runtime.log(mod)
-        assert re.search(r"Manual .*\n[^\n]*Nudge -11  MaxPPS 42", log), "Manual failed to restore timing"
-        assert re.search(r"Off .*\n[^\n]*Nudge -11  MaxPPS 55", log), "Off lost a manual edit"
+        assert re.search(r"Manual .*\n[^\n]*Nudge 0  MaxPPS "+restored[1]+r"  Snaps req 20  Rate req 32000  Dup 3", log), "Manual lost the current Auto settings"
+        assert re.search(r"Off .*\n[^\n]*Nudge 0  MaxPPS 55", log), "Off lost a manual edit"
         config = (mod / "during-auto.cfg").read_text()
         for name, value in (("rate", 29000), ("snaps", 17), ("cl_maxpackets", 42), ("cl_packetdup", 3)):
             assert f'seta {name} "{value}"' in config, name
@@ -128,4 +141,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(compat="--compat" in sys.argv)

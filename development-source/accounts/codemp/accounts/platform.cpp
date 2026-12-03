@@ -17,7 +17,7 @@ bool Token(const std::string& s){return s.size()==43&&s.find_first_not_of("ABCDE
 }
 Response Send(const Job& job){
  // Worker only. Never place bearer tokens or URLs in the game command buffer.
- if(job.path!="/healthz"&&job.path!="/v1/login/start"&&job.path!="/v1/login/poll"&&job.path!="/v1/me"&&job.path!="/v1/logout"&&job.path!="/v2/connection/authorize"&&job.path!="/v2/server/challenge"&&job.path!="/v1/server/redeem"&&job.path!="/v1/server/renew")return {};
+ if(job.path!="/healthz"&&job.path!="/v1/login/start"&&job.path!="/v1/login/poll"&&job.path!="/v1/me"&&job.path!="/v1/social/exchange"&&job.path!="/v1/logout"&&job.path!="/v2/connection/authorize"&&job.path!="/v2/server/challenge"&&job.path!="/v1/server/redeem"&&job.path!="/v1/server/renew")return {};
  if((job.method!="GET"&&job.method!="POST")||job.body.size()>4096||(!job.bearer.empty()&&!Token(job.bearer)))return {};
  Handle session(WinHttpOpen(L"SaberTrials/Account-1",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0));
  if(!session.h||!WinHttpSetTimeouts(session,5000,5000,5000,5000))return {};

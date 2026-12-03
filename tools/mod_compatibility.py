@@ -187,6 +187,7 @@ void CL_FlushMemory( void ) {"""),
     edit("cl_st_setup.inc", [
         ("static void SS_Open(){", """static const char *SS_ModRestriction(const char *name) {
  if(CL_TrialsGame())return "";
+ if(!Q_stricmpn(name,"st_portrait",11) && Cvar_VariableIntegerValue("st_personalHud")==1)return "";
  if(!Q_stricmp(name,"st_hudStyle")||!Q_stricmpn(name,"st_portrait",11)||!Q_stricmp(name,"st_notifications"))
   return "The connected mod supplies this HUD.";
  if(!Q_stricmpn(name,"st_streamer",11)||!Q_stricmp(name,"st_cameraShoulder"))

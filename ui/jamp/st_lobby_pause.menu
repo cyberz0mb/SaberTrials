@@ -99,6 +99,7 @@ itemDef { name "exit" rect 20 315 210 27 type 1 style 0 text "Exit"
  action { play "sound/interface/button1.wav" ; open st_pause_exit ; }  }
 
 itemDef { name tournament rect 254 354 166 28 type 1 text "Tournament lobby" font 2 textscale .73 textalignx 7 textaligny 4 forecolor .8 .92 1 1 style 1 backcolor .015 .055 .08 .96 border 1 bordersize .5 bordercolor .20 .65 .84 .9 visible 1 cvarTest "ui_stLobbyActive" showCvar { "1" } action { play "sound/interface/button1.wav" ; open st_tournament_ready ; } }
+itemDef { name rcon_admin rect 254 397 155 26 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 backcolor .03 .13 .19 .98 textscale .67 textalignx 5 textaligny 2 text "Server Admin" action { open st_rcon_admin ; } }
 itemDef { name "resume" rect 20 354 210 24 type 1 style 0 text "Resume  /  Esc"
  font 2 textscale .85 textalignx 14 textaligny 2.0
  forecolor .76 .86 .93 1 visible 1 cvarTest "st_uiPauseShell" showCvar { "1" }
@@ -420,5 +421,60 @@ itemDef { name logout rect 235 181 145 26 type 1 text "Log out / Cancel" font 2 
 itemDef { name back rect 390 181 70 26 type 1 text "Back" font 2 textscale .72
  forecolor .76 .86 .93 1 visible 1
  action { play "sound/interface/button1.wav" ; close st_pause_account ; } }
+}
+menuDef { name st_rcon_admin rect 0 0 640 480 fullscreen 1 visible 0 focusColor .3 .84 1 1 onESC { close st_rcon_admin ; } onOpen { setfocus password ; }
+itemDef { name background rect 56 12 528 456 style 1 backcolor .01 .035 .055 .99 visible 1 decoration }
+itemDef { name title rect 74 24 144 22 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration text "SERVER ADMIN / RCON" }
+itemDef { name password rect 224 23 132 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 backcolor .03 .13 .19 .98 textscale .67 textalignx 5 textaligny 5 cvar ui_stRconMask action { exec "st_admin password" ; } }
+itemDef { name logout rect 362 23 64 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 32 textaligny 2 text "Sign out" cvarTest ui_stRconReady showCvar { "1" } action { exec "st_admin logout" ; } }
+itemDef { name state rect 74 49 492 20 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration cvar ui_stRconStatus }
+itemDef { name run_status rect 74 75 80 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 40 textaligny 2 text "Player list"  action { exec "st_admin status" ; } }
+itemDef { name syntax_status rect 74 95 160 14 type 0 font 2 textscale .45 forecolor .56 .72 .80 1 decoration visible 1 text "/rcon status st_actions" }
+itemDef { name sv_announce rect 74 118 144 21 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration text "Announcement" }
+itemDef { name arg_sv_announce rect 221 118 247 22 font 2 forecolor .81 .92 .98 1 visible 1 type 4 text "" textscale .65 textalignx 5 textaligny 2 style 1 backcolor .06 .13 .17 1 cvar ui_stRcon_sv_announce maxChars 120 maxPaintChars 29 }
+itemDef { name run_sv_announce rect 472 118 68 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 34 textaligny 2 text "Send"  action { exec "st_admin sv_announce" ; } }
+itemDef { name syntax_sv_announce rect 74 135 148 14 type 0 font 2 textscale .45 forecolor .56 .72 .80 1 decoration visible 1 text "/rcon sv_announce <message>" }
+itemDef { name map rect 74 157 144 21 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration text "Change map" }
+itemDef { name arg_map rect 221 157 153 22 font 2 forecolor .81 .92 .98 1 visible 1 type 4 text "" textscale .65 textalignx 5 textaligny 2 style 1 backcolor .06 .13 .17 1 cvar ui_stRcon_map maxChars 120 maxPaintChars 18 }
+itemDef { name run_map rect 378 157 68 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 34 textaligny 2 text "Load map"  action { exec "st_admin map" ; } }
+itemDef { name syntax_map rect 74 174 148 14 type 0 font 2 textscale .45 forecolor .56 .72 .80 1 decoration visible 1 text "/rcon map <map name>" }
+itemDef { name fraglimit rect 74 196 144 21 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration text "Frag limit" }
+itemDef { name arg_fraglimit rect 221 196 63 22 font 2 forecolor .81 .92 .98 1 visible 1 type 4 text "" textscale .65 textalignx 5 textaligny 2 style 1 backcolor .06 .13 .17 1 cvar ui_stRcon_fraglimit maxChars 120 maxPaintChars 7 }
+itemDef { name run_fraglimit rect 288 196 68 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 34 textaligny 2 text "Apply"  action { exec "st_admin fraglimit" ; } }
+itemDef { name syntax_fraglimit rect 74 213 148 14 type 0 font 2 textscale .45 forecolor .56 .72 .80 1 decoration visible 1 text "/rcon fraglimit <count>" }
+itemDef { name timelimit rect 74 235 144 21 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration text "Time limit" }
+itemDef { name arg_timelimit rect 221 235 63 22 font 2 forecolor .81 .92 .98 1 visible 1 type 4 text "" textscale .65 textalignx 5 textaligny 2 style 1 backcolor .06 .13 .17 1 cvar ui_stRcon_timelimit maxChars 120 maxPaintChars 7 }
+itemDef { name run_timelimit rect 288 235 68 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 34 textaligny 2 text "Apply"  action { exec "st_admin timelimit" ; } }
+itemDef { name syntax_timelimit rect 74 252 148 14 type 0 font 2 textscale .45 forecolor .56 .72 .80 1 decoration visible 1 text "/rcon timelimit <minutes>" }
+itemDef { name custom rect 74 274 144 21 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration text "Custom command" }
+itemDef { name arg_custom rect 221 274 247 22 font 2 forecolor .81 .92 .98 1 visible 1 type 4 text "" textscale .65 textalignx 5 textaligny 2 style 1 backcolor .06 .13 .17 1 cvar ui_stRcon_custom maxChars 120 maxPaintChars 29 }
+itemDef { name run_custom rect 472 274 68 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 34 textaligny 2 text "Run"  action { exec "st_admin custom" ; } }
+itemDef { name syntax_custom rect 74 291 148 14 type 0 font 2 textscale .45 forecolor .56 .72 .80 1 decoration visible 1 text "/rcon <command and arguments>" }
+itemDef { name divider rect 74 315 492 1 style 1 backcolor .16 .35 .42 1 visible 1 decoration }
+itemDef { name response0 rect 74 324 492 22 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration cvar ui_stRconLine0 cvarTest ui_stRconRow0 hideCvar { "1" } }
+itemDef { name player0 rect 74 324 144 22 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration cvar ui_stRconLine0 cvarTest ui_stRconRow0 showCvar { "1" } }
+itemDef { name action0 rect 224 324 62 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 31 textaligny 2 text "Action" cvarTest ui_stRconRow0 showCvar { "1" } action { exec "st_admin select 0" ; open st_rcon_actions ; } }
+itemDef { name response1 rect 74 348 492 22 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration cvar ui_stRconLine1 cvarTest ui_stRconRow1 hideCvar { "1" } }
+itemDef { name player1 rect 74 348 144 22 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration cvar ui_stRconLine1 cvarTest ui_stRconRow1 showCvar { "1" } }
+itemDef { name action1 rect 224 348 62 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 31 textaligny 2 text "Action" cvarTest ui_stRconRow1 showCvar { "1" } action { exec "st_admin select 1" ; open st_rcon_actions ; } }
+itemDef { name response2 rect 74 372 492 22 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration cvar ui_stRconLine2 cvarTest ui_stRconRow2 hideCvar { "1" } }
+itemDef { name player2 rect 74 372 144 22 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration cvar ui_stRconLine2 cvarTest ui_stRconRow2 showCvar { "1" } }
+itemDef { name action2 rect 224 372 62 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 31 textaligny 2 text "Action" cvarTest ui_stRconRow2 showCvar { "1" } action { exec "st_admin select 2" ; open st_rcon_actions ; } }
+itemDef { name response3 rect 74 396 492 22 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration cvar ui_stRconLine3 cvarTest ui_stRconRow3 hideCvar { "1" } }
+itemDef { name player3 rect 74 396 144 22 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration cvar ui_stRconLine3 cvarTest ui_stRconRow3 showCvar { "1" } }
+itemDef { name action3 rect 224 396 62 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 31 textaligny 2 text "Action" cvarTest ui_stRconRow3 showCvar { "1" } action { exec "st_admin select 3" ; open st_rcon_actions ; } }
+itemDef { name prev rect 74 432 66 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 33 textaligny 2 text "Previous"  action { exec "st_admin prev" ; } }
+itemDef { name next rect 146 432 66 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 33 textaligny 2 text "Next"  action { exec "st_admin next" ; } }
+itemDef { name back rect 504 432 62 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 31 textaligny 2 text "Back"  action { close st_rcon_admin ; } }
+}
+menuDef { name st_rcon_actions rect 200 177 240 126 popup visible 0 fullscreen 0 focusColor .3 .84 1 1 onOpen { setfocus cancel ; } onESC { close st_rcon_actions ; }
+itemDef { name panel rect 0 0 240 126 style 1 backcolor .01 .035 .055 1 border 1 bordercolor .2 .65 .84 1 visible 1 decoration }
+itemDef { name player rect 14 12 212 21 font 2 forecolor .81 .92 .98 1 visible 1 type 0 textscale .61 decoration cvar ui_stRconTarget }
+itemDef { name silence rect 14 39 66 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 33 textaligny 2 text "Silence" cvarTest ui_stRconSilence showCvar { "Silence" } action { exec "st_admin silence" ; close st_rcon_actions ; } }
+itemDef { name unsilence rect 14 39 66 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 33 textaligny 2 text "Unsilence" cvarTest ui_stRconSilence showCvar { "Unsilence" } action { exec "st_admin silence" ; close st_rcon_actions ; } }
+itemDef { name kick rect 87 39 66 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 33 textaligny 2 text "Kick"  action { exec "st_admin kick" ; close st_rcon_actions ; } }
+itemDef { name ban rect 160 39 66 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 33 textaligny 2 text "Ban"  action { exec "st_admin ban" ; close st_rcon_actions ; } }
+itemDef { name duration rect 14 68 212 14 type 0 font 2 textscale .45 forecolor .56 .72 .80 1 decoration visible 1 text "Silence ends on reconnect. Bans are permanent." }
+itemDef { name cancel rect 160 91 66 22 font 2 forecolor .81 .92 .98 1 visible 1 type 1 style 1 group toprow backcolor .03 .13 .19 .98 textscale .67 textalign 1 textalignx 33 textaligny 2 text "Cancel"  action { close st_rcon_actions ; } }
 }
 }

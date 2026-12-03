@@ -43,3 +43,29 @@ def stage(tree):
      (!Q_stricmp(s.name,"rate") || !Q_stricmp(s.name,"cl_maxpackets") || !Q_stricmp(s.name,"snaps") ||
       !Q_stricmp(s.name,"cl_timeNudge") || !Q_stricmp(s.name,"cl_packetdup")))
       value=Cvar_VariableString(s.name);''')
+    setup = client / "cl_st_setup.inc"
+    anchor = "static bool SS_Apply(stc::Draft& draft,std::string& error){"
+    update(setup, anchor, '''extern bool CL_NetTuned(const char*);
+static void SS_EditDraft(const char* name, const char* text) {
+    auto key = stc::lower(name);
+    if (key == "st_netmode" && SS_Get(name) != text && Cvar_VariableIntegerValue(name) == 2) {
+        // Snapshot what Auto showed when Manual was selected. Cancel remains transactional.
+        for (const auto& s : ssSettings) {
+            if (!CL_NetTuned(s.name)) continue;
+            auto field = stc::lower(s.name);
+            ssDraft.value.vars[field] = !strcmp(text, "1") ? Cvar_VariableString(s.name)
+                                                          : stc::get(ssDraft.base.vars, field);
+        }
+    }
+    ssDraft.value.vars[key] = text;
+}
+''' + anchor)
+    update(setup, 'ssDraft.value.vars[stc::lower(q->name)]=q->text;else say(error,-1);',
+           'SS_EditDraft(q->name,q->text);else say(error,-1);')
+    # An explicit edit may equal the old manual value while differing from Auto.
+    write = 'for(auto& p:draft.value.vars)if(stc::get(draft.base.vars,p.first)!=p.second){\n  int i=SS_Index(p.first);'
+    update(setup, write, '''const bool adoptAuto = stc::get(draft.base.vars,std::string("st_netmode")) == "2" &&
+                       stc::get(draft.value.vars,std::string("st_netmode")) == "1";
+ for(auto& p:draft.value.vars)if(stc::get(draft.base.vars,p.first)!=p.second ||
+     (adoptAuto && CL_NetTuned(p.first.c_str()) && p.second != Cvar_VariableString(p.first.c_str()))){
+  int i=SS_Index(p.first);''')

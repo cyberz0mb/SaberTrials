@@ -24,6 +24,7 @@ import community_huds
 import duel_privacy
 import ingame_typography
 import music_player
+import moderator_shortcuts
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -76,10 +77,12 @@ def build_stock():
         if not (source / "codemp/ui/ui_public.h").exists():
             z.extractall(OUT / "stock-src")
     compat_scoreboard.stage_module(source, archive)
+    import_module("team_vitals").stage(source/"codemp/cgame")
     cosmetic_outfits.stage_cgame(source)
     community_huds.stage_cgame(source)
     duel_privacy.stage_client(source)
     ingame_typography.stage_cgame(source)
+    import_module("live_match_update").cgame(source)
     flags = import_module("Build-Adaptive-Network").FLAGS
     subprocess.run(["cmake", "-S", source, "-B", OUT / "stock-build", "-G", "Visual Studio 18 2026",
                     "-A", "x64", *[f"-D{f}={'ON' if f in ('BuildMPUI','BuildMPCGame') else 'OFF'}" for f in flags]], check=True)
@@ -88,10 +91,12 @@ def build_stock():
     ja_source=OUT/"ja-source"
     ja_client.patch_cgame(source,ja_source)
     compat_scoreboard.stage_module(ja_source, archive)
+    import_module("team_vitals").stage(ja_source/"codemp/cgame")
     cosmetic_outfits.stage_cgame(ja_source)
     community_huds.stage_cgame(ja_source)
     duel_privacy.stage_client(ja_source)
     ingame_typography.stage_cgame(ja_source)
+    import_module("live_match_update").cgame(ja_source)
     subprocess.run(["cmake","-S",ja_source,"-B",OUT/"ja-build","-G","Visual Studio 18 2026",
                     "-A","x64",*[f"-D{f}={'ON' if f=='BuildMPCGame' else 'OFF'}" for f in flags]],check=True)
     subprocess.run(["cmake","--build",OUT/"ja-build","--config","Release","--parallel","1",
@@ -129,6 +134,11 @@ def stage_pause_browser(frontend):
     community_huds.stage_menu(frontend)
     duel_privacy.stage_menu(frontend)
     music_player.stage_frontend(frontend)
+    import_module("display_modes").stage(frontend)
+    runpy.run_path(str(ROOT / "development-source/setup/chat_preview.py"))["stage"](frontend / "codemp/ui")
+    import_module("rcon_menu").stage_frontend(frontend)
+    moderator_shortcuts.stage_frontend(frontend)
+    import_module("match_management_ui").stage(frontend)
 
 
 def stage_screenshot_paths(tree):
@@ -171,8 +181,12 @@ def build():
     tree = OUT / "engine"
     shutil.copytree(BASE / "engine", tree, dirs_exist_ok=True)
     browser["population_engine"](tree)
+    for name in ("cl_st_translation.inc", "st_translation_core.h"):
+        shutil.copyfile(ROOT / "development-source/translator" / name, tree / "codemp/client" / name)
     apply_window_branding(tree)
+    import_module("display_modes").stage_engine(tree)
     apply_compatibility(tree / "codemp/client", BASE / "engine/codemp/client")
+    runpy.run_path(str(ROOT / "development-source/compatibility/join_messages.py"))["stage"](tree)
     stage_art(ROOT, tree)
     patch_engine(ROOT, tree)
     compat_scoreboard.stage_engine(tree)
@@ -181,6 +195,7 @@ def build():
     stage_video_presets(tree)
     ja_client.patch_engine(tree)
     compat_renderers.patch(tree)
+    import_module("startup_art").stage(tree)
     menu_theme.engine(tree)
     player_ignore.engine(tree / "codemp/client")
     runpy.run_path(str(ROOT / "development-source/network/live_settings.py"))["stage"](tree)
@@ -191,6 +206,8 @@ def build():
     duel_privacy.stage_menu(tree)
     music_player.stage_engine(tree)
     stage_screenshot_paths(tree)
+    import_module("rcon_menu").stage(tree)
+    moderator_shortcuts.stage_engine(tree)
     music_player.build_desktop()
     # After the mod's native library and the installed base library, try the
     # bundled OpenJK pair. Keep the original pure/unpacking checks above this.
@@ -225,9 +242,9 @@ def build():
     flags = import_module("Build-Adaptive-Network").FLAGS
     subprocess.run(["cmake", "-S", tree, "-B", OUT / "build", "-G", "Visual Studio 18 2026",
                     "-A", "x64", "-DST_STAFF_QA=OFF", f"-DST_DEPS={DIST / 'handedness-baseline-06/deps'}",
-                    *[f"-D{flag}={'ON' if flag in ('BuildMPEngine','BuildMPRend2','BuildMPRdVulkan') else 'OFF'}" for flag in flags]], check=True)
+                    *[f"-D{flag}={'ON' if flag in ('BuildMPEngine','BuildMPRdVanilla','BuildMPRend2','BuildMPRdVulkan') else 'OFF'}" for flag in flags]], check=True)
     subprocess.run(["cmake", "--build", OUT / "build", "--config", "Release", "--parallel", "1",
-                    "--target", "openjk.x86_64", *RENDERERS], check=True)
+                    "--target", "openjk.x86_64", "rd-vanilla_x86_64", *RENDERERS], check=True)
     build_stock()
     frontend = OUT / "frontend"
     shutil.copytree(BASE / "frontend",frontend,dirs_exist_ok=True)
@@ -247,6 +264,8 @@ def build():
 def install():
     ui = "uix86_64.dll"
     files = {CLIENT: EXE, ui: OUT / "ui-build/Release" / ui,
+             "client/translator/worker.py": ROOT / "development-source/translator/worker.py",
+             "client/rd-vanilla_x86_64.dll": EXE.parent / "rd-vanilla_x86_64.dll",
              **{f"client/{name}.dll":EXE.parent/f"{name}.dll" for name in RENDERERS},
              "client/ja-compat/cgamex86_64.dll": OUT/"ja-build/Release/cgamex86_64.dll",
              "client/SaberTrialsUI.x86_64.dll": OUT / "ui-build/Release" / ui,

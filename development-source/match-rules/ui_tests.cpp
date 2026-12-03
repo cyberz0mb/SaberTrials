@@ -26,6 +26,7 @@ struct TestUI {
 } uiInfo;
 static std::map<string,string> cvars,files;static std::map<int,string> handles;static std::vector<string> commands,drawTexts;static int changes=0,connection=0,nextHandle=1;static bool shortRead=false,checkCleanRosterBeforeMap=false;
 struct MockTrap {
+ int R_RegisterShaderNoMip(const char*){return 1;}
  void Cvar_VariableStringBuffer(const char* n,char* out,int size){std::snprintf(out,size,"%s",cvars[n].c_str());}
  float Cvar_VariableValue(const char* n){return float(std::atof(cvars[n].c_str()));}
  void Cvar_Set(const char* n,const char* v){cvars[n]=v;if(string(n)!="st_uiNameKeyboard")++changes;}
@@ -63,6 +64,11 @@ static void MSUI_Color(float* ink,bool,bool,bool){std::memcpy(ink,scuText,sizeof
 static void SCUI_Centered(float,float,float,float,float,const char* text,const float*){drawTexts.push_back(text);}static void SCUI_Text(float,float,float,const char* text,const float*){drawTexts.push_back(text);}
 static void SCUI_Fit(float,float,float,float,const char*,const float*){}static void SMUI_Image(const char*,float,float,float,float){}
 static void UI_FillRect(float,float,float,float,const float*){}static void LUI_Frame(){}
+static bool themeClassic=false;
+static bool ST_ClassicLayout(){return themeClassic;}
+static void RUI_ClassicPanel(float,float,float,float){}
+static void UI_DrawHandlePic(float,float,float,float,int){}
+static vec4_t colorWhite={1,1,1,1};
 #include "ui_st_match_rules.inc"
 static void reset(bool local=false){
  mrui={};cvars.clear();files.clear();handles.clear();commands.clear();drawTexts.clear();changes=connection=0;shortRead=checkCleanRosterBeforeMap=false;

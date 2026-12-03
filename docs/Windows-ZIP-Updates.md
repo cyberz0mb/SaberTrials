@@ -1,20 +1,13 @@
 # Windows beta update
 
-**Already have Windows beta 1.11?** Download **SaberTrials-Windows-Fix.zip** to
-update directly to **1.15**. The same ZIP works for Full and Lite.
+To update an existing Windows beta 1.11 or 1.16 Full or Lite installation to **1.20**, use **SaberTrials-Windows-Fix.zip**. For a first installation, use one complete 1.20 edition.
 
-**First install?** Download the complete **1.15 Full** or **1.15 Lite** ZIP.
+1. Close Saber Trials and any local dedicated server using its files.
+2. Open your Jedi Academy installation. In Steam, select **Manage → Browse local files**.
+3. Extract the Fix into **GameData**, alongside the existing **base** and **SaberTrials** folders. Allow matching game files to be replaced. Keep a copy of any tournament presets you edited.
+4. Launch **SaberTrials.x86_64.exe** from **GameData** and check that the startup label reads **beta-1.20**.
 
-1. Close Saber Trials and any local Saber Trials dedicated server.
-2. Open your Jedi Academy installation. In Steam, use **Manage → Browse local files**.
-3. Extract the Fix directly into **GameData**, where the existing **SaberTrials**
-   folder sits beside **base**. Allow Windows to replace the matching files.
-4. Start **SaberTrials.x86_64.exe** in **GameData** and check the version shown on startup.
-
-A Fix includes changed game files and any new bundled files. Your installed
-translation languages carry over. The 25.47 MB Fix includes the new menus and keyboards. For Dutch, Swedish or Finnish offline chat, extract the desired language packs into the same GameData folder. The complete Full edition includes them. The Fix also includes the two tournament test
-presets introduced after 1.11. If you edited either preset, keep your copy when
-Windows asks about those files. The update notes are in `SaberTrials/docs/ZIP-update.txt`.
+Existing offline translation models carry over. Individual language packs can be added to the same GameData folder. Full includes all supported language models.
 
 ## Building the update
 

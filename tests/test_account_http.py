@@ -100,6 +100,31 @@ class AccountHTTPTests(unittest.TestCase):
         r = self.request('GET', '/v1/me?token=' + link['poll_token'])
         self.assertEqual(r['status'], 403)
 
+    def test_social_exchange_requires_linked_identity_and_communications_scope(self):
+        from unittest.mock import patch
+        from services.accounts.discord import DiscordProvider
+        params = {'code': 'sample-code', 'verifier': 'x' * 43, 'redirect': 'http://127.0.0.1/callback'}
+        path = '/v1/social/exchange'
+        session = self.sign_in()['session_token']
+        provider = DiscordProvider('123456789012345678', 'test-only', '')
+        self.app.provider = provider
+        token = {'access_token': 'sample-token', 'refresh_token': 'never-return-this', 'token_type': 'Bearer',
+                 'scope': 'openid identify sdk.social_layer'}
+        user = {'id': '123456789012345678'}
+        with patch.object(provider, '_json') as api:
+            self.assertEqual(self.request('POST', path, params)['status'], 403)
+            self.assertEqual(self.request('POST', path, dict(params,redirect='https://elsewhere.example/callback'), auth=session)['status'], 403)
+            api.assert_not_called()
+            api.side_effect = [token, user]
+            result = self.request('POST', path, params, auth=session)
+            self.assertEqual(result['status'], 200)
+            self.assertEqual(result['headers']['Cache-Control'], 'no-store')
+            self.assertEqual(json.loads(result['body']), {'access_token':'sample-token'})
+            api.side_effect = [token, {'id': '999999999999999999'}]
+            self.assertEqual(self.request('POST', path, params, auth=session)['status'], 403)
+            api.side_effect = [dict(token,scope='identify')]
+            self.assertEqual(self.request('POST', path, params, auth=session)['status'], 403)
+
     def test_callback_wrong_browser_replay_and_provider_failure_fail_closed(self):
         link = self.begin()
         cookie, state = self.browser(link)

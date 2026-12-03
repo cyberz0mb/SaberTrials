@@ -1,6 +1,7 @@
 """Build the live Tournament menu assets from the current Play and pause menus."""
 from pathlib import Path
 import argparse, zipfile
+from rcon_menu import add_menu
 ROOT=Path(__file__).resolve().parents[1]
 PK3="zzzzzzzzzzzzzzzz_sabertrials_tournament_lobby.pk3"
 PAUSE="ui/jamp/ingame.menu"
@@ -73,7 +74,7 @@ def build(out):
     pause_file="ui/jamp/st_lobby_pause.menu"
     assert PAUSE in menu_list
     menu_list=menu_list.replace(PAUSE,pause_file)
-    files=[(pause_file,pause),(PLAY,play),(room_file,"{\n"+live()+"}\n"),("ui/jampingame.txt",menu_list)]
+    files=[(pause_file,add_menu(pause)),(PLAY,play),(room_file,"{\n"+live()+"}\n"),("ui/jampingame.txt",menu_list)]
     for n,s in files:
         path=out/n;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(s,encoding='utf8',newline='\n')
     with zipfile.ZipFile(out/PK3,'w',zipfile.ZIP_DEFLATED) as z:
