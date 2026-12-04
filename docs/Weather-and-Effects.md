@@ -39,6 +39,8 @@ Shared weather on unmodified Base JKA and JA+ servers is in private testing for 
 
 Footprints follow your own steps. Wet surfaces reflect the sky. Neither effect reveals another player's position. Footprints, snow depth and puddles are visual and leave movement and collision unchanged. Surface coverage depends on shelter, slope, local detail and how long conditions have been active.
 
+With melting off, snow you see settle stays on the ground when the controller switches to rain or clear skies. Lowering the snowfall rate slows new buildup. A friend joining midway can reconstruct what has settled since the controller's current weather period began. Snow left over from an earlier period can look different for that friend.
+
 ## Console reference
 
 | Command or setting | Use |
