@@ -1,5 +1,10 @@
 # Saber Trials changelog
 
+## Beta 1.21 preview
+
+- Fixed a Vulkan startup crash during map texture loading.
+- Added preview controls for weather, surface effects, camera effects, saber trails and character disintegration. [Player guide](Weather-and-Effects.md)
+
 ## November 2026
 
 - Added Worldwide server discovery, search, direct connect and Quick Match

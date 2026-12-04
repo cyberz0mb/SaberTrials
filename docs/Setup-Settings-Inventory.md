@@ -127,6 +127,8 @@ Pinned baseline: current Controls candidate; defaults and flags below come from 
 | Camera | Weapon FOV | `cg_fovViewmodel` | `0` | `frontend\codemp\cgame\cg_xcvar.h:90` |
 | Camera | Show weapon | `cg_drawGun` | `1` | `frontend\codemp\cgame\cg_xcvar.h:64` |
 
+The 1.21 preview groups weather, atmosphere, surface effects, lens effects and performance under **Setup → Graphics**. The in-game player picker is under **Setup → Network → Shared weather**. [Preview controls and walkthrough](Weather-and-Effects.md)
+
 ## Moved/adapted utilities
 
 - UI proxy fields (`ui_r_*`, `st_uiHud*`, `st_uiPortraitSize`) bind to actual renderer/HUD/portrait variables above. Status proxies are not settings.

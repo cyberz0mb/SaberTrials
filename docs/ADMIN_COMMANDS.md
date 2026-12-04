@@ -7,6 +7,24 @@ staff access; the operator-console commands below retain their existing paths.
 
 Commands can be entered directly in the host/dedicated-server console. A remote administrator can enter `/rconPassword <password>` once, followed by `/rcon <command>`. For example: `/rcon st_status`. Keep that password private.
 
+## Weather in the 1.21 preview
+
+On a 1.21 preview host, open **Setup → Network → Host weather** when hosting locally, or enter these settings in the dedicated console. Use `seta` in your host configuration to keep them across restarts. Players opt in under **Graphics → Dynamic weather → Server weather**.
+
+| Setting | What it does |
+|---|---|
+| `sv_stWeatherSync 0/1` | Offer weather chosen by the host. The default is `0`. |
+| `sv_stWeatherPeers 0/1` | Allow consenting players to share with one another using this host. The default is `1`. This works independently of host-controlled weather. |
+| `sv_stWeatherType 0–9` | Choose Clear (0), Partly cloudy (1), Overcast (2), Fog (3), Rain (4), Thunderstorm (5), Snow (6), Blizzard (7), Dust storm (8) or Sandstorm (9). |
+| `sv_stWeatherIntensity`, `sv_stRainIntensity`, `sv_stSnowIntensity` | Set overall and precipitation strength from 0 to 100. |
+| `sv_stWeatherTransition`, `sv_stWeatherCycle`, `sv_stWeatherCycleSeconds` | Set fade duration in seconds, turn cycling on or off and choose its interval. |
+| `sv_stWeatherWind`, `sv_stWeatherWindDirection`, `sv_stWeatherCloudCover` | Set wind strength, bearing in degrees and cloud coverage. |
+| `sv_stSnowBuildRate`, `sv_stSnowMaxDepth`, `sv_stSnowMelting`, `sv_stSnowMeltRate`, `sv_stSurfaceDryRate` | Adjust accumulation, enable melting and set the speed of snowmelt or drying. |
+| `sv_stWeatherSeed` | Choose a repeatable weather cycle with a value from 0 to 65535. |
+| `sv_stWeatherTraces 0/1` | Set `0` to disable persistent weather movement traces on compatible clients. The default is `1`. |
+
+For example, `seta sv_stWeatherType 6` and `seta sv_stWeatherSync 1` offer snow to players who select Server weather. Their lens and performance settings stay local. [Player weather guide](Weather-and-Effects.md)
+
 ## Saber Trials rule commands
 
 | Command | Effect |
