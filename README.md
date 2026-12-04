@@ -24,5 +24,7 @@ Use a legal Jedi Academy installation and keep Saber Trials separate from
 | Create content | [Enhanced maps](docs/Enhanced-Map-Support.md), [enhanced models](docs/Enhanced-Character-Model-Support.md), [weapon DLC](docs/Weapon-DLC-README.md) |
 | Review changes | [Changelog](docs/CHANGELOG.md) |
 
+Sol (Sol-Vulpes) and the Sun JK contributors inspired our work on soft sunlight shadows, the glow a saber casts on nearby surfaces, and clearer chat lettering. Saber Trials implements these effects in its own renderers and chat system. [Sun JK](https://github.com/Sol-Vulpes/SJK) · [Sun JK contributor credits](https://github.com/Sol-Vulpes/SJK/blob/main/CREDITS.md)
+
 Saber Trials is an unofficial community project. See the [GPLv2 license](LICENSE.txt)
 and [third-party credits](CREDITS.txt).
