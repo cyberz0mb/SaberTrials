@@ -22,7 +22,8 @@ RENDERING AND CHAT INSPIRATION
 ------------------------------
 
 Sol (Sol-Vulpes) develops and directs Sun JK. Its sunlit architecture, colored
-saber light and crisp chat lettering inspired Saber Trials' own rendering work.
+light from lamps and sabers, and crisp chat lettering inspired Saber Trials' own
+rendering work.
 The Sun JK team records individual contributions in its credits.
 https://github.com/Sol-Vulpes/SJK
 https://github.com/Sol-Vulpes/SJK/blob/main/CREDITS.md
