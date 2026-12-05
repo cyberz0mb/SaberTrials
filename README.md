@@ -24,7 +24,9 @@ Use a legal Jedi Academy installation and keep Saber Trials separate from
 | Create content | [Enhanced maps](docs/Enhanced-Map-Support.md), [enhanced models](docs/Enhanced-Character-Model-Support.md), [weapon DLC](docs/Weapon-DLC-README.md) |
 | Review changes | [Changelog](docs/CHANGELOG.md) |
 
-Sun JK’s **Solar Renderer**, developed by Sol (Sol-Vulpes) and contributors, inspired Saber Trials’ work on soft sunlight shadows and colored light from lamps and sabers. The optional Saber Trials Solar shadow preview adapts Sun JK’s directional shadow filter. [Upstream filter and authors](https://github.com/Sol-Vulpes/SJK/blob/98822803cd7aba5ac2f5caebed3770d885e7e24d/crates/sjk-viewer/src/sun_visibility.wgsl) · [Solar Renderer](https://github.com/Sol-Vulpes/SJK/blob/sjk-v2026.1204.1/docs/rendering.md) · [Sun JK credits](https://github.com/Sol-Vulpes/SJK/blob/sjk-v2026.1204.1/CREDITS.md)
+Sun JK’s **Solar Renderer**, developed by Sol (Sol-Vulpes) and contributors, inspired Saber Trials’ work on soft sunlight shadows and colored light from lamps and sabers. An earlier Saber Trials preview adapted Sun JK’s directional shadow filter. [Upstream filter and authors](https://github.com/Sol-Vulpes/SJK/blob/98822803cd7aba5ac2f5caebed3770d885e7e24d/crates/sjk-viewer/src/sun_visibility.wgsl) · [Solar Renderer](https://github.com/Sol-Vulpes/SJK/blob/sjk-v2026.1204.1/docs/rendering.md) · [Sun JK credits](https://github.com/Sol-Vulpes/SJK/blob/sjk-v2026.1204.1/CREDITS.md)
+
+Devoted (Dadunito)'s work on ray-traced lighting for Jedi Academy maps and the Sun JK team's work on indirect light inspired Saber Trials' Vulkan lighting research. Saber Trials developed its own ray queries and surface-color bounce for that work. [DevoJK](https://github.com/Dadunito/DevoJK) · [DevoQ3Map2](https://github.com/Dadunito/DevoQ3Map2) · [Sun JK](https://github.com/Sol-Vulpes/SJK)
 
 Saber Trials is an unofficial community project. See the [GPLv2 license](LICENSE.txt)
 and [third-party credits](CREDITS.txt).
