@@ -24,7 +24,10 @@ SUN JK SOLAR RENDERER
 Sol (Sol-Vulpes) and the Sun JK contributors developed the Solar Renderer.
 Its soft sunlight shadows and colored light from lamps and sabers inspired
 Saber Trials' lighting work. Sun JK grew from JKR by Bishop (Bishop-R) and
-the JKR contributors.
+the JKR contributors. The optional Saber Trials Solar shadow preview adapts
+Sun JK's directional shadow shader under GPL version 2.
+https://github.com/Sol-Vulpes/SJK/blob/98822803cd7aba5ac2f5caebed3770d885e7e24d/crates/sjk-viewer/src/sun_visibility.wgsl
+https://github.com/Sol-Vulpes/SJK/blob/98822803cd7aba5ac2f5caebed3770d885e7e24d/NOTICE
 https://github.com/Sol-Vulpes/SJK/blob/sjk-v2026.1204.1/docs/rendering.md
 https://github.com/Sol-Vulpes/SJK/blob/sjk-v2026.1204.1/CREDITS.md
 
