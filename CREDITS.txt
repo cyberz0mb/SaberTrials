@@ -18,6 +18,17 @@ us to use. Contribution history will also remain visible in Git commits and
 pull requests.
 
 
+SUN JK SOLAR RENDERER
+---------------------
+
+Sol (Sol-Vulpes) and the Sun JK contributors developed the Solar Renderer.
+Its soft sunlight shadows and colored light from lamps and sabers inspired
+Saber Trials' lighting work. Sun JK grew from JKR by Bishop (Bishop-R) and
+the JKR contributors.
+https://github.com/Sol-Vulpes/SJK/blob/sjk-v2026.1204.1/docs/rendering.md
+https://github.com/Sol-Vulpes/SJK/blob/sjk-v2026.1204.1/CREDITS.md
+
+
 FOUNDATIONAL CODE CURRENTLY USED
 --------------------------------
 

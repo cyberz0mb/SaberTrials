@@ -24,5 +24,7 @@ Use a legal Jedi Academy installation and keep Saber Trials separate from
 | Create content | [Enhanced maps](docs/Enhanced-Map-Support.md), [enhanced models](docs/Enhanced-Character-Model-Support.md), [weapon DLC](docs/Weapon-DLC-README.md) |
 | Review changes | [Changelog](docs/CHANGELOG.md) |
 
+Sun JK’s **Solar Renderer**, developed by Sol (Sol-Vulpes) and contributors, inspired Saber Trials’ work on soft sunlight shadows and colored light from lamps and sabers. [Solar Renderer](https://github.com/Sol-Vulpes/SJK/blob/sjk-v2026.1204.1/docs/rendering.md) · [Sun JK credits](https://github.com/Sol-Vulpes/SJK/blob/sjk-v2026.1204.1/CREDITS.md)
+
 Saber Trials is an unofficial community project. See the [GPLv2 license](LICENSE.txt)
 and [third-party credits](CREDITS.txt).
