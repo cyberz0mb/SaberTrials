@@ -26,3 +26,5 @@ Use a legal Jedi Academy installation and keep Saber Trials separate from
 
 Saber Trials is an unofficial community project. See the [GPLv2 license](LICENSE.txt)
 and [third-party credits](CREDITS.txt).
+
+The 1.21 development preview includes client weather, host weather and a private test of opt-in weather sharing. [Weather and effects guide](docs/Weather-and-Effects.md)
