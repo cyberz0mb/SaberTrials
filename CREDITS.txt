@@ -18,6 +18,38 @@ us to use. Contribution history will also remain visible in Git commits and
 pull requests.
 
 
+VULKAN INDIRECT LIGHTING RESEARCH
+---------------------------------
+
+Devoted (Dadunito) developed DevoJK and DevoQ3Map2. Their work on lighting
+existing Jedi Academy maps inspired Saber Trials' diffuse bounce research.
+The Sun JK team provided a visual reference for colored indirect light.
+Saber Trials wrote the map triangle traversal, hardware ray queries and
+surface response used for its Tatooine lighting benchmark.
+https://github.com/Dadunito/DevoJK
+https://github.com/Dadunito/DevoQ3Map2
+https://github.com/Sol-Vulpes/SJK
+
+Khronos' Vulkan ray-query sample and NVIDIA's RTXGI documentation provided
+technical background on hardware queries and diffuse light transport.
+https://github.com/KhronosGroup/Vulkan-Samples/tree/main/samples/extensions/ray_queries
+https://github.com/NVIDIAGameWorks/RTXGI-DDGI
+
+
+SUN JK SOLAR RENDERER
+---------------------
+
+Sol (Sol-Vulpes) and the Sun JK contributors developed the Solar Renderer.
+Its soft sunlight shadows and colored light from lamps and sabers inspired
+Saber Trials' lighting work. Sun JK grew from JKR by Bishop (Bishop-R) and
+the JKR contributors. The retired Saber Trials Solar shadow preview adapted
+Sun JK's directional shadow shader under GPL version 2.
+https://github.com/Sol-Vulpes/SJK/blob/98822803cd7aba5ac2f5caebed3770d885e7e24d/crates/sjk-viewer/src/sun_visibility.wgsl
+https://github.com/Sol-Vulpes/SJK/blob/98822803cd7aba5ac2f5caebed3770d885e7e24d/NOTICE
+https://github.com/Sol-Vulpes/SJK/blob/sjk-v2026.1204.1/docs/rendering.md
+https://github.com/Sol-Vulpes/SJK/blob/sjk-v2026.1204.1/CREDITS.md
+
+
 FOUNDATIONAL CODE CURRENTLY USED
 --------------------------------
 
