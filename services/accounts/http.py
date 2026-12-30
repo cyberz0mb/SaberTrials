@@ -46,6 +46,19 @@ class Limits:
                 self.entries.popitem(last=False)
 
 
+def limit_address(address):
+    """Group one IPv6 network so that rotating addresses inside it shares a quota."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if ip.version == 6:
+        if ip.ipv4_mapped:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network((int(ip), 64), strict=False))
+    return str(ip)
+
+
 def origin_url(value):
     parsed = urlsplit(value)
     if (parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password
@@ -99,8 +112,10 @@ class AccountApplication:
             origin = env.get('HTTP_ORIGIN')
             if origin is not None and origin != self.public_url:
                 raise HTTPError(403, 'Cross-site request rejected')
+            # Take the caller's own quota first. A refused caller must not use up
+            # the shared quota and lock out everyone else.
+            self.limits.take(('ip', limit_address(self.client_address(env))), 600)
             self.limits.take('global', 6000)
-            self.limits.take(('ip', self.client_address(env)), 600)
             store = AccountStore(self.path, clock=self.clock)
             status, result, content_type, extra = self.route(store, env)
             if path == '/oauth/callback' and status == 200:
@@ -222,8 +237,8 @@ class AccountApplication:
             raise HTTPError(403, 'Discord messaging authorization failed. Sign in with the same Discord account and retry.') from None
 
     def start_login(self, store, env):
+        self.limits.take(('login-ip', limit_address(self.client_address(env))), 10)
         self.limits.take('login-global', 120)
-        self.limits.take(('login-ip', self.client_address(env)), 10)
         link = store.begin()
         browser_url = self.public_url + '/login?' + urlencode({'request': link['request_id'], 'token': link.pop('browser_token')})
         return dict(link, browser_url=browser_url, poll_interval=5)
