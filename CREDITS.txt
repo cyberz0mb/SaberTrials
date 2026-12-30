@@ -18,6 +18,17 @@ us to use. Contribution history will also remain visible in Git commits and
 pull requests.
 
 
+RENDERING AND CHAT INSPIRATION
+------------------------------
+
+Sol (Sol-Vulpes) develops and directs Sun JK. Its sunlit architecture, colored
+light from lamps and sabers, and crisp chat lettering inspired Saber Trials' own
+rendering work.
+The Sun JK team records individual contributions in its credits.
+https://github.com/Sol-Vulpes/SJK
+https://github.com/Sol-Vulpes/SJK/blob/main/CREDITS.md
+
+
 FOUNDATIONAL CODE CURRENTLY USED
 --------------------------------
 
