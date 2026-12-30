@@ -29,7 +29,7 @@ def load(path):
 class HybridUpdate(unittest.TestCase):
  def setUp(self):
   self.temp=tempfile.TemporaryDirectory(prefix='st_hybrid_update_');self.root=Path(self.temp.name)
-  for name in ('Install-Hybrid-Styles.py','Update-Hybrid-Styles.py','Install-Handedness.py'):
+  for name in ('Install-Hybrid-Styles.py','Update-Hybrid-Styles.py','Install-Handedness.py','rolling_backup.py'):
    write(self.root/'tools'/name,(ROOT/'tools'/name).read_text())
   write(self.root/'tools/Build-Hybrid-Styles.py',"from pathlib import Path\nimport json\nOUT=Path(__file__).resolve().parents[1]/'dist/hybrid-candidate-02'\ndef verify():return json.loads((OUT/'manifest.json').read_text())\n")
   for n in (1,2):
