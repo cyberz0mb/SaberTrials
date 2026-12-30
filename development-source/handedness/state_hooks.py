@@ -65,19 +65,7 @@ qboolean G_SaberModelSetup(gentity_t *ent)''')
            'if ( (d_perPlayerGhoul2.integer || g_saberHandedness.integer) && Q_stricmp( model, client->modelname ) )')
     change(source,game,'if ( d_perPlayerGhoul2.integer && Q_stricmp( model, client->modelname ) )',
            'if ( (d_perPlayerGhoul2.integer || g_saberHandedness.integer) && Q_stricmp( model, client->modelname ) )')
-    marker='Q_strncpyz( model, Info_ValueForKey( userinfo, "model" ), sizeof( model ) );'
-    # Only the userinfo handler has this exact local model declaration.
-    text=(source/game).read_text();start=text.index('qboolean ClientUserinfoChanged(');end=text.index('/*',text.index('\n\treturn qtrue;',start))
-    part=text[start:end]
-    if part.count(marker)!=1:raise RuntimeError('Handedness model deferral hook changed')
-    part=part.replace(marker,marker+'''
-    if(g_saberHandedness.integer && client->pers.stHand && ent->health>0 &&
-       client->pers.connected==CON_CONNECTED && client->modelname[0] &&
-       Q_stricmp(model,client->modelname))
-        Q_strncpyz(model,client->modelname,sizeof(model)); // selected model applies next spawn
-''')
-    part=part.replace('char *modelname = Info_ValueForKey( userinfo, "model" );','char *modelname = model;')
-    (source/game).write_text(text[:start]+part+text[end:],newline='\n')
+    change(source,game,'char *modelname = Info_ValueForKey( userinfo, "model" );','char *modelname = model;')
     cg='codemp/cgame/cg_players.c'
     change(source,'codemp/cgame/cg_local.h','saberInfo_t\t\tsaber[MAX_SABERS];',
            'saberInfo_t\t\tsaber[MAX_SABERS];\n int stHand;')

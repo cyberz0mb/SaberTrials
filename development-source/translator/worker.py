@@ -27,6 +27,31 @@ MAX_OUTPUT = 1536
 COLOR = re.compile(r'\^[0-9]')
 ADDRESS = r'(?:https?://|www\.)[^\s]+|[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}|\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b|\b(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?::\d+)?(?:/[^\s]*)?'
 
+# Distinctive everyday chat words supplement the full language identifier on
+# terse messages. Values identify a source; the translation still uses its model.
+CHAT_WORDS = {
+    'en': 'hello hey thanks please sorry where anyone ready everyone',
+    'es': 'hola gracias buenas dónde donde ayuda necesito estás juegas vamos perdón',
+    'fr': 'bonjour bonsoir merci coucou désolé salutations reviens pourquoi rejoins',
+    'de': 'hallo danke dankeschön guten bitte tschüss zusammen spielen',
+    'it': 'ciao buongiorno buonasera grazie ragazzi scusa giochiamo',
+    'pt': 'olá obrigado obrigada valeu vocês você voce cadê desculpa',
+    'pl': 'cześć czesc dzięki dzieki dziękuję dziekuje witaj gramy rozgrzewkę rozgrzewke chcesz',
+    'nl': 'bedankt dankjewel alsjeblieft hoi doei goedemorgen',
+    'sv': 'hejsan tack tackar snälla förlåt lagkamrater godmorgon',
+    'fi': 'terve moi kiitos kiitoksia anteeksi joukkueeni pelataanko huomenta',
+    'tr': 'merhaba selam teşekkürler tesekkurler sağol nasılsın nasilsin',
+    'ru': 'привет спасибо здравствуйте пожалуйста ребята играем',
+    'uk': 'привіт дякую вітаю хлопці граємо',
+    'ja': 'こんにちは こんばんは ありがとう おはよう 助けて',
+    'zh': '你好 大家好 谢谢 帮忙 晚上好',
+    'zt': '謝謝 幫忙 請問 晚安嗎',
+    'ko': '안녕 안녕하세요 감사합니다 고마워 같이',
+    'hi': 'नमस्ते धन्यवाद शुक्रिया खेलें',
+    'ar': 'مرحبا مرحباً شكرا شكراً أهلا العبوا',
+}
+CHAT_SOURCE = {word: code for code, words in CHAT_WORDS.items() for word in words.split()}
+
 
 def decode_chat(raw):
     # New clients send UTF-8. Legacy Western names/chat can coexist in the same line.
@@ -118,6 +143,7 @@ class Translator:
         self.pair = None
         self.models = OrderedDict()
         self.cache = OrderedDict()
+        self.detected = OrderedDict()
 
     def load(self, source, target):
         if self.pair == (source, target):
@@ -157,17 +183,55 @@ class Translator:
         self.pair = (source, target)
         self.models[self.pair] = (self.model, self.tokenizer, self.encode, self.decode)
 
-    def detect(self, text):
+    def prepare(self, source, target):
+        # Pay the cold import / model load on the helper thread when joining.
+        if source == 0:
+            self.load_identifier()
+            import ctranslate2
+        elif LANGUAGES[source] != LANGUAGES[target]:
+            a, b = LANGUAGES[source], LANGUAGES[target]
+            if 'en' not in (a, b):
+                self.load(a, 'en')
+                self.load('en', b)
+            else:
+                self.load(a, b)
+
+    def load_identifier(self):
         if self.identifier is None:
-            import py3langid
             from py3langid.langid import LanguageIdentifier
+            import py3langid
             model = Path(py3langid.__file__).parent / 'data/model.npz.xz'
             self.identifier = LanguageIdentifier.from_modelpath(model, norm_probs=True)
+
+    def detect(self, text):
+        if text not in self.detected:
+            self.detected[text] = self.identify(text)
+            if len(self.detected) > 128:
+                self.detected.popitem(last=False)
+        self.detected.move_to_end(text)
+        return self.detected[text]
+
+    def identify(self, text):
+        # Keep accents and combining marks (including Devanagari vowel signs).
+        words = ''.join(c if c.isalpha() or unicodedata.category(c).startswith('M') else ' '
+                        for c in text.casefold()).split()
+        if not words:
+            return None
+        hints = {CHAT_SOURCE[w] for w in words if w in CHAT_SOURCE}
+        if len(words) <= 4 and len(hints) == 1 and all(w in CHAT_SOURCE for w in words):
+            return hints.pop()
+        self.load_identifier()
         ranked = self.identifier.rank(text)
         language, confidence = ranked[0]
-        # Short chat has close language/dialect candidates. Require a clear lead,
-        # retaining all detector languages so unrelated input is never forced into our set.
-        return language if confidence >= .5 and confidence-ranked[1][1] >= .2 else None
+        runner_up = ranked[1][1]
+        if confidence >= .5 and confidence-runner_up >= .2:
+            return language
+        if len(words) <= 5:
+            if len(hints) == 1:
+                return hints.pop()
+            if language in LANGUAGES.values() and confidence >= .15 and confidence >= 2 * runner_up:
+                return language
+        return None
 
     def neural(self, text):
         sentences = re.split(r'(?<=[。！？])(?=\S)|(?<=[.!?؟।])(\s+)', text)
@@ -204,7 +268,13 @@ class Translator:
         for (src, dst, original), translated in self.phrases.items():
             if dst == destination and original == text.casefold() and (source == 0 or LANGUAGES[source] == src):
                 return 'ok', translated
-        origin = LANGUAGES.get(source) if source else self.detect(text)
+        words = sorted(set(self.preserve + protected), key=len, reverse=True)
+        patterns = [ADDRESS] + [r'(?<!\w)' + re.escape(word) + r'(?!\w)' for word in words if 0 < len(word) <= 64]
+        pattern = re.compile('|'.join(patterns))
+        language_text = pattern.sub(' ', text).strip()
+        if not any(c.isalpha() for c in language_text):
+            return 'same', ''
+        origin = LANGUAGES.get(source) if source else self.detect(language_text)
         if origin is None:
             return 'uncertain', ''
         if origin not in LANGUAGES.values():
@@ -216,12 +286,6 @@ class Translator:
             self.cache.move_to_end(key)
             return 'ok', self.cache[key]
         # Protected spans never enter the model and are copied byte-for-byte.
-        words = sorted(set(self.preserve + protected), key=len, reverse=True)
-        patterns = [ADDRESS]
-        for word in words:
-            if 0 < len(word) <= 64:
-                patterns.append(r'(?<!\w)' + re.escape(word) + r'(?!\w)')
-        pattern = re.compile('|'.join(patterns))
         pieces, end = [], 0
         for match in pattern.finditer(text):
             pieces.append((False, text[end:match.start()]))
@@ -275,9 +339,13 @@ def serve():
             ticket, source, target = map(int, fields[1:4])
             if not 0 < ticket < 2**32 or len(fields[4]) > 1022 or len(fields[5]) > 4096:
                 return
-            text = bytes.fromhex(fields[4])
-            names = b'' if fields[5] == '-' else bytes.fromhex(fields[5])
-            status, translated = translator.translate(text, names, source, target)
+            if fields[4:] == ['-', '-'] and (source == 0 or source in LANGUAGES) and target in LANGUAGES:
+                translator.prepare(source, target)
+                status, translated = 'ready', ''
+            else:
+                text = bytes.fromhex(fields[4])
+                names = b'' if fields[5] == '-' else bytes.fromhex(fields[5])
+                status, translated = translator.translate(text, names, source, target)
         except Exception:
             status, translated = 'failed', ''
         encoded = translated.encode('utf8').hex() if translated else '-'

@@ -39,7 +39,9 @@ static const stcAction_t stcActions[]={
  {"Jump","+moveup","Movement","Jump / swim upward",0},{"Crouch","+movedown","Movement","Crouch / swim downward",0},
  {"Walk / run","+speed","Movement","Hold to change walking/running speed",0},{"Turn left","+left","Movement","Keyboard turning",0},{"Turn right","+right","Movement","Keyboard turning",0},
  {"Look up","+lookup","Movement","Keyboard vertical look",0},{"Look down","+lookdown","Movement","Keyboard vertical look",0},{"Center view","centerview","Movement","Center your view",0},{"Strafe modifier","+strafe","Movement","Hold for legacy mouse/keyboard strafe",0},
- {"Attack","+attack","Combat","Primary attack; movement and style still govern saber moves",0},{"Alternate attack","+altattack","Combat","Alternate weapon action / saber throw",0},
+ {"Attack","+attack","Combat","Tap just before impact to parry, with or without holding Block.",0},{"Alternate attack","+altattack","Combat","Alternate weapon action / saber throw",0},
+ {"Block","+block","Combat","Hold to guard while moving and aiming. Tap Attack at impact to parry.",0},
+ {"Feint","+feint","Combat","Tap during wind-up to cancel. Hold Attack to follow up; release to stop.",0},
  {"Cycle saber style","saberAttackCycle","Combat","Cycle your selected combat loadout",0},{"Holster / draw saber","sv_saberswitch","Combat","Holster or draw your saber",0},{"Use / interact","+use","Combat","Interact with usable world objects",0},
  {"Use inventory item","+button2","Weapons","Use the selected inventory item",0},{"Next item","invnext","Weapons","Select next inventory item",0},{"Previous item","invprev","Weapons","Select previous inventory item",0},
  {"Next weapon","weapnext","Weapons","Select next available weapon",0},{"Previous weapon","weapprev","Weapons","Select previous available weapon",0},
@@ -47,12 +49,31 @@ static const stcAction_t stcActions[]={
  {"Use selected Force power","+useforce","Force","Use the selected available Force power",0},{"Next Force power","forcenext","Force","Select next Force power",0},{"Previous Force power","forceprev","Force","Select previous Force power",0},
  {"Force push","force_throw","Force","Use Push when available",0},{"Force pull","force_pull","Force","Use Pull when available",0},{"Force speed","force_speed","Force","Use Speed when available",0},{"Force heal","force_heal","Force","Use Heal when available",0},{"Force sense","force_seeing","Force","Use Sense when available",0},{"Force protect","force_protect","Force","Use Protect when available",0},{"Force absorb","force_absorb","Force","Use Absorb when available",0},{"Force rage","force_rage","Force","Use Rage when available",0},{"Force team heal","force_healother","Force","Use team Heal when available",0},{"Force team energize","force_forcepowerother","Force","Use team Energize when available",0},{"Force grip","+force_grip","Force","Hold for Grip when available",0},{"Force lightning","+force_lightning","Force","Hold for Lightning when available",0},{"Force drain","+force_drain","Force","Hold for Drain when available",0},{"Mind trick","force_distract","Force","Use Mind Trick when available",0},
  {"Chat","messagemode","Communication","Chat with the current audience",0},{"Team chat","messagemode2","Communication","Chat with your team",0},{"Voice commands","voicechat","Communication","Existing voice-command menu; not proximity voice",0},
+ {"Cycle chat channel","st_chatcycle","Communication","Switch channels while typing",0},
  {"Open / collapse chat","st_togglechat","Communication","Toggle the chat panel and recent messages",0},
  {"Scoreboard","+scores","Camera / UI","Hold to show match scores",0},{"Record match","st_record","Camera / UI","Toggle existing match recording",0},{"Screenshot","screenshot_png","Camera / UI","Save a PNG screenshot",0},{"Toggle camera view","cg_thirdperson !","Camera / UI","Toggle supported first/third-person view",0},{"Toggle console","toggleconsole","Camera / UI","Open the console",0},
- {"Freeze","freeze","Server Management","Requires server permission. Add a player argument using Edit command if needed.",1},{"Unfreeze","unfreeze","Server Management","Requires server permission. Use the server's target syntax.",1},{"Ghost on","ghost on","Server Management","Requires authenticated server permission",1},{"Ghost off","ghost off","Server Management","Disable authenticated ghost mode",1},{"Tournament status","tournament status","Server Management","Show current tournament status",1},{"Tournament bracket","tournament bracket","Server Management","Show current bracket",1},
+ {"Server Management","st_staffmenu","Server Management","Open the match controls for authenticated staff.",1},
+ {"Freeze","freeze","Server Management","Aim at a player to freeze or unfreeze them.",1},
+ {"Ghost","ghost","Server Management","Toggle ghost for the player under your crosshair, or yourself when aiming away.",1},{"Tournament status","tournament status","Server Management","Show current tournament status",1},{"Tournament bracket","tournament bracket","Server Management","Show current bracket",1},
+ // Moderator shortcuts
+ {"Surprise","travel","Server Management","Choose a connected player and travel to them.",1},
+ {"Summon","summon","Server Management","Choose a connected player to summon to your position.",1},
+ {"Staff roster","staff list","Server Management","Show enrolled staff and their roles in the console.",1},
+ {"My staff role","staff whoami","Server Management","Show your authenticated role on this server in the console.",1},
+ {"Staff sign in","staff login","Server Management","Sign in with your staff identity on a trusted server.",1},
+ {"Staff sign out","staff logout","Server Management","End your staff session on this server.",1},
+ // End moderator shortcuts
+ {"Ignore player","ignore","Communication","Aim at a player and press to ignore or unignore their chat",0},
  {"Private chat with target","messagemode3","Communication","Message the player under your crosshair",0},
  {"Private chat with last attacker","messagemode4","Communication","Message the last player who attacked you",0},
- {"Pause menu","togglemenu","Camera / UI","Open or close the in-game menu",0}
+ {"Pause menu","togglemenu","Camera / UI","Open or close the in-game menu",0},
+ {"Music player","st_music","Camera / UI","Open or close your music player",0},
+ {"Next music track","playnext","Camera / UI","Skip to the next track",0},
+ {"Previous music track","playprev","Camera / UI","Go to the previous track",0},
+ {"Pause music","pausemusic","Camera / UI","Pause the selected music source",0},
+ {"Search music","search","Camera / UI","Search by artist, song or album",0},
+ {"Music volume down","musicvolume -5","Camera / UI","Lower music volume by 5%",0},
+ {"Music volume up","musicvolume +5","Camera / UI","Raise music volume by 5%",0}
 };
 #define STC_SETTING_COUNT ((int)(sizeof(stcSettings)/sizeof(stcSettings[0])))
 #define STC_ACTION_COUNT ((int)(sizeof(stcActions)/sizeof(stcActions[0])))

@@ -33,7 +33,7 @@ def configure(env):
         raise ValueError('Railway edge mode requires a Railway environment')
     return dict(path=path / 'accounts.sqlite', port=port, public_url=url,
                 provider=DiscordProvider(client, secret, url + '/oauth/callback'), proxy=proxy,
-                railway_edge=edge == '1')
+                railway_edge=edge == '1', private_weather=env.get('ST_PRIVATE_WEATHER_TESTING') == '1')
 
 
 def prepare_store(path):
@@ -65,7 +65,7 @@ def main():
     config = configure(os.environ)
     prepare_store(config['path'])
     app = AccountApplication(config['path'], config['public_url'], config['provider'],
-                             railway_edge=config['railway_edge'])
+                             railway_edge=config['railway_edge'], private_weather=config['private_weather'])
     from waitress import serve
     options = dict(host='0.0.0.0', port=config['port'], threads=4, connection_limit=100,
                    channel_timeout=30, max_request_body_size=16384,

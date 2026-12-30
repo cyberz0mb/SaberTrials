@@ -51,7 +51,8 @@ static void STTR_ChatPoll(void) {
     for(int i=0;i<MAX_CHATBOX_ITEMS;++i) {
         chatBoxItem_t *chat=&cg.chatItems[i];
         if(chat->translationTicket && (!enabled || chat->translationSource!=source || chat->translationTarget!=target ||
-           cg.time-chat->translationTime>9000))chat->translationTicket=0;
+           cg.time-chat->translationTime>60000))
+            chat->translationTicket=0;
     }
     while(count++<16 && trap->ST_TranslatePoll(&result)) {
         for(int i=0;i<MAX_CHATBOX_ITEMS;++i) {
@@ -59,6 +60,7 @@ static void STTR_ChatPoll(void) {
             if(chat->translationTicket && chat->translationTicket==result.ticket && chat->translationTarget==result.target) {
                 Com_sprintf(chat->translated,sizeof(chat->translated),"^5[%s] ^7%s%s",
                     ST_LanguageTag(result.target),chat->translationPrefix,result.text);
+                chat->time=cg.time+cg_chatBox.integer;
                 chat->translationTicket=0;
                 break;
             }

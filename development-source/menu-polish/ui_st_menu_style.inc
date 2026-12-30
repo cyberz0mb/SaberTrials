@@ -1,5 +1,6 @@
 /* Text-only options and native heart icons. Input fields retain their borders. */
 static void MSUI_Color(float* color,bool selected,bool focused,bool enabled=true){
+ if(themeClassic){memcpy(color,!enabled?classicMuted:(focused||selected)?colorWhite:classicGold,sizeof(vec4_t));return;}
  if(!enabled)memcpy(color,scuMuted,sizeof(vec4_t));
  else if(focused)stmenu::pulse(uiInfo.uiDC.realTime,scuText,scuCyan,color);
  else memcpy(color,selected?scuCyan:scuText,sizeof(vec4_t));

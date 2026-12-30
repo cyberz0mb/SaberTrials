@@ -5,7 +5,7 @@ def patch(source, path, insert):
     shutil.copyfile(source/'ui_st_crystal_controls.inc', path.parent/'ui_st_crystal_controls.inc')
     insert(path, 'SWB_Hilt, SWB_Color, SWB_Ignite', 'SWB_Hilt, SWB_Color, SWB_Blade, SWB_Channel, SWB_Hex, SWB_ResetRgb, SWB_WhiteCore, SWB_Ignite')
     insert(path, '"ui_saber", "ui_saber2", "ui_saber_color", "ui_saber2_color", "ui_saberHand", "ui_saber_type"',
-           '"ui_saber", "ui_saber2", "ui_saber_color", "ui_saber2_color", "ui_saberHand", "ui_saber_type",\n\tstCrystalDrafts[0], stCrystalDrafts[1], ST_WHITE_CORE_DRAFT')
+           '"ui_saber", "ui_saber2", "ui_saber_color", "ui_saber2_color", "ui_saberHand", "ui_saber_type",\n\tstCrystalDrafts[0], stCrystalDrafts[1], ST_WHITE_CORE_DRAFT,"ui_st_bladeGlow"')
     insert(path, 'static constexpr int swbRows = 9;', 'static constexpr int swbRows = 9;\nstatic constexpr int swbSettingCount = ARRAY_LEN(swbCvars);')
     insert(path, 'int scroll, focus;', 'int scroll, focus, blade, channelDrag;\n\tbool hexEditing;\n\tchar hex[7];')
     insert(path, 'saved[6][MAX_QPATH], childDraft[6][MAX_QPATH]', 'saved[swbSettingCount][MAX_QPATH], childDraft[swbSettingCount][MAX_QPATH]')
@@ -32,8 +32,10 @@ def patch(source, path, insert):
 		trap->Cvar_Set(stCrystalDrafts[saber], normalized);
 	}
 	trap->Cvar_Set(ST_WHITE_CORE_DRAFT, trap->Cvar_VariableValue(ST_WHITE_CORE_CVAR) != 0 ? "1" : "0");
+	trap->Cvar_Set("ui_st_bladeGlow", va("%d",(int)Com_Clamp(0,100,trap->Cvar_VariableValue("st_bladeGlow"))));
 	SWB_Read(swb.saved);''')
     insert(path, '\tif (apply)\n\t\tUI_UpdateSaberCvars();\n\telse\n\t\tSWB_Restore(swb.saved);', '''	if (apply) {
+		trap->Cvar_Set("st_bladeGlow", UI_Cvar_VariableString("ui_st_bladeGlow"));
 		UI_UpdateSaberCvars();
 		for (int saber = 0; saber < 2; ++saber)
 			trap->Cvar_Set(stCrystalCvars[saber], UI_Cvar_VariableString(stCrystalDrafts[saber]));
@@ -57,7 +59,7 @@ def patch(source, path, insert):
 		swb.blade = (swb.blade + count + control.value) % count;
 		break;
 	}
-	case SWB_Channel: SWB_SetChannel(control.value, (ST_CrystalChannel(SWB_CurrentRgb(), control.value) + 5) % 256); break;
+	case SWB_Channel: SWB_SetChannel(control.value, (SWB_ChannelValue(control.value) + 5) % (control.value == 3 ? 105 : 256)); break;
 	case SWB_Hex: swb.hexEditing = true; swb.hex[0] = '\\0'; break;
 	case SWB_ResetRgb: SWB_StoreRgb(ST_CRYSTAL_DEFAULT, false); break;''')
     insert(path, 'case SWB_ResetRgb: SWB_StoreRgb(ST_CRYSTAL_DEFAULT, false); break;', '''case SWB_ResetRgb: SWB_StoreRgb(ST_CRYSTAL_DEFAULT, false); break;
@@ -86,5 +88,5 @@ def patch(source, path, insert):
 		swb.focus >= 0 && swb.focus < (int)swbControls.size() && swbControls[swb.focus].action == SWB_Channel) {
 		const int channel = swbControls[swb.focus].value;
 		const int step = key == A_CURSOR_LEFT || key == A_JOY13 ? -5 : 5;
-		SWB_SetChannel(channel, ST_CrystalChannel(SWB_CurrentRgb(), channel) + step);
+		SWB_SetChannel(channel, SWB_ChannelValue(channel) + step);
 	} else if ((key == A_ENTER || key == A_JOY0) && swb.searching) {''')

@@ -108,11 +108,11 @@ class Worker {
     bool exchange(const Job& job,std::string& response) {
         if(!startProcess()) return false;
         const auto& q=job.request;
-        std::string request="STTR2 "+std::to_string(job.ticket)+" "+std::to_string(q.source)+" "+
+        std::string request="STTR2 "+std::to_string(job.ticket ? job.ticket : 1)+" "+std::to_string(q.source)+" "+
             std::to_string(q.target)+" "+hex(q.text)+" "+hex(q.names)+"\n";
         DWORD written=0;
         if(!WriteFile(input,request.data(),(DWORD)request.size(),&written,nullptr) || written!=request.size()) return false;
-        auto deadline=Clock::now()+std::chrono::seconds(8);
+        auto deadline=Clock::now()+std::chrono::seconds(30);
         while(!stopping && epoch==job.epoch && Clock::now()<deadline) {
             DWORD available=0;
             if(!PeekNamedPipe(output,nullptr,0,nullptr,&available,nullptr)) return false;
@@ -144,15 +144,16 @@ class Worker {
                 if(jobs.empty())continue;
                 job=jobs.front();jobs.pop_front();
             }
-            if(job.epoch!=epoch || Clock::now()-job.created>std::chrono::seconds(8)) continue;
+            if(job.epoch!=epoch || Clock::now()-job.created>std::chrono::seconds(30)) continue;
             if(Clock::now()<retry)continue;
             std::string line;
             status=4;
             if(!exchange(job,line)) {
-                closeProcess();status=2;retry=Clock::now()+std::chrono::seconds(30);continue;
+                closeProcess();status=2;retry=Clock::now()+std::chrono::seconds(5);continue;
             }
             if(job.epoch!=epoch)continue;
             status=1;
+            if(!job.ticket)continue;
             stTranslationResult_t result;
             if(parse(line,job.ticket,job.request.target,result)) {
                 std::lock_guard<std::mutex> lock(mutex);
@@ -163,19 +164,32 @@ class Worker {
         }
         closeProcess();
     }
+    bool ensureThread(const std::wstring& path) {
+        if (stopping || path.empty()) return false;
+        if (!thread.joinable()) {
+            directory=path;
+            try {thread=std::thread(&Worker::run,this);} catch(...) {status=2;return false;}
+        }
+        return true;
+    }
 public:
     std::atomic<int> status{0}; /* 0 idle, 1 ready, 2 helper unavailable, 3 pack unavailable, 4 busy */
     ~Worker() {shutdown();}
+    void prepare(int source,int target,const std::wstring& path) {
+        stTranslationRequest_t warm={};warm.source=source;warm.target=target;
+        if(source<0 || source>ST_TRANSLATION_LANGUAGES || target<1 || target>ST_TRANSLATION_LANGUAGES)return;
+        std::lock_guard<std::mutex> lock(mutex);
+        if(jobs.empty() && ensureThread(path)){
+            jobs.push_back({0,epoch.load(),warm,Clock::now()});
+            wake.notify_one();
+        }
+    }
     unsigned submit(const stTranslationRequest_t& request,const std::wstring& path) {
         if(!memchr(request.text,0,sizeof(request.text)) || !memchr(request.names,0,sizeof(request.names)) ||
            !request.text[0] || request.source<0 || request.source>ST_TRANSLATION_LANGUAGES ||
            request.target<1 || request.target>ST_TRANSLATION_LANGUAGES) return 0;
         std::lock_guard<std::mutex> lock(mutex);
-        if(stopping || jobs.size()>=16) return 0;
-        if(!thread.joinable()) {
-            directory=path;
-            try {thread=std::thread(&Worker::run,this);}catch(...) {status=2;return 0;}
-        }
+        if(jobs.size()>=16 || !ensureThread(path)) return 0;
         if(++nextTicket==0) ++nextTicket;
         jobs.push_back({nextTicket,epoch.load(),request,Clock::now()});wake.notify_one();return nextTicket;
     }

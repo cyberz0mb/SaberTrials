@@ -37,6 +37,7 @@ def prepare():
     overlay = util.module_from_spec(spec)
     spec.loader.exec_module(overlay)
     overlay.apply(OUT/'engine',OUT/'frontend')
+    import_module('compat_renderers').stage_texture_decoding(OUT/'engine')
     embed_catalogs()
     write(RECEIPT,dict(installed=installed,sources={role:tree(OUT/role) for role in ('engine','frontend')}))
     print('Prepared menu localization on the current client')
@@ -92,11 +93,12 @@ def install():
     if LEGACY_PACK in baseline:
         state['retired_catalog'] = {LEGACY_PACK:baseline[LEGACY_PACK]}
     import_module('Install-Handedness').install_transaction(ROOT,sources,before,after,protected,backup,
-        INSTALL_RECEIPT,state)
+        INSTALL_RECEIPT,state,rotate=False)
     if LEGACY_PACK in baseline:
         old_pack = ROOT/LEGACY_PACK
         assert sha(old_pack) == baseline[LEGACY_PACK]
         old_pack.rename(backup/LEGACY_PACK)
+    import_module('rolling_backup').after_install(ROOT,backup)
     print('Installed menu localization')
 
 

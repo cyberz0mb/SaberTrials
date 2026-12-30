@@ -59,6 +59,7 @@ void Publish(bool announce=false,bool force=false){
  const auto& view=account->Status();
  const auto& saved=account->Record();
  Cvar_Set("ui_stAccountSignedIn",view.signedIn?"1":"0");
+ Cvar_Set("ui_stGlobalRank",std::to_string(view.globalRank).c_str());
  Cvar_Set("ui_stAccountName",view.name.c_str());
  Cvar_Set("ui_stAccountTeam",view.team.empty()?"No registered team":view.team.c_str());
  Cvar_Set("ui_stAccountCanLogin",!view.signedIn&&!view.busy&&!saved.logout?"1":"0");
@@ -100,14 +101,16 @@ void CL_AccountInit(){
  if(account)return;
  account.reset(new staccount::Client);path=staccount::SessionPath();
  persistedRevision=0;saveRetry=0;storageFailed=false;browserError.clear();previousNotice.clear();
- for(const char* name:{"ui_stAccountSignedIn","ui_stAccountName","ui_stAccountTeam","ui_stAccountStatus","ui_stAccountCanLogin","ui_stAccountCanLogout","ui_stAccountAction","ui_stServerAccountVerified"})Cvar_Get(name,"",CVAR_ROM);
+ for(const char* name:{"ui_stAccountSignedIn","ui_stAccountName","ui_stAccountTeam","ui_stAccountStatus","ui_stAccountCanLogin","ui_stAccountCanLogout","ui_stAccountAction","ui_stServerAccountVerified","ui_stGlobalRank"})Cvar_Get(name,"",CVAR_ROM);
  ClearConnection(false);nextOffer=0;
  staccount::Saved saved;if(staccount::Load(path,saved))account->Restore(saved,Now());
  Cmd_AddCommand("login",Command,"Sign in to Saber Trials with Discord");
  Cmd_AddCommand("logout",Command,"Sign out of Saber Trials or cancel sign-in");
  Publish();
 }
+extern void STChat_SocialFrame();
 void CL_AccountFrame(){
+ STChat_SocialFrame();
  if(!account)return;
  const double now=Now();
  if(request.valid()&&request.wait_for(std::chrono::seconds(0))==std::future_status::ready)Complete(now);
@@ -126,7 +129,9 @@ void CL_AccountFrame(){
  }
  BindingFrame();Persist(now);Publish(true);
 }
+extern void STChat_SocialShutdown();
 void CL_AccountShutdown(){
+ STChat_SocialShutdown();
  if(!account)return;
  ClearConnection(true);
  if(bindingRequest.valid()){try{bindingRequest.get();}catch(...){}bindingJob={};}
@@ -151,5 +156,9 @@ bool CL_AccountServerCommand(){
   serverVerified=verified;Cvar_Set("ui_stServerAccountVerified",verified?"1":"0");
  }
  return true;
+}
+// Used only by the native Discord client worker. This never enters a cvar or a VM interface.
+std::string CL_SocialGameSession() {
+ return account && account->Status().signedIn ? account->Record().token : std::string();
 }
 void CL_AccountResetConnection(){ClearConnection(false);nextOffer=0;}

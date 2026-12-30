@@ -14,7 +14,7 @@ inline bool recoveryValid(const stc::Snapshot& s){
  if(s.vars.size()!=displayNames().size()||!s.binds.empty())return false;
  for(const char* name:displayNames()){
   auto it=s.vars.find(name);if(it==s.vars.end())return false;
-  if(!strcmp(name,"cl_renderer")){if(it->second!="rd-vanilla"&&it->second!="rd-rend2")return false;}
+  if(!strcmp(name,"cl_renderer")){if(it->second!="rd-vanilla"&&it->second!="rd-rend2"&&it->second!="rd-vulkan")return false;}
   else if(!number(it->second,-2,32768,true,""))return false;
  }return true;
 }

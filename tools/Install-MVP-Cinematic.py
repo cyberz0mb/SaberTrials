@@ -90,21 +90,26 @@ def complete_server():
     server_state = ROOT / 'dist/mvp-server-compat-install.json'
     transaction.install_transaction(ROOT, {name: binary}, before, after, protected,
         server_backup, server_state, dict(installed=True, before=before, after=after,
-            backup=str(server_backup), build_receipt_sha256=sha(OUT / 'server-build.json')))
-    # Consolidate the verified original executable into the main rollback set.
+            backup=str(server_backup), build_receipt_sha256=sha(OUT / 'server-build.json')), rotate=False)
+    # Finish the combined rollback before rotating out the earlier client.
     import shutil
-    saved = backup / name
-    saved.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(server_backup / name, saved)
-    assert sha(saved) == before[name]
-    transaction.atomic_record(backup / 'client-install-receipt.json', state)
+    for original, digest in state['before'].items():
+        saved = server_backup / original
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(backup / original, saved)
+        assert sha(saved) == digest
+    transaction.atomic_record(server_backup / 'client-install-receipt.json', state)
+    state['backup'] = str(server_backup)
     state['before'].update(before)
     state['after'].update(after)
     state['sources'][name] = str(binary)
     state['protected'].pop(name)
     state['server_build_sha256'] = sha(OUT / 'server-build.json')
+    transaction.atomic_record(server_backup / 'manifest.json', dict(
+        before=state['before'], after=state['after'], state=str(STATE)))
     transaction.atomic_record(STATE, state)
     verify(settings=True)
+    load('rolling_backup', ROOT / 'tools/rolling_backup.py').after_install(ROOT, server_backup)
     print('Installed matching dedicated server; shared game API is consistent.')
 
 

@@ -21,7 +21,7 @@ def apply(path, engine=False):
     for function,key in (('ST_LanguageTag','code'),('ST_LanguageLocale','locale')):
         values=[('PT-BR' if r['code']=='pb' else 'ZH-CN' if r['code']=='zh' else 'ZH-TW' if r['code']=='zt' else r['code'].upper())
                 if key=='code' else r[key] for r in languages]
-        header+='static const char *'+function+'(int id){static const char *values[]={'+','.join(json.dumps(v) for v in values)+'};return values[id>=1&&id<=17?id-1:0];}\n'
+        header+='static const char *'+function+'(int id){static const char *values[]={'+','.join(json.dumps(v) for v in values)+'};return values[id>=1&&id<=(int)(sizeof(values)/sizeof(*values))?id-1:0];}\n'
     header+='#endif\n'
     (tree/'qcommon/st_translation_languages.h').write_text(header)
     public=tree/'cgame/cg_public.h'
@@ -86,6 +86,7 @@ def apply(path, engine=False):
         shutil.copyfile(SOURCE.parent/'weapon-dlc/bg_st_dlc.inc',tree/'game/bg_st_dlc.inc')
         cg=tree/'cgame'
         shutil.copyfile(SOURCE/'cg_st_translation.inc',cg/'cg_st_translation.inc')
+        shutil.copyfile(SOURCE.parent/'chat/st_chat_appearance.h',cg.parent/'ui/st_chat_appearance.h')
         shutil.copyfile(SOURCE/'cg_st_chat_draw.inc',cg/'cg_st_chat_draw.inc')
         replace(cg/'cg_local.h','\tchar\tstring[MAX_SAY_TEXT];','\tchar\tstring[512];')
         replace(cg/'cg_local.h','\tchar\tstamp[8];','\tchar\tstamp[8];\n'

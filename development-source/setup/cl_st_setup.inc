@@ -1,6 +1,7 @@
 // Setup draft and display recovery live in the engine, surviving UI restarts.
 #include "../ui/st_setup_catalog.h"
 #include "st_setup_core.h"
+#include "st_video_hardware.h"
 #include "../ui/st_chat_layout.h"
 static stc::Draft ssDraft;
 static ss::DisplayTest ssDisplayTest;
@@ -43,6 +44,8 @@ static std::string SS_Disabled(int i){
  auto& s=ssSettings[i];auto flags=Cvar_Flags(s.name);
  if(flags!=CVAR_NONEXISTENT&&(flags&(CVAR_ROM|CVAR_INIT|CVAR_PROTECTED|CVAR_CHEAT|CVAR_SYSTEMINFO|CVAR_SERVER_CREATED|CVAR_INTERNAL)))return "Unavailable in this client or server.";
  if(s.dependency==1&&SS_Get("cl_renderer")!="rd-rend2")return "Requires Rend2.";
+ if(s.dependency==6&&SS_Get("cl_renderer")!="rd-rend2"&&SS_Get("cl_renderer")!="rd-vulkan")return "Choose Vulkan or Rend2.";
+ if(s.dependency==7&&SS_Get("cl_renderer")!="rd-vulkan")return "Choose Vulkan.";
  if(s.dependency==2&&SS_Get("cg_draw2D")=="0")return "Clean Capture is on.";
  if(s.dependency==3&&(SS_Get("cg_draw2D")=="0"||SS_Get("st_streamerMode")=="0"))return "Requires Streamer mode with Clean Capture off.";
  if(s.dependency==5&&SS_Get("r_mode")!="-1")return "Choose Custom resolution.";
@@ -83,7 +86,11 @@ void STSetup_EarlyRecovery(){
  }else Com_Printf("Setup display recovery file is invalid; no commands were executed.\n");
 }
 void STSetup_DisplayReady(){
- if(ssRestoring){ssRestoreInitialized=true;ssRestoreNextAttempt=0;}
+ if(ssRestoring){
+  auto mode=ssPreviousDisplay.vars.find("r_mode");
+  if(mode!=ssPreviousDisplay.vars.end() && Cvar_VariableIntegerValue("r_mode")==-2) mode->second="-2";
+  ssRestoreInitialized=true;ssRestoreNextAttempt=0;
+ }
  else if(ssWaitingForVideo){ssDisplayTest.begin(Sys_Milliseconds());ssWaitingForVideo=false;}
 }
 extern void Com_WriteConfiguration();
@@ -118,6 +125,15 @@ static bool SS_Apply(stc::Draft& draft,std::string& error){
   for(const char* n:ss::displayNames())if(p.first==n)display=true;
  }
  if(display){
+  if(stc::get(draft.value.vars,std::string("r_mode"))=="-1"){
+   int w=atoi(stc::get(draft.value.vars,std::string("r_customwidth")).c_str());
+   int h=atoi(stc::get(draft.value.vars,std::string("r_customheight")).c_str());
+   int maxW=Cvar_VariableIntegerValue("st_desktopWidth"),maxH=Cvar_VariableIntegerValue("st_desktopHeight");
+   if(maxW>0 && maxH>0 && (w>maxW || h>maxH)){
+    error=va("Custom resolution exceeds %d x %d. Choose Desktop or a smaller size.",maxW,maxH);
+    return false;
+   }
+  }
   if(ssRestoring){error="The previous display recovery has not been saved yet.";return false;}
   stc::Snapshot previous;for(const char* n:ss::displayNames()){auto v=SS_Cvar(n);previous.vars[n]=v?v->string:"0";}
   if(!SS_WriteRecovery(previous,error))return false;ssPreviousDisplay=previous;ssDisplayTest.begin(Sys_Milliseconds());ssWaitingForVideo=true;ssVideoWatchdog=Sys_Milliseconds()+30000;
@@ -161,11 +177,54 @@ static int STSetup_Controls(const stcRequest_t* q,stcReply_t* r){
     size->second=std::to_string((int)ST_ChatScalePercent(atof(size->second.c_str())));
   }return result;}
  case 112:ssReturnIngame=q->a!=0;if(!SS_Apply(stcDraft,error))say(error,-1);else {STC_Open();SS_Open();stcDraft.open(SS_Live());say("Config applied.");}break;
- case 113:{ // Scoped quality choices stage only their listed video properties.
-  const char* names[]={"r_lodbias","r_picmip","r_texturebits","r_colorbits","r_detailtextures"};
-  static const char* values[3][5]={{"2","3","16","16","0"},{"1","1","0","0","1"},{"0","0","32","32","1"}};
-  if(q->a<0||q->a>2){say("Unknown quality preset",-1);break;}
-  for(int i=0;i<5;++i)ssDraft.value.vars[names[i]]=values[q->a][i];break;}
+ case 113:{
+  int tier=q->a;
+  const char* names[]={"Performance","Balanced","Quality"};
+  if(tier==3){
+   const auto gpu=st_video::adapterKey(cls.glconfig.renderer_string);
+   tier=st_video::recommend(gpu,st_video::dedicatedMiB(gpu),SDL_GetSystemRAM(),SDL_GetCPUCount(),
+                            cls.glconfig.maxTextureSize,cls.glconfig.vidWidth,cls.glconfig.vidHeight);
+   if(q->b==1){say(std::string("Hardware recommendation: ")+names[tier]+".");break;}
+  }
+  if(tier<0||tier>2){say("Unknown quality preset",-1);break;}
+  // Columns match the Performance, Balanced and Quality buttons. SS_Disabled
+  // also checks the renderer selected in the draft before staging Rend2 effects.
+  static const struct { const char* name; const char* values[3]; } settings[] = {
+   {"r_lodbias",        {"2", "1", "0"}},
+   {"r_picmip",         {"3", "1", "0"}},
+   {"r_texturebits",    {"16", "0", "32"}},
+   {"r_colorbits",      {"16", "0", "32"}},
+   {"r_detailtextures", {"0", "1", "1"}},
+   {"r_texturemode",    {"GL_LINEAR_MIPMAP_NEAREST", "GL_LINEAR_MIPMAP_LINEAR", "GL_LINEAR_MIPMAP_LINEAR"}},
+   {"r_ext_multisample",{"0", "2", "8"}},
+   {"r_dynamiclight",   {"0", "1", "1"}},
+   {"r_dlightmode",     {"0", "1", "2"}},
+   {"r_enhancedmodels", {"0", "0", "1"}},
+   {"r_vbo_models",     {"0", "0", "1"}},
+   {"r_fbo",            {"0", "1", "1"}},
+   {"r_bloom",          {"0", "0", "1"}},
+   {"r_bloom_threshold",{"0.65", "0.65", "0.65"}},
+   {"r_bloom_intensity",{"0.10", "0.12", "0.15"}},
+   {"r_hdr",            {"0", "1", "1"}},
+   {"r_tonemap",        {"0", "1", "1"}},
+   {"r_autoexposure",   {"0", "1", "1"}},
+   {"r_deluxemapping",  {"0", "1", "1"}},
+   {"r_sunshadows",     {"0", "1", "1"}},
+   {"r_shadowmapsize",  {"512", "1024", "2048"}},
+   {"r_stweatherdetail",{"0", "1", "2"}},
+   {"r_floatlightmap",  {"0", "0", "1"}},
+   {"r_cubemapping",    {"0", "0", "1"}},
+   {"r_parallaxmapping",{"0", "0", "1"}},
+   {"r_ssao",           {"0", "0", "1"}}
+  };
+  for(const auto& setting : settings){
+   int i=SS_Index(setting.name);
+   if(i>=0 && SS_Disabled(i).empty()) ssDraft.value.vars[setting.name]=setting.values[tier];
+  }
+  if(q->a==3){
+   say(std::string("Recommended: ")+names[tier]+". Apply to use this preset.");
+  }
+  break;}
  case 114:{
   int i=q->a;
   if(i<0||i>=SS_COUNT){say("Unknown setting",-1);break;}

@@ -82,7 +82,10 @@ def stage():
     s+=button('browse','Browse unranked servers',46,369,300,'close st_ranked_servers ; open joinserver')
     pages.append(s+'}\n')
     target=STAGE/'ui/jamp/main.menu';target.parent.mkdir(parents=True,exist_ok=True)
-    target.write_text(original[:start]+''.join(pages)+'}\n',newline='\n')
+    import sys
+    sys.path.insert(0,str(ROOT/'development-source/community'))
+    from ranked_menu import ranked_navigation
+    target.write_text(ranked_navigation(original[:start]+''.join(pages)+'}\n'),newline='\n')
     baseline=STAGE/'baseline.json'
     if not baseline.exists():
         paths=[*ROOT.glob('*.cfg'),*ROOT.glob('*.dll'),ROOT/'client/SaberTrials.x86_64.exe']

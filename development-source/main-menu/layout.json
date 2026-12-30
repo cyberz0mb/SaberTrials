@@ -281,10 +281,16 @@
       "y": 271
     },
     {
+      "name": "community",
+      "label": "Community",
+      "icon": "info",
+      "y": 317
+    },
+    {
       "name": "exit",
       "label": "Exit",
       "icon": "exit",
-      "y": 317
+      "y": 363
     }
   ]
 }

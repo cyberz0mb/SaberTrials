@@ -165,7 +165,10 @@ class AccountTests(unittest.TestCase):
             with self.subTest(slot=slot, instance=instance), self.assertRaises(AccountError):
                 redeem(key, challenge['challenge'], instance, slot, generation)
         lease = redeem(server, challenge['challenge'], 'boot-1', 3, 'a' * 32)
-        self.assertEqual(lease['profile'], login['profile'])
+        # Global rank is shown to the signed-in player, and is not sent to game servers.
+        self.assertIn('global_rank', login['profile'])
+        expected = {k: v for k, v in login['profile'].items() if k != 'global_rank'}
+        self.assertEqual(lease['profile'], expected)
         self.assertEqual(lease['generation'], 'a' * 32)
         self.assertEqual(lease['slot'], 3)
         with self.assertRaises(AccountError):

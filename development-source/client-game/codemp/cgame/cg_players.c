@@ -1559,6 +1559,7 @@ void CG_NewClientInfo( int clientNum, qboolean entitiesInitialized ) {
 	}
 
 	configstring = CG_ConfigString( clientNum + CS_PLAYERS );
+	ST_UpdatePlayerActivity(clientNum, configstring);
 	if ( !configstring[0] ) {
 		if (ci->ghoul2Model && trap->G2_HaveWeGhoul2Models(ci->ghoul2Model))
 		{ //clean this stuff up first
@@ -4609,6 +4610,8 @@ CG_PlayerSprites
 Float sprites over the player's head
 ===============
 */
+#include "cg_player_status.inc"
+
 static void CG_PlayerSprites( centity_t *cent ) {
 //	int		team;
 
@@ -4631,12 +4634,7 @@ static void CG_PlayerSprites( centity_t *cent ) {
 	{
 		CG_PlayerFloatSprite( cent, cgs.media.vchatShader );
 	}
-	else if ( cent->currentState.eType != ET_NPC && //don't draw talk balloons on NPCs
-		(cent->currentState.eFlags & EF_TALK) )
-	{
-		CG_PlayerFloatSprite( cent, cgs.media.balloonShader );
-		return;
-	}
+	else ST_PlayerStatus(cent);
 }
 
 /*

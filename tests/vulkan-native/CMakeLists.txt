@@ -7,3 +7,6 @@ target_include_directories(vulkan_contracts PRIVATE
   ../../development-source/vulkan)
 enable_testing()
 add_test(NAME vulkan_contracts COMMAND vulkan_contracts)
+add_executable(ray_segments ray_segments.cpp)
+target_include_directories(ray_segments PRIVATE ../../development-source/vulkan)
+add_test(NAME ray_segments COMMAND ray_segments)

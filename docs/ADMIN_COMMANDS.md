@@ -5,7 +5,29 @@ For permanent Owner/Admin/Moderator accounts and the plain-name `freeze`,
 [STAFF_ACCOUNTS.md](STAFF_ACCOUNTS.md). Those commands require authenticated
 staff access; the operator-console commands below retain their existing paths.
 
-Commands can be entered directly in the host/dedicated-server console. A remote administrator can enter `/rconPassword <password>` once, followed by `/rcon <command>`. For example: `/rcon st_status`. Keep that password private.
+On a dedicated server, set `rconPassword` in the host's private server configuration. The Linux example leaves this setting commented out. The server join password is a separate setting.
+
+Join the server and enter `/rconPassword <password>` in the Saber Trials game console. The client masks the password and reports the server's reply. After “Password accepted by the server,” enter `/rcon st_status` to check match status. “Password rejected” means the server received the check and declined it. “No verification reply” means the client could not confirm the password. The same check is available under **Pause → Server Admin**.
+
+## Shared weather
+
+The Windows and Linux 1.21 dedicated engines handle weather synchronization on the game connection. Player invitations are available by default under **Setup → Network → Shared weather**. To offer a host-controlled forecast as well, use **Setup → Network → Host weather** when hosting locally, or enter the settings below in the dedicated console. Use `seta` in your host configuration to keep them across restarts. Players opt in under **Graphics → Dynamic weather → Server weather**.
+
+On an ordinary Base JKA or JA+ server, two players using the Windows Saber Trials client can find each other through their in-game Discord connections. The host can keep its current server installation. [Player instructions](Weather-and-Effects.md#share-with-a-friend)
+
+| Setting | What it does |
+|---|---|
+| `sv_stWeatherSync 0/1` | Offer weather chosen by the host. The default is `0`. |
+| `sv_stWeatherPeers 0/1` | Allow consenting players to share with one another using this host. The default is `1`. This works independently of host-controlled weather. |
+| `sv_stWeatherType 0–9` | Choose Clear (0), Partly cloudy (1), Overcast (2), Fog (3), Rain (4), Thunderstorm (5), Snow (6), Blizzard (7), Dust storm (8) or Sandstorm (9). |
+| `sv_stWeatherIntensity`, `sv_stRainIntensity`, `sv_stSnowIntensity` | Set overall and precipitation strength from 0 to 100. |
+| `sv_stWeatherTransition`, `sv_stWeatherCycle`, `sv_stWeatherCycleSeconds` | Set fade duration in seconds, turn cycling on or off and choose its interval. |
+| `sv_stWeatherWind`, `sv_stWeatherWindDirection`, `sv_stWeatherCloudCover` | Set wind strength, bearing in degrees and cloud coverage. |
+| `sv_stSnowBuildRate`, `sv_stSnowMaxDepth`, `sv_stSnowMelting`, `sv_stSnowMeltRate`, `sv_stSurfaceDryRate` | Adjust accumulation, enable melting and set the speed of snowmelt or drying. |
+| `sv_stWeatherSeed` | Choose a repeatable weather cycle with a value from 0 to 65535. |
+| `sv_stWeatherTraces 0/1` | Set `0` to disable persistent weather movement traces on compatible clients. The default is `1`. |
+
+For example, `seta sv_stWeatherType 6` and `seta sv_stWeatherSync 1` offer snow to players who select Server weather. Their lens and performance settings stay local. [Player weather guide](Weather-and-Effects.md)
 
 ## Saber Trials rule commands
 
@@ -34,6 +56,10 @@ Commands can be entered directly in the host/dedicated-server console. A remote 
 
 See [Combat modes](COMBAT_MODES.md) for server settings, independent options,
 paired client/server requirements and a short in-game check.
+
+## Optional anti-script enforcement
+
+The anti-script engine candidate adds `sv_stAntiScript` (0 Off, 1 Monitor, 2 Enforce) and the server-console `st_as` commands. Its default is Off. The [operator guide](Anti-Script.md) covers account verification, evidence review, strike history and ban overrides.
 
 ## Monitor-only anti-cheat commands
 
@@ -84,7 +110,7 @@ Tournament is a 4–32 player single-elimination competition layered on Duel. On
 | `st_tournament forfeit <player>` | Eliminate one of the two active competitors and advance the opponent. |
 | `st_tournament reset` | End Tournament and restore the normal Duel queue. |
 
-Players use Profile > Tournament or `/tournament join`, `/tournament leave`, `/tournament status`, and `/tournament bracket`. They can use `callvote tournament open` to select Tournament and `callvote tournament start` to begin early. Otherwise it auto-starts after five minutes once four players are registered. A disconnected active competitor has 60 seconds to return before forfeiting; if both disappear, Tournament pauses for an administrator.
+Players use Profile > Tournament or `/tournament join`, `/tournament leave`, `/tournament status`, and `/tournament bracket`. Administrators can open registration and start the bracket from the server console. Registration auto-starts after five minutes once four players are registered. A disconnected active competitor has 60 seconds to return before forfeiting; if both disappear, Tournament pauses for an administrator.
 
 ## Included game-mode presets
 
@@ -153,7 +179,7 @@ These are client settings and are normally changed through Setup > Streamer Mode
 | `seta st_voteCooldown "60"` | Set seconds between vote calls. |
 | `seta st_voteMaxCalls "3"` | Set how many votes each person may initiate per map. |
 | `seta st_staffGuids "GUID_ONE GUID_TWO"` | Protect listed administrators/moderators from kick votes. |
-| `seta g_allowVote "16383"` | Enable all supported menu votes, including limits, maps, warmup, Force Mode, Game Type, Tournament, Kick, Add Bot, and TFFA team locking. |
+| `seta g_allowVote "16383"` | Enable all supported menu votes, including limits, maps, warmup, Force Mode, Game Type, Kick, Add Bot, and TFFA team locking. |
 
 Do not publish real staff GUIDs or the RCON password in a public beta package.
 

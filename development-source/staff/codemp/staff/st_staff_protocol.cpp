@@ -7,12 +7,18 @@ void U(Bytes& b,uint64_t v,int n){for(int i=0;i<n;i++)b.push_back((unsigned char
 void Append(Bytes& b,const unsigned char* p,size_t n){b.insert(b.end(),p,p+n);}
 struct Reader {const Bytes& b;size_t pos=0;bool ok=true;uint64_t U(int n){if(pos+n>b.size()){ok=false;return 0;}uint64_t v=0;for(int i=0;i<n;i++)v|=(uint64_t)b[pos++]<<(i*8);return v;}void Read(unsigned char* p,size_t n){if(pos+n>b.size()){ok=false;return;}std::memcpy(p,b.data()+pos,n);pos+=n;}};
 bool Shape(const Request& r){
- if(!r.sequence||r.command<ST_CMD_LIST||r.command>ST_CMD_TOURNAMENT||r.args.size()>ST_STAFF_MAX_ARGS)return false;
+ if(!r.sequence||r.command<ST_CMD_LIST||r.command>ST_CMD_GHOST_TOGGLE||r.args.size()>ST_STAFF_MAX_ARGS)return false;
  for(const auto& s:r.args){if(s.empty()||s.size()>=ST_STAFF_ARG_SIZE)return false;for(unsigned char c:s)if(c<32||c==127)return false;}
  bool target=r.command==ST_CMD_FREEZE||r.command==ST_CMD_UNFREEZE||r.command==ST_CMD_SUMMON||r.command==ST_CMD_TRAVEL_PLAYER;
  if(target){if(r.target.slot<0||r.target.slot>=64)return false;bool any=false;for(auto c:r.target.generation)any|=c!=0;if(!any)return false;}
  else {if(r.target.slot!=0)return false;for(auto c:r.target.generation)if(c)return false;}
  const size_t n=r.args.size();
+ if(r.command==ST_CMD_MATCH) {
+  if(n==1)return r.args[0]=="restart";
+  if(n!=2)return false;
+  const auto& op=r.args[0];
+  return op=="maps" || op=="map" || op=="mode" || op=="timelimit" || op=="fraglimit" || op=="announce";
+ }
  if(r.command==ST_CMD_TOURNAMENT)return (n==2&&(r.args[0]=="pause"||r.args[0]=="resume"||r.args[0]=="restart"))||(n==3&&r.args[0]=="disqualify");
  switch(r.command){case ST_CMD_ADD:return n==3;case ST_CMD_ROLE:return n==2;case ST_CMD_REMOVE:case ST_CMD_TRAVEL_SERVER:case ST_CMD_RESOLVE:return n==1;case ST_CMD_TRAVEL_COORDS:return n==3;default:return n==0;}
 }

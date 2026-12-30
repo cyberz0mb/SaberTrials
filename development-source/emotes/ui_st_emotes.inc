@@ -231,7 +231,7 @@ static void EM_DrawEditor() {
     if (emui.field == 1) {
         const vec4_t shade = {0,0,0,.5f};
         UI_FillRect(0,0,640,480,shade);
-        UI_FillRect(128,181,384,110,scuInk);
+        if(themeClassic)RUI_ClassicPanel(128,181,384,110);else UI_FillRect(128,181,384,110,scuInk);
         RUI_Control(128,181,384,110,"panel",false,false);
         SCUI_Text(151,202,.62f,"Group name",scuText);
         UI_FillRect(150,226,333,25,scuPanel);

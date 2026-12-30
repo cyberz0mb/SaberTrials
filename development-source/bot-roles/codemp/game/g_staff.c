@@ -99,7 +99,7 @@ static qboolean AimBounds(const vec3_t start,const vec3_t delta,const gentity_t*
  }
  if(low>=limit)return qfalse;*distance=low;return qtrue;
 }
-static int ResolveAim(gentity_t* actor,STTargetRef* out){
+static int ResolveAim(gentity_t* actor,STTargetRef* out,qboolean includeGhosts){
  vec3_t start,end,forward,delta;trace_t tr;float nearest;int i,found=-1;
  VectorCopy(actor->client->ps.origin,start);start[2]+=actor->client->ps.viewheight;
  AngleVectors(actor->client->ps.viewangles,forward,NULL,NULL);VectorScale(forward,8192,delta);VectorAdd(start,delta,end);
@@ -109,23 +109,49 @@ static int ResolveAim(gentity_t* actor,STTargetRef* out){
  if(tr.entityNum>=0&&tr.entityNum<level.maxclients&&tr.entityNum!=actor->s.number&&Player(&g_entities[tr.entityNum]))found=tr.entityNum;
  for(i=0;i<level.maxclients;i++){
   gentity_t* candidate=&g_entities[i];float distance;
-  if(i==actor->s.number||!Player(candidate)||candidate->health<=0||candidate->client->sess.sessionTeam==TEAM_SPECTATOR||states[i].mode==2)continue;
+  if(i==actor->s.number||!Player(candidate)||candidate->health<=0||candidate->client->sess.sessionTeam==TEAM_SPECTATOR||(!includeGhosts && states[i].mode==2))continue;
   if(AimBounds(start,delta,candidate,nearest,&distance)){nearest=distance;found=i;}
  }
- if(found<0||!engine->GenerationForClient(found,out->generation))return 0;
+ if(found<0)return 0;
+ if(!engine->GenerationForClient(found,out->generation))return -1;
  out->slot=found;return 1;
 }
+static qboolean BeginStaffMovement(gentity_t *subject, gentity_t *actor,
+    const STVerifiedAction *action, int mode, STGameResult *result)
+{
+    staffState_t *state = &states[subject->s.number];
+    if (state->mode || !Safe(subject, subject->client->ps.origin)) {
+        Q_strncpyz(result->message, "Player is restricted or in an unsafe position", sizeof(result->message));
+        return qfalse;
+    }
+    if (subject->client->ps.saberInFlight) {
+        Q_strncpyz(result->message, "Recall the thrown saber first", sizeof(result->message));
+        return qfalse;
+    }
+    state->mode = mode;
+    state->actorSlot = actor->s.number;
+    Q_strncpyz(state->owner, action->account, sizeof(state->owner));
+    VectorCopy(subject->client->ps.origin, state->origin);
+    state->contents = subject->r.contents;
+    state->svFlags = subject->r.svFlags;
+    state->eFlags = subject->client->ps.eFlags;
+    ST_StaffThink(subject);
+    return qtrue;
+}
+#include "../staff/st_staff_toggle.inc"
 static int Execute(const STVerifiedAction* action,STGameResult* result){
- gentity_t* actor;gentity_t* target=NULL;staffState_t* state;vec3_t point;unsigned char generation[16];int i;
+ gentity_t* actor;gentity_t* target=NULL;vec3_t point;unsigned char generation[16];int i;
  if(!action||!result)return 0;memset(result,0,sizeof(*result));Q_strncpyz(result->message,"Action denied",sizeof(result->message));
  if(!engine||action->actorSlot<0||action->actorSlot>=level.maxclients||engine->RoleForClient(action->actorSlot)!=action->role||action->role<1)return 1;
  actor=&g_entities[action->actorSlot];if(!Player(actor))return 1;
  if(action->command==ST_CMD_TOURNAMENT)return ST_EventStaff(action,result);
+ if(action->command==ST_CMD_FREEZE_TOGGLE || action->command==ST_CMD_GHOST_TOGGLE)
+     return ToggleMovement(action,actor,result);
  if(action->command==ST_CMD_GHOST_OFF){if(states[actor->s.number].mode!=2){Q_strncpyz(result->message,"Ghost is already off",sizeof(result->message));return 1;}ST_StaffClearClient(actor->s.number);result->ok=1;Q_strncpyz(result->message,"Ghost off",sizeof(result->message));return 1;}
  if(ST_StaffBlocked(actor)||Competing(actor)||Carrier(actor)||actor->health<=0||actor->client->sess.sessionTeam==TEAM_SPECTATOR){Q_strncpyz(result->message,"Leave combat, objectives and restricted movement before intervening",sizeof(result->message));return 1;}
  if(action->command==ST_CMD_RESOLVE_AIM){
   STTargetRef aimed;char hex[33];
-  if(!ResolveAim(actor,&aimed)){Q_strncpyz(result->message,"No player under your aim. Aim directly at a visible player, or use freeze/unfreeze #client-ID",sizeof(result->message));return 1;}
+  if(ResolveAim(actor,&aimed,qfalse)<=0){Q_strncpyz(result->message,"No player under your aim. Aim directly at a visible player, or use freeze/unfreeze #client-ID",sizeof(result->message));return 1;}
   for(i=0;i<16;i++)Com_sprintf(hex+i*2,3,"%02x",aimed.generation[i]);
   result->ok=1;Com_sprintf(result->message,sizeof(result->message),"%d %s",aimed.slot,hex);return 1;
  }
@@ -137,9 +163,7 @@ static int Execute(const STVerifiedAction* action,STGameResult* result){
  }
  if(action->command==ST_CMD_UNFREEZE){if(states[target->s.number].mode!=1){Q_strncpyz(result->message,"That player is not frozen",sizeof(result->message));return 1;}ST_StaffClearClient(target->s.number);}
  else if(action->command==ST_CMD_FREEZE||action->command==ST_CMD_GHOST_ON){
-  gentity_t* subject=target?target:actor;if(ST_StaffBlocked(subject)||!Safe(subject,subject->client->ps.origin))return 1;
-  if(subject->client->ps.saberInFlight){Q_strncpyz(result->message,"Recall the thrown saber first",sizeof(result->message));return 1;}
-  state=&states[subject->s.number];state->mode=target?1:2;state->actorSlot=action->actorSlot;Q_strncpyz(state->owner,action->account,sizeof(state->owner));VectorCopy(subject->client->ps.origin,state->origin);state->contents=subject->r.contents;state->svFlags=subject->r.svFlags;state->eFlags=subject->client->ps.eFlags;ST_StaffThink(subject);
+  if(!BeginStaffMovement(target?target:actor,actor,action,target?1:2,result))return 1;
  }
  else if(action->command==ST_CMD_SUMMON||action->command==ST_CMD_TRAVEL_PLAYER){gentity_t* subject=action->command==ST_CMD_SUMMON?target:actor;gentity_t* destination=action->command==ST_CMD_SUMMON?actor:target;if(ST_StaffBlocked(target)||!Near(subject,destination->client->ps.origin,point))return 1;Place(subject,point);}
  else if(action->command==ST_CMD_TRAVEL_COORDS){

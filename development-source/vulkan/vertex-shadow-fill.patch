@@ -1,0 +1,135 @@
+--- a/codemp/rd-vulkan/tr_bsp.cpp
++++ b/codemp/rd-vulkan/tr_bsp.cpp
+@@ -172,6 +172,58 @@
+ 	}
+ }
+ 
++// A black baked sample otherwise multiplies all of a prop's texture detail away.
++// Work on the primary illumination sample at map load, before patch interpolation.
++static byte stVertexShadowLift[256];
++
++static void ST_PrepareVertexShadowFill() {
++    cvar_t *fill = ri.Cvar_Get("r_stVertexShadowFill", "0.25", CVAR_ARCHIVE | CVAR_LATCH,
++        "Ambient fill for dark baked vertex lighting (0 to 0.35, takes effect on map load)");
++    ri.Cvar_CheckRange(fill, 0.f, .35f, qfalse);
++    const float floor = r_vertexLight->integer ? 255.f * fill->value : 0.f;
++    // The linear taper preserves brightness ordering and leaves lit samples untouched.
++    for (int i = 0; i < 256; ++i)
++        stVertexShadowLift[i] = static_cast<byte>(floor * Q_max(0.f, 1.f - i / 144.f) + .5f);
++}
++
++static bool ST_HasBakedVertexLighting(const shader_t *shader, const dsurface_t *surface) {
++    if (!stVertexShadowLift[0] || surface->vertexStyles[0] != LS_NORMAL || shader->sky ||
++        shader->polygonOffset || shader->sort < SS_OPAQUE || shader->sort > SS_SEE_THROUGH)
++        return false;
++
++    bool lit = false;
++    for (int i = 0; i < shader->numUnfoggedPasses; ++i) {
++        const shaderStage_t &stage = *shader->stages[i];
++        for (int b = 0; b < NUM_TEXTURE_BUNDLES; ++b) {
++            const textureBundle_t &bundle = stage.bundle[b];
++            if (!bundle.image[0])
++                continue;
++            if (bundle.vertexLightmap) {
++                lit = true;
++            } else if (bundle.rgbGen == CGEN_VERTEX || bundle.rgbGen == CGEN_EXACT_VERTEX) {
++                // The base texture of pre-lit BSP models and implicit materials uses vertex RGB.
++                // A second vertex-driven material pass could use the same RGB as a blend mask.
++                if (i || b || stage.glow || (stage.stateBits & GLS_BLEND_BITS) ||
++                    bundle.tcGen != TCGEN_TEXTURE)
++                    return false;
++                lit = true;
++            } else if (bundle.rgbGen == CGEN_ONE_MINUS_VERTEX) {
++                return false;
++            }
++        }
++    }
++    return lit;
++}
++
++static void ST_ReadSurfaceLight(const byte in[4], byte out[4], bool fill) {
++    R_ColorShiftLightingBytes(in, out, qtrue);
++    if (fill) {
++        const byte lift = stVertexShadowLift[Q_max(out[0], Q_max(out[1], out[2]))];
++        for (int c = 0; c < 3; ++c)
++            out[c] += lift;
++    }
++}
++
+ /*
+ ===============
+ R_LoadLightmaps
+@@ -623,6 +675,7 @@
+ 	cv->ofsIndices = ofsIndexes;
+ 
+ 	
++	const bool useShadowFill = ST_HasBakedVertexLighting(surf->shader, ds);
+ 	verts += LittleLong( ds->firstVert );
+ 
+ 	for ( i = 0 ; i < numPoints ; i++ ) {
+@@ -642,7 +695,7 @@
+ 			cv->points[i][VERTEX_LM+1+(j*2)] = FatPackV( 
+ 				LittleFloat( verts[i].lightmap[j][1] ), ds->lightmapNum[j] );
+ 
+-			R_ColorShiftLightingBytes( verts[i].color[j], (byte *)&cv->points[i][VERTEX_COLOR+j], qtrue );
++			ST_ReadSurfaceLight( verts[i].color[j], (byte *)&cv->points[i][VERTEX_COLOR+j], useShadowFill && j == 0 );
+ 		}
+ 	}
+ 
+@@ -738,6 +791,7 @@
+ 	width = LittleLong( ds->patchWidth );
+ 	height = LittleLong( ds->patchHeight );
+ 
++	const bool useShadowFill = ST_HasBakedVertexLighting(surf->shader, ds);
+ 	verts += LittleLong( ds->firstVert );
+ 	numPoints = width * height;
+ 	for ( i = 0 ; i < numPoints ; i++ ) {
+@@ -756,7 +810,7 @@
+ 			points[i].lightmap[j][1] = FatPackV( 
+ 				LittleFloat( verts[i].lightmap[j][1] ), ds->lightmapNum[j] );
+ 
+-			R_ColorShiftLightingBytes( verts[i].color[j], points[i].color[j], qtrue );
++			ST_ReadSurfaceLight( verts[i].color[j], points[i].color[j], useShadowFill && j == 0 );
+ 		}
+ 	}
+ 
+@@ -831,6 +885,7 @@
+ 
+ 	// copy vertexes
+ 	ClearBounds( tri->bounds[0], tri->bounds[1] );
++	const bool useShadowFill = ST_HasBakedVertexLighting(surf->shader, ds);
+ 	verts += LittleLong( ds->firstVert );
+ 	for ( i = 0 ; i < numVerts ; i++ ) {
+ 		for ( j = 0 ; j < 3 ; j++ ) {
+@@ -850,7 +905,7 @@
+ 			tri->verts[i].lightmap[j][1] = FatPackV( 
+ 				LittleFloat( verts[i].lightmap[j][1] ), ds->lightmapNum[j] );
+ 
+-			R_ColorShiftLightingBytes( verts[i].color[j], tri->verts[i].color[j], qtrue );
++			ST_ReadSurfaceLight( verts[i].color[j], tri->verts[i].color[j], useShadowFill && j == 0 );
+ 		}
+ 	}
+ 
+@@ -1639,6 +1694,7 @@
+ 	int			numFaces, numMeshes, numTriSurfs, numFlares;
+ 	int			i;
+ 
++	ST_PrepareVertexShadowFill();
+ 	numFaces = 0;
+ 	numMeshes = 0;
+ 	numTriSurfs = 0;
+--- a/codemp/rd-vulkan/tr_shader.cpp
++++ b/codemp/rd-vulkan/tr_shader.cpp
+@@ -1574,8 +1574,10 @@
+ 			}
+ 			else if (!Q_stricmp(token, "lightingDiffuse"))
+ 			{
+-				stage->bundle[0].rgbGen = CGEN_LIGHTING_DIFFUSE;
+-
++                // A misc_model compiled into the BSP has baked light at each vertex.
++                // Only entity model surfaces receive an entity light grid sample.
++                stage->bundle[0].rgbGen = shader.lightmapIndex[0] == LIGHTMAP_BY_VERTEX
++                    ? CGEN_EXACT_VERTEX : CGEN_LIGHTING_DIFFUSE;
+ 			}
+ 			else if (!Q_stricmp(token, "lightingDiffuseEntity"))
+ 			{

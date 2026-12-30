@@ -14,7 +14,8 @@ itemDef { name play rect 23 133 153 40 type 1 text "Play" forecolor 0 0 0 0 visi
 itemDef { name profile rect 23 179 153 40 type 1 text "Profile" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; close main ; open playerMenu ; } }
 itemDef { name controls rect 23 225 153 40 type 1 text "Controls" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; close main ; open controlsMenu ; } }
 itemDef { name setup rect 23 271 153 40 type 1 text "Setup" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; close main ; open setup_menu ; } }
-itemDef { name exit rect 23 317 153 40 type 1 text "Exit" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; open st_main_exit ; } }
+itemDef { name community rect 23 317 153 40 type 1 text "Community" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; uiScript stCommunity ; } }
+itemDef { name exit rect 23 363 153 40 type 1 text "Exit" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; open st_main_exit ; } }
 itemDef { name account_link rect 518 26 107 29 type 1 text "Account / Log in" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; open st_main_account ; } }
 itemDef { name motion rect 516 435 105 27 type 1 text "Menu motion" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; uiScript stMenuMotion ; } }
 }
@@ -28,7 +29,8 @@ itemDef { name play rect 23 133 153 40 type 1 text "Play" forecolor 0 0 0 0 visi
 itemDef { name profile rect 23 179 153 40 type 1 text "Profile" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; close mainMenu ; open playerMenu ; } }
 itemDef { name controls rect 23 225 153 40 type 1 text "Controls" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; close mainMenu ; open controlsMenu ; } }
 itemDef { name setup rect 23 271 153 40 type 1 text "Setup" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; close mainMenu ; open setup_menu ; } }
-itemDef { name exit rect 23 317 153 40 type 1 text "Exit" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; open st_main_exit ; } }
+itemDef { name community rect 23 317 153 40 type 1 text "Community" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; uiScript stCommunity ; } }
+itemDef { name exit rect 23 363 153 40 type 1 text "Exit" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; open st_main_exit ; } }
 itemDef { name account_link rect 518 26 107 29 type 1 text "Account / Log in" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; open st_main_account ; } }
 itemDef { name motion rect 516 435 105 27 type 1 text "Menu motion" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; uiScript stMenuMotion ; } }
 }
@@ -56,7 +58,7 @@ itemDef { name "back" rect 250 299 352 28 type 1 style 0 text "Back"
  action { play "sound/interface/button1.wav" ; close st_main_exit ; } textscale .8 }
 
 }
-menuDef { name "st_main_ranked" rect 0 0 640 480 visible 0 fullscreen 1 popup
+menuDef { name "st_main_ranked" rect 0 0 640 480 visible 0 fullscreen 1
  focusColor 1 1 1 1 disableColor .35 .42 .47 1
  onOpen { setfocus overview ; } onESC { close st_main_ranked ; open multiplayermenu ; }
  itemDef { name arena rect 0 0 640 480 style 3 background "ui/assets/sabertrials/arena.tga" forecolor 1 1 1 1 visible 1 decoration }
@@ -95,7 +97,7 @@ itemDef { name teamCopy rect 46 325 548 22 type 0 text "Registered teams compete
 itemDef { name account rect 46 369 548 22 type 0 text "Accounts and match reporting are not connected yet." font 2 textscale .76 forecolor .46 .76 .88 1 visible 1 decoration }
 itemDef { name unranked rect 46 389 548 22 type 0 text "Ordinary matches remain unranked." font 2 textscale .73 forecolor .76 .86 .93 1 visible 1 decoration }
 }
-menuDef { name "st_ranked_duel" rect 0 0 640 480 visible 0 fullscreen 1 popup
+menuDef { name "st_ranked_duel" rect 0 0 640 480 visible 0 fullscreen 1
  focusColor 1 1 1 1 disableColor .35 .42 .47 1
  onOpen { setfocus duel ; } onESC { close st_ranked_duel ; open multiplayermenu ; }
  itemDef { name arena rect 0 0 640 480 style 3 background "ui/assets/sabertrials/arena.tga" forecolor 1 1 1 1 visible 1 decoration }
@@ -137,7 +139,7 @@ itemDef { name scope rect 46 339 548 22 type 0 text "Ranked Duel and Ranked Chal
 itemDef { name points rect 46 366 548 22 type 0 text "Starting rating: 1000   |   Results and opponent strength decide changes." font 2 textscale .71 forecolor .76 .86 .93 1 visible 1 decoration }
 itemDef { name note rect 46 389 548 22 type 0 text "Rankings appear after verified official results are connected." font 2 textscale .71 forecolor .76 .86 .93 1 visible 1 decoration }
 }
-menuDef { name "st_ranked_teams" rect 0 0 640 480 visible 0 fullscreen 1 popup
+menuDef { name "st_ranked_teams" rect 0 0 640 480 visible 0 fullscreen 1
  focusColor 1 1 1 1 disableColor .35 .42 .47 1
  onOpen { setfocus teams ; } onESC { close st_ranked_teams ; open multiplayermenu ; }
  itemDef { name arena rect 0 0 640 480 style 3 background "ui/assets/sabertrials/arena.tga" forecolor 1 1 1 1 visible 1 decoration }
@@ -179,9 +181,9 @@ itemDef { name scope rect 46 339 548 22 type 0 text "Only official registered te
 itemDef { name points rect 46 366 548 22 type 0 text "Starting rating: 1000   |   Results and opponent strength decide changes." font 2 textscale .71 forecolor .76 .86 .93 1 visible 1 decoration }
 itemDef { name note rect 46 389 548 22 type 0 text "Rankings appear after verified official results are connected." font 2 textscale .71 forecolor .76 .86 .93 1 visible 1 decoration }
 }
-menuDef { name "st_ranked_servers" rect 0 0 640 480 visible 0 fullscreen 1 popup
+menuDef { name "st_ranked_servers" rect 0 0 640 480 visible 0 fullscreen 1
  focusColor 1 1 1 1 disableColor .35 .42 .47 1
- onOpen { setfocus servers ; } onESC { close st_ranked_servers ; open multiplayermenu ; }
+ onOpen { setcvar ui_stRankOpen 1 ; setcvar ui_stRankAction refresh ; setfocus refresh ; } onClose { setcvar ui_stRankOpen 0 ; } onESC { close st_ranked_servers ; open multiplayermenu ; }
  itemDef { name arena rect 0 0 640 480 style 3 background "ui/assets/sabertrials/arena.tga" forecolor 1 1 1 1 visible 1 decoration }
  itemDef { name shade rect 0 0 640 480 style 1 backcolor .004 .015 .028 .55 visible 1 decoration }
 itemDef { name brand rect 28 20 548 22 type 0 text "S A B E R   T R I A L S" font 2 textscale 1.3 forecolor .30 .78 1 1 visible 1 decoration }
@@ -207,21 +209,15 @@ itemDef { name back rect 28 431 180 30 type 1 text "Back to Play" font 2 textsca
  textalignx 10 textaligny 6 forecolor .76 .86 .93 1 visible 1
  style 1 backcolor .015 .05 .08 .94 border 1 bordercolor .30 .78 1 .5
  action { play "sound/interface/button1.wav" ; close st_ranked_servers ; open multiplayermenu ; } }
-itemDef { name offline rect 255 437 350 22 type 0 text "Ranked connection: not configured" font 2 textscale .73 forecolor .46 .66 .77 1 visible 1 decoration }
-itemDef { name title rect 46 147 548 22 type 0 text "OFFICIAL RANKED SERVERS" font 2 textscale 1 forecolor .30 .78 1 1 visible 1 decoration }
-itemDef { name column0 rect 46 186 220 22 type 0 text "Server" font 2 textscale .72 forecolor .76 .86 .93 1 visible 1 decoration }
-itemDef { name column1 rect 287 186 140 22 type 0 text "Ranked mode" font 2 textscale .72 forecolor .76 .86 .93 1 visible 1 decoration }
-itemDef { name column2 rect 439 186 100 22 type 0 text "Map" font 2 textscale .72 forecolor .76 .86 .93 1 visible 1 decoration }
-itemDef { name column3 rect 533 186 65 22 type 0 text "Players" font 2 textscale .72 forecolor .76 .86 .93 1 visible 1 decoration }
-itemDef { name rule rect 46 214 548 1 style 1 backcolor .30 .78 1 .45 border 1 bordercolor .30 .78 1 .38 visible 1 decoration }
-itemDef { name empty rect 46 244 548 22 type 0 text "No official servers listed" font 2 textscale 1.05 forecolor .90 .96 1 1 visible 1 decoration }
-itemDef { name reason rect 46 276 548 22 type 0 text "The ranked server directory is not connected yet." font 2 textscale .8 forecolor .76 .86 .93 1 visible 1 decoration }
-itemDef { name modes rect 46 315 548 22 type 0 text "Supports Ranked Duel, Ranked TFFA and FFA challenge servers." font 2 textscale .71 forecolor .76 .86 .93 1 visible 1 decoration }
-itemDef { name note rect 46 337 548 22 type 0 text "Installing the mod alone does not make a server official." font 2 textscale .73 forecolor .76 .86 .93 1 visible 1 decoration }
-itemDef { name browse rect 46 369 300 30 type 1 text "Browse unranked servers" font 2 textscale .82
- textalignx 10 textaligny 6 forecolor .76 .86 .93 1 visible 1
- style 1 backcolor .015 .05 .08 .94 border 1 bordercolor .30 .78 1 .5
- action { play "sound/interface/button1.wav" ; close st_ranked_servers ; open joinserver ; } }
+itemDef { name status rect 46 148 546 25 type 0 cvar ui_stRankStatus font 2 textscale .8 forecolor .30 .78 1 1 visible 1 decoration }
+itemDef { name host0 rect 46 184 546 28 type 1 cvar ui_stRankRow0 font 2 textscale .76 textalignx 8 textaligny 5 style 1 backcolor .015 .05 .08 .94 border 1 bordercolor .30 .78 1 .5 forecolor .86 .94 1 1 visible 1 cvarTest ui_stRankHas0 showCvar { "1" } action { setcvar ui_stRankAction join0 ; } }
+itemDef { name host1 rect 46 217 546 28 type 1 cvar ui_stRankRow1 font 2 textscale .76 textalignx 8 textaligny 5 style 1 backcolor .015 .05 .08 .94 border 1 bordercolor .30 .78 1 .5 forecolor .86 .94 1 1 visible 1 cvarTest ui_stRankHas1 showCvar { "1" } action { setcvar ui_stRankAction join1 ; } }
+itemDef { name host2 rect 46 250 546 28 type 1 cvar ui_stRankRow2 font 2 textscale .76 textalignx 8 textaligny 5 style 1 backcolor .015 .05 .08 .94 border 1 bordercolor .30 .78 1 .5 forecolor .86 .94 1 1 visible 1 cvarTest ui_stRankHas2 showCvar { "1" } action { setcvar ui_stRankAction join2 ; } }
+itemDef { name host3 rect 46 283 546 28 type 1 cvar ui_stRankRow3 font 2 textscale .76 textalignx 8 textaligny 5 style 1 backcolor .015 .05 .08 .94 border 1 bordercolor .30 .78 1 .5 forecolor .86 .94 1 1 visible 1 cvarTest ui_stRankHas3 showCvar { "1" } action { setcvar ui_stRankAction join3 ; } }
+itemDef { name host4 rect 46 316 546 28 type 1 cvar ui_stRankRow4 font 2 textscale .76 textalignx 8 textaligny 5 style 1 backcolor .015 .05 .08 .94 border 1 bordercolor .30 .78 1 .5 forecolor .86 .94 1 1 visible 1 cvarTest ui_stRankHas4 showCvar { "1" } action { setcvar ui_stRankAction join4 ; } }
+itemDef { name refresh rect 46 363 129 28 type 1 text "Refresh" font 2 textscale .76 textalignx 8 textaligny 5 style 1 backcolor .015 .05 .08 .94 border 1 bordercolor .30 .78 1 .5 forecolor .86 .94 1 1 visible 1 action { setcvar ui_stRankAction refresh ; } }
+itemDef { name prev rect 326 363 129 28 type 1 text "Previous" font 2 textscale .76 textalignx 8 textaligny 5 style 1 backcolor .015 .05 .08 .94 border 1 bordercolor .30 .78 1 .5 forecolor .86 .94 1 1 visible 1 cvarTest ui_stRankPrev showCvar { "1" } action { setcvar ui_stRankAction prev ; } }
+itemDef { name next rect 463 363 129 28 type 1 text "Next" font 2 textscale .76 textalignx 8 textaligny 5 style 1 backcolor .015 .05 .08 .94 border 1 bordercolor .30 .78 1 .5 forecolor .86 .94 1 1 visible 1 cvarTest ui_stRankNext showCvar { "1" } action { setcvar ui_stRankAction next ; } }
 }
 menuDef { name "st_main_account" rect 80 115 480 230 visible 0 fullscreen 0 popup
  focusColor 1 1 1 1 onESC { close st_main_account ; } onOpen { setfocus back ; }

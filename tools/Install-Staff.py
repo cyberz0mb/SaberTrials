@@ -1,6 +1,6 @@
 """Verify, package and install the staff update; never installs QA binaries or creates accounts."""
 from pathlib import Path
-import argparse,hashlib,importlib.util,json,os,shutil,tempfile,time,zipfile
+import argparse,hashlib,importlib.util,json,os,runpy,shutil,tempfile,time,zipfile
 
 ROOT=Path(__file__).resolve().parents[1]
 EVIDENCE=ROOT/'dist/verification/staff-20261012'
@@ -44,7 +44,7 @@ def verify():
     write(EVIDENCE/'release-verification.json',evidence)
     return production,baseline,evidence
 
-def transaction(root,sources,backup,replace=os.replace):
+def transaction(root,sources,backup,replace=os.replace,*,rotate=True):
     """Back up and replace only the supplied targets; roll back any partial write."""
     root=root.resolve();backup.mkdir(parents=True,exist_ok=False)
     old={};new={};changed=[];pending=[]
@@ -68,10 +68,13 @@ def transaction(root,sources,backup,replace=os.replace):
             target=root/name;temporary=target.with_name(target.name+'.staff-restore')
             shutil.copy2(backup/name,temporary);os.replace(temporary,target)
             assert digest(target)==old[name]
+        runpy.run_path(str(Path(__file__).with_name('rolling_backup.py')))['discard_restored'](root,backup)
         raise
     finally:
         for path in pending:
             if path.exists():path.unlink()
+    if rotate:
+        runpy.run_path(str(Path(__file__).with_name('rolling_backup.py')))['after_install'](root,backup)
     return {'before':old,'after':new,'backup':str(backup.relative_to(root))}
 
 def package(production,evidence):

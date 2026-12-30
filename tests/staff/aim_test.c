@@ -81,5 +81,20 @@ int main(void){
  CHECK(api->Execute(&a,&result)&&result.ok);g_clients[1].ps.velocity[2]=-400;g_clients[1].pers.cmd.upmove=127;
  CHECK(ST_StaffThink(&g_entities[1]));CHECK(g_clients[1].ps.origin[2]==124&&VectorLengthSquared(g_clients[1].ps.velocity)==0);
  api->Revoke("owner",0);CHECK(!ST_StaffBlocked(&g_entities[1]));
+ // An authenticated aim bind toggles the current target, including non-solid targets.
+ VectorClear(g_clients[0].ps.viewangles);a.command=ST_CMD_FREEZE_TOGGLE;
+ CHECK(api->Execute(&a,&result)&&result.ok&&g_clients[2].ps.stats[ST_STAFF_STAT]==1);
+ CHECK(api->Execute(&a,&result)&&result.ok&&!ST_StaffBlocked(&g_entities[2]));
+ a.command=ST_CMD_GHOST_TOGGLE;
+ CHECK(api->Execute(&a,&result)&&result.ok&&g_clients[2].ps.stats[ST_STAFF_STAT]==2);
+ CHECK(!ST_StaffBlocked(&g_entities[0]));
+ CHECK(api->Execute(&a,&result)&&result.ok&&!ST_StaffBlocked(&g_entities[2]));
+ roles[2]=3;CHECK(api->Execute(&a,&result)&&!result.ok&&!ST_StaffBlocked(&g_entities[0]));roles[2]=0;
+ g_clients[0].ps.viewangles[YAW]=180;a.command=ST_CMD_FREEZE_TOGGLE;
+ CHECK(api->Execute(&a,&result)&&!result.ok&&!ST_StaffBlocked(&g_entities[0]));
+ a.command=ST_CMD_GHOST_TOGGLE;
+ CHECK(api->Execute(&a,&result)&&result.ok&&g_clients[0].ps.stats[ST_STAFF_STAT]==2);
+ CHECK(api->Execute(&a,&result)&&result.ok&&!ST_StaffBlocked(&g_entities[0]));
+ roles[0]=0;CHECK(api->Execute(&a,&result)&&!result.ok&&!ST_StaffBlocked(&g_entities[0]));
  puts("PASS: aim, empty space, walls, frozen bot, unfreeze, recycled slots and role/duel protections");return 0;
 }

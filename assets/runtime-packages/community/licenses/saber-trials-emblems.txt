@@ -1,0 +1,4 @@
+Saber Trials player emblems
+
+The twenty built-in player emblems are original Saber Trials artwork.
+Their editable geometry is included with the project's community UI source.

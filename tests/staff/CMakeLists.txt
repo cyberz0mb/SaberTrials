@@ -22,7 +22,7 @@ configure_file("${ST_OPENJK}/shared/qcommon/q_version.h.in" "game-unit/qcommon/q
 foreach(name g_staff.c g_staff.h g_local.h g_event.h st_event.h st_event_account_api.h)
   configure_file("${ST_ROOT}/development-source/bot-roles/codemp/game/${name}" "game-unit/game/${name}" COPYONLY)
 endforeach()
-foreach(name st_staff_game_api.h st_staff_movement.h)
+foreach(name st_staff_game_api.h st_staff_movement.h st_staff_toggle.inc)
   configure_file("${ST_ROOT}/development-source/staff/codemp/staff/${name}" "game-unit/staff/${name}" COPYONLY)
 endforeach()
 add_executable(staff_aim_test aim_test.c "${CMAKE_CURRENT_BINARY_DIR}/game-unit/game/g_staff.c"

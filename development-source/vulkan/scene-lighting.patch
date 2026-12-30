@@ -1,0 +1,538 @@
+--- a/codemp/rd-vulkan/tr_backend.cpp
++++ b/codemp/rd-vulkan/tr_backend.cpp
+@@ -131,7 +131,8 @@
+ 
+ 	vk_set_2d();
+ 
+-	c[0] = c[1] = c[2] = ( backEnd.refdef.time & 255 );
++	// Prediction can wait several frames for a teleport. Keep the transition at a steady luminance.
++	c[0] = c[1] = c[2] = 24;
+ 	c[3] = 255;
+ 
+ 	RB_AddQuadStamp2( backEnd.refdef.x, backEnd.refdef.y, backEnd.refdef.width, backEnd.refdef.height,
+@@ -1073,10 +1074,13 @@
+ 	// draw main system development information (surface outlines, etc)
+ 	R_DebugGraphics();
+ 
+-	if ( cmd->refdef.switchRenderPass ) {
+-		vk_end_render_pass();
+-		vk_begin_main_render_pass();
+-		backEnd.screenMapDone = qtrue;
++	if (vk.renderPassIndex == RENDER_PASS_SCREENMAP) {
++		if (cmd->refdef.switchRenderPass) {
++			vk_end_render_pass();
++			vk_begin_main_render_pass();
++			backEnd.screenMapDone = qtrue;
++		}
++		return (const void *)(cmd + 1);
+ 	}
+ 
+ 	// refraction / distortion pass
+--- a/codemp/rd-vulkan/tr_local.h
++++ b/codemp/rd-vulkan/tr_local.h
+@@ -585,7 +585,7 @@
+ 	bool			isDetail;
+ 
+ 	byte			index;						// index of stage
+-	byte			lightmapStyle[2];
++	byte			lightmapStyle[NUM_TEXTURE_BUNDLES];
+ 
+ 	textureBundle_t	bundle[NUM_TEXTURE_BUNDLES];
+ 
+--- a/codemp/rd-vulkan/tr_scene.cpp
++++ b/codemp/rd-vulkan/tr_scene.cpp
+@@ -45,7 +45,6 @@
+ static	int			r_numpolyverts;
+ 
+ int					skyboxportal;
+-int					drawskyboxportal;
+ //static int	r_frameCount;	// incremented every frame
+ /*
+ ====================
+@@ -471,15 +470,6 @@
+ 		lastTime = fd->time;
+ 	}
+ 
+-	if (fd->rdflags & RDF_DRAWSKYBOX)
+-	{
+-		drawskyboxportal = 1;
+-	}
+-	else
+-	{
+-		drawskyboxportal = 0;
+-	}
+-
+ 	if (tr.refdef.frametime > 500)
+ 	{
+ 		tr.refdef.frametime = 500;
+@@ -540,9 +530,8 @@
+ 	tr.refdef.numPolys = r_numpolys - r_firstScenePoly;
+ 	tr.refdef.polys = &backEndData->polys[r_firstScenePoly];
+ 
+-	// turn off dynamic lighting globally by clearing all the
+-	// dlights if it needs to be disabled or if vertex lighting is enabled
+-	if (r_dynamiclight->integer == 0 || r_vertexLight->integer == 1) {
++	// Dynamic lights illuminate entities and world surfaces in either baked lighting mode.
++	if (!r_dynamiclight->integer) {
+ 		tr.refdef.num_dlights = 0;
+ 	}
+ 
+--- a/codemp/rd-vulkan/tr_shade.cpp
++++ b/codemp/rd-vulkan/tr_shade.cpp
+@@ -118,7 +118,7 @@
+ 		}
+ 
+ 		// portal sky
+-		else if( !drawskyboxportal ) {
++		else if( !(backEnd.refdef.rdflags & RDF_DRAWSKYBOX) ) {
+ 			// /only/ process sky tris
+ 			if( !( tess.shader->optimalStageIteratorFunc == RB_StageIteratorSky ) )
+ 				return;
+--- a/codemp/rd-vulkan/tr_shader.cpp
++++ b/codemp/rd-vulkan/tr_shader.cpp
+@@ -3357,7 +3357,7 @@
+ 	if ( st0->ss || st1->ss )
+ 		return 0;
+ 
+-	if (st0->depthFragment || (st0->stateBits & GLS_ATEST_BITS)) {
++	if (st0->depthFragment || st1->depthFragment || (st0->stateBits & GLS_ATEST_BITS)) {
+ 		return 0;
+ 	}
+ 
+@@ -3459,9 +3459,12 @@
+ 		tmpBundle = st0->bundle[0];
+ 		st0->bundle[0] = st1->bundle[0];
+ 		st0->bundle[1] = tmpBundle;
++		st0->lightmapStyle[1] = st0->lightmapStyle[0];
++		st0->lightmapStyle[0] = st1->lightmapStyle[0];
+ 	}
+ 	else
+ 	{
++		st0->lightmapStyle[st0->mtEnv ? 2 : 1] = st1->lightmapStyle[0];
+ 		if (st0->mtEnv)
+ 			st0->bundle[2] = st1->bundle[0]; // add to third bundle
+ 		else
+@@ -3472,12 +3475,6 @@
+ 	if (st0->bundle[0].isLightmap && st1->bundle[0].isLightmap)
+ 	{
+ 		mtEnv = GL_BLEND_ADD;
+-	}
+-
+-	// preserve lightmap style
+-	if (st1->lightmapStyle[0])
+-	{
+-		st0->lightmapStyle[1] = st1->lightmapStyle[0];
+ 	}
+ 
+ 	if (st0->mtEnv)
+@@ -3788,55 +3785,58 @@
+ }
+ #endif
+ 
+-static qboolean EqualACgen( const shaderStage_t *st1, const shaderStage_t *st2 )
++static qboolean EqualACgen( int b, const shaderStage_t *st1, const shaderStage_t *st2 )
+ {
+ 	if (st1 == NULL || st2 == NULL) {
+ 		return qfalse;
+ 	}
+ 
+-	if (st1->bundle[0].adjustColorsForFog != st2->bundle[0].adjustColorsForFog) {
++	if (st1->bundle[b].adjustColorsForFog != st2->bundle[b].adjustColorsForFog) {
+ 		return qfalse;
+ 	}
+ 
+ 	return qtrue;
+ }
+ 
+-static qboolean EqualRGBgen( const shaderStage_t *st1, const shaderStage_t *st2 )
++static qboolean EqualRGBgen( int b, const shaderStage_t *st1, const shaderStage_t *st2 )
+ {
+ 	if (st1 == NULL || st2 == NULL) {
+ 		return qfalse;
+ 	}
+ 
+-	if (st1->bundle[0].rgbGen != st2->bundle[0].rgbGen || st1->active != st2->active) {
++	if (st1->bundle[b].rgbGen != st2->bundle[b].rgbGen || st1->active != st2->active) {
+ 		return qfalse;
+ 	}
+ 
+-	if (st1->bundle[0].rgbGen == CGEN_CONST) {
+-		if (memcmp(st1->bundle[0].constantColor, st2->bundle[0].constantColor, 4) != 0) {
++	if (st1->bundle[b].rgbGen == CGEN_LIGHTMAPSTYLE && st1->lightmapStyle[b] != st2->lightmapStyle[b])
++		return qfalse;
++
++	if (st1->bundle[b].rgbGen == CGEN_CONST) {
++		if (memcmp(st1->bundle[b].constantColor, st2->bundle[b].constantColor, 4) != 0) {
+ 			return qfalse;
+ 		}
+ 	}
+ 
+-	if (st1->bundle[0].rgbGen == CGEN_WAVEFORM) {
+-		if (memcmp(&st1->bundle[0].rgbWave, &st2->bundle[0].rgbWave, sizeof(st1->bundle[0].rgbWave)) != 0) {
++	if (st1->bundle[b].rgbGen == CGEN_WAVEFORM) {
++		if (memcmp(&st1->bundle[b].rgbWave, &st2->bundle[b].rgbWave, sizeof(st1->bundle[b].rgbWave)) != 0) {
+ 			return qfalse;
+ 		}
+ 	}
+ 
+-	if (st1->bundle[0].alphaGen != st2->bundle[0].alphaGen) {
++	if (st1->bundle[b].alphaGen != st2->bundle[b].alphaGen) {
+ 		return qfalse;
+ 	}
+ 
+-	if (st1->bundle[0].alphaGen == AGEN_CONST) {
+-		if (st1->bundle[0].rgbGen != CGEN_CONST) {
+-			if (st1->bundle[0].constantColor[3] != st2->bundle[0].constantColor[3]) {
++	if (st1->bundle[b].alphaGen == AGEN_CONST) {
++		if (st1->bundle[b].rgbGen != CGEN_CONST) {
++			if (st1->bundle[b].constantColor[3] != st2->bundle[b].constantColor[3]) {
+ 				return qfalse;
+ 			}
+ 		}
+ 	}
+ 
+-	if (st1->bundle[0].alphaGen == AGEN_WAVEFORM) {
+-		if (memcmp(&st1->bundle[0].alphaWave, &st2->bundle[0].alphaWave, sizeof(st1->bundle[0].alphaWave)) != 0) {
++	if (st1->bundle[b].alphaGen == AGEN_WAVEFORM) {
++		if (memcmp(&st1->bundle[b].alphaWave, &st2->bundle[b].alphaWave, sizeof(st1->bundle[b].alphaWave)) != 0) {
+ 			return qfalse;
+ 		}
+ 	}
+@@ -3995,22 +3995,22 @@
+ 			break;
+ 	}
+ 
+-	if ( lmStage < MAX_SHADER_STAGES )
+-	{
+-		if ( shader.lightmapIndex[0] == LIGHTMAP_BY_VERTEX )
+-		{
+-			if ( lmStage == 0 )	//< MAX_SHADER_STAGES-1)
+-			{//copy the rest down over the lightmap slot
+-				memmove(&stages[lmStage], &stages[lmStage+1], sizeof(shaderStage_t) * ( MAX_SHADER_STAGES - lmStage - 1 ));
+-				memset(&stages[MAX_SHADER_STAGES-1], 0, sizeof(shaderStage_t));
+-				//change blending on the moved down stage
+-				stages[lmStage].stateBits = GLS_DEFAULT;
+-			}
+-			//change anything that was moved down (or the *white if LM is first) to use vertex color
+-			stages[lmStage].bundle[0].rgbGen = CGEN_EXACT_VERTEX;
+-			stages[lmStage].bundle[0].alphaGen = AGEN_SKIP;
+-			lmStage = MAX_SHADER_STAGES;	//skip the style checking below
+-		}
++	// Substitute baked vertex illumination only in the author's lightmap slots.
++	// Removing the first stage would also change the following blend, alpha test and depth state.
++	if (shader.lightmapIndex[0] == LIGHTMAP_BY_VERTEX) {
++		for (i = lmStage; i < MAX_SHADER_STAGES && stages[i].active; ++i) {
++			textureBundle_t &bundle = stages[i].bundle[0];
++			if (!bundle.isLightmap)
++				continue;
++			bundle.image[0] = tr.whiteImage;
++			bundle.isLightmap = qfalse;
++			bundle.vertexLightmap = true;
++			bundle.tcGen = TCGEN_IDENTITY;
++			bundle.rgbGen = CGEN_EXACT_VERTEX;
++			if (bundle.alphaGen == AGEN_SKIP)
++				bundle.alphaGen = AGEN_IDENTITY;
++		}
++		lmStage = MAX_SHADER_STAGES;
+ 	}
+ 
+ 	if ( lmStage < MAX_SHADER_STAGES )// && !r_fullbright->value)
+@@ -4195,20 +4195,12 @@
+ 			pStage->bundle[0].alphaGen = AGEN_SKIP;
+ 	}
+ 
+-	//
+-	// if we are in r_vertexLight mode, never use a lightmap texture
+-	//
+-	if (stage > 1 && (r_vertexLight->integer && !r_uiFullScreen->integer)) {
+-		//VertexLightingCollapse();
+-		//stage = 1;
+-		//rww - since this does bad things, I am commenting it out for now. If you want to attempt a fix, feel free.
+-		hasLightmapStage = qfalse;
+-	}
+-
+ 	// identity texture + "filter" whiteimage rgbGen == texture + rgbGen
+ 	if ( stage > 1 ) {
+ 		if ( stages[0].bundle[0].rgbGen == CGEN_IDENTITY && stages[0].bundle[0].alphaGen == AGEN_SKIP && stages[1].bundle[0].alphaGen == AGEN_SKIP ) {
+-			if ( ( stages[1].stateBits & GLS_BLEND_BITS ) == ( GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO ) ) {
++			if ( stages[1].stateBits == ( GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO ) &&
++				!stages[0].depthFragment && !stages[1].depthFragment &&
++				!stages[0].glow && !stages[1].glow && !stages[0].ss && !stages[1].ss ) {
+ 				if ( stages[1].bundle[0].image[0] == tr.whiteImage && !stages[1].bundle[0].dlight ) {
+ 					stages[0].bundle[0].rgbGen = stages[1].bundle[0].rgbGen;
+ 					if ( stage > 2 ) {
+@@ -4223,7 +4215,9 @@
+ 
+ 	// whiteimage + "filter" texture == texture
+ 	if (stage > 1 && stages[0].bundle[0].image[0] == tr.whiteImage && stages[0].bundle[0].numImageAnimations <= 1 && stages[0].bundle[0].rgbGen == CGEN_IDENTITY && stages[0].bundle[0].alphaGen == AGEN_SKIP) {
+-		if (stages[1].stateBits == (GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO)) {
++		if (stages[0].stateBits == GLS_DEFAULT && !stages[0].glow && !stages[1].glow &&
++			!stages[0].depthFragment && !stages[1].depthFragment && !stages[0].ss && !stages[1].ss &&
++			stages[1].stateBits == (GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO)) {
+ 			stages[1].stateBits = stages[0].stateBits & (GLS_DEPTHMASK_TRUE | GLS_DEPTHTEST_DISABLE | GLS_DEPTHFUNC_EQUAL);
+ 			memmove(&stages[0], &stages[1], sizeof(stages[0]) * (stage - 1));
+ 			stages[stage - 1].active = qfalse;
+@@ -4623,7 +4617,7 @@
+ 			if ( EqualTCgen( n, lastStage[ n ], &stages[ i+1 ] ) && (lastStage[n]->tessFlags & (TESS_ST0 << n) ) ) {
+ 				stages[i + 1].tessFlags &= ~(TESS_ST0 << n);
+ 			}
+-			if ( EqualRGBgen( lastStage[n], &stages[ i+1 ] ) && EqualACgen( lastStage[n], &stages[ i+1 ] ) && (lastStage[n]->tessFlags & (TESS_RGBA0 << n) ) ) {
++			if ( EqualRGBgen( n, lastStage[n], &stages[ i+1 ] ) && EqualACgen( n, lastStage[n], &stages[ i+1 ] ) && (lastStage[n]->tessFlags & (TESS_RGBA0 << n) ) ) {
+ 				stages[i + 1].tessFlags &= ~(TESS_RGBA0 << n);
+ 			}
+ 		}
+--- a/codemp/rd-vulkan/vk_attachments.cpp
++++ b/codemp/rd-vulkan/vk_attachments.cpp
+@@ -367,7 +367,8 @@
+         // MSAA
+         if (vk.msaaActive) {
+             create_color_attachment( glConfig.vidWidth, glConfig.vidHeight, (VkSampleCountFlagBits)vkSamples, vk.color_format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+-                &vk.msaa_image, &vk.msaa_image_view, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, qtrue );
++                &vk.msaa_image, &vk.msaa_image_view, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
++                (vk.bloomActive || vk.dglowActive || vk.refractionActive) ? qfalse : qtrue );
+         }
+ 
+         // SSAA
+@@ -389,7 +390,7 @@
+     // depth
+     create_depth_attachment( glConfig.vidWidth, glConfig.vidHeight, (VkSampleCountFlagBits)vkSamples,
+         &vk.depth_image, &vk.depth_image_view, 
+-        ( vk.fboActive && ( vk.bloomActive || vk.dglowActive ) ) ? qfalse : qtrue );
++        ( vk.fboActive && ( vk.bloomActive || vk.dglowActive || vk.refractionActive ) ) ? qfalse : qtrue );
+ 
+     vk_alloc_attachment_memory();
+ 
+--- a/codemp/rd-vulkan/vk_bloom.cpp
++++ b/codemp/rd-vulkan/vk_bloom.cpp
+@@ -83,8 +83,8 @@
+ 
+ 		uint32_t offsets[VK_DESC_UNIFORM_COUNT], offset_count;
+ 
+-		// restore clobbered descriptor sets
+-		for ( i = 0; i < VK_NUM_BLUR_PASSES; i++ ) {
++		// Restore every scene set, including the fog texture.
++		for ( i = 0; i < VK_DESC_COUNT; i++ ) {
+ 			if ( vk.cmd->descriptor_set.current[i] != VK_NULL_HANDLE ) {
+ 				if ( /*i == VK_DESC_STORAGE ||*/ i == VK_DESC_UNIFORM ) {
+ 					offset_count = 0;
+--- a/codemp/rd-vulkan/vk_dynamic_glow.cpp
++++ b/codemp/rd-vulkan/vk_dynamic_glow.cpp
+@@ -30,7 +30,6 @@
+ 	if ( vk.renderPassIndex == RENDER_PASS_SCREENMAP )
+ 		return qfalse;
+ 
+-	vk_clear_depthstencil_attachments( qtrue );
+ 	vk_end_render_pass(); // end dglow extract
+ 
+ 	vk_record_image_layout_transition( vk.cmd->command_buffer, vk.dglow_image[0],
+@@ -68,7 +67,7 @@
+ 			0, 0 );
+ 	}
+ 
+-	vk_begin_post_blend_render_pass( vk.render_pass.dglow.blend.handle, qtrue );
++	vk_begin_post_blend_render_pass( vk.render_pass.dglow.blend.handle, qfalse );
+ 	{
+ 		VkDescriptorSet dset[VK_NUM_BLUR_PASSES];
+ 
+--- a/codemp/rd-vulkan/vk_pipelines.cpp
++++ b/codemp/rd-vulkan/vk_pipelines.cpp
+@@ -1263,7 +1263,7 @@
+     depth_stencil_state.pNext = NULL;
+     depth_stencil_state.flags = 0;
+     depth_stencil_state.depthTestEnable = (def->state_bits & GLS_DEPTHTEST_DISABLE) ? VK_FALSE : VK_TRUE;
+-    depth_stencil_state.depthWriteEnable = (def->state_bits & GLS_DEPTHMASK_TRUE) ? VK_TRUE : VK_FALSE;
++    depth_stencil_state.depthWriteEnable = (renderPassIndex != RENDER_PASS_DGLOW && (state_bits & GLS_DEPTHMASK_TRUE)) ? VK_TRUE : VK_FALSE;
+ 
+ #ifdef USE_REVERSED_DEPTH
+     depth_stencil_state.depthCompareOp = (def->state_bits & GLS_DEPTHFUNC_EQUAL) ? VK_COMPARE_OP_EQUAL : VK_COMPARE_OP_GREATER_OR_EQUAL;
+@@ -1309,7 +1309,7 @@
+     Com_Memset(&attachment_blend_state, 0, sizeof(attachment_blend_state));
+     attachment_blend_state.blendEnable = (def->state_bits & (GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS)) ? VK_TRUE : VK_FALSE;
+ 
+-    if ( def->shadow_phase == SHADOW_EDGES || def->shader_type == TYPE_DOT ) {
++    if ( def->shadow_phase == SHADOW_EDGES || def->shader_type == TYPE_DOT || def->shader_type == TYPE_SINGLE_TEXTURE_DF ) {
+         attachment_blend_state.colorWriteMask = 0;
+     }
+     else {
+--- a/codemp/rd-vulkan/vk_renderpass.cpp
++++ b/codemp/rd-vulkan/vk_renderpass.cpp
+@@ -30,38 +30,36 @@
+ {
+ 	VkSubpassDependency *dep;
+ 
+-    // main pass deps[0]
+-    Com_Memset(&vk.render_pass.subpass_deps.shader_to_color, 0, sizeof(VkSubpassDependency));
++    // Blur samples neighbouring pixels at several resolutions. An external framebuffer-local
++    // dependency cannot make those writes visible to arbitrary sampled coordinates.
++    const VkPipelineStageFlags attachmentStages = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
++        VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
++    const VkAccessFlags attachmentReads = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
++        VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
++    const VkAccessFlags attachmentWrites = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
++        VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
++
+     dep = &vk.render_pass.subpass_deps.shader_to_color;
++    *dep = {};
+     dep->srcSubpass = VK_SUBPASS_EXTERNAL;
+     dep->dstSubpass = 0;
+-    dep->srcStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;          //VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT; // What pipeline stage must have completed for the dependency
+-    dep->dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;	// What pipeline stage is waiting on the dependency
+-    dep->srcAccessMask = VK_ACCESS_SHADER_READ_BIT;						// What access scopes are influence the dependency
+-    dep->dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT; // What access scopes are waiting on the dependency
+-    dep->dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;                 // Only need the current fragment (or tile) synchronized, not the whole framebuffer
+-
+-    // main pass deps[1]
+-    Com_Memset(&vk.render_pass.subpass_deps.color_to_shader, 0, sizeof(VkSubpassDependency));
++    dep->srcStageMask = attachmentStages | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
++    dep->dstStageMask = attachmentStages | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
++    dep->srcAccessMask = attachmentWrites | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
++    dep->dstAccessMask = attachmentReads | attachmentWrites | VK_ACCESS_SHADER_READ_BIT;
++
+     dep = &vk.render_pass.subpass_deps.color_to_shader;
++    *dep = {};
+     dep->srcSubpass = 0;
+     dep->dstSubpass = VK_SUBPASS_EXTERNAL;
+-    dep->srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;	// Fragment data has been written
+-    dep->dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;			// Don't start shading until data is available
+-    dep->srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;          // Waiting for color data to be written
+-    dep->dstAccessMask = VK_ACCESS_SHADER_READ_BIT;						// Don't read things from the shader before ready
+-    dep->dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;					// Only need the current fragment (or tile) synchronized, not the whole framebuffer
+-
+-    // main pass deps[2]
+-    Com_Memset(&vk.render_pass.subpass_deps.present_final, 0, sizeof(VkSubpassDependency));
+-    dep = &vk.render_pass.subpass_deps.present_final;
+-    dep->srcSubpass = VK_SUBPASS_EXTERNAL;
+-    dep->dstSubpass = 0;
+-    dep->srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;	// What pipeline stage is waiting on the dependency
+-    dep->dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;	// What pipeline stage is waiting on the dependency
+-    dep->srcAccessMask = 0;											    // What access scopes are influence the dependency
+-    dep->dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT; // What access scopes are waiting on the dependency
+-    dep->dependencyFlags = 0;
++    dep->srcStageMask = attachmentStages | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
++    dep->dstStageMask = attachmentStages | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
++    dep->srcAccessMask = attachmentWrites | VK_ACCESS_SHADER_READ_BIT;
++    dep->dstAccessMask = attachmentReads | attachmentWrites | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT;
++
++    // The direct-present main pass can reuse depth from an in-flight frame. The gamma pass
++    // samples the preceding scene and writes to a separately acquired swapchain image.
++    vk.render_pass.subpass_deps.present_final = vk.render_pass.subpass_deps.shader_to_color;
+ }
+ 
+ static inline void vk_create_render_pass( vkRenderPass_t *rp )
+@@ -249,9 +247,9 @@
+ 
+         // depth buffer
+         def->attachments[1].loadOp           = VK_ATTACHMENT_LOAD_OP_LOAD;
+-        def->attachments[1].storeOp          = VK_ATTACHMENT_STORE_OP_DONT_CARE;
++        def->attachments[1].storeOp          = VK_ATTACHMENT_STORE_OP_STORE;
+         def->attachments[1].stencilLoadOp    = VK_ATTACHMENT_LOAD_OP_LOAD;
+-        def->attachments[1].stencilStoreOp   = VK_ATTACHMENT_STORE_OP_DONT_CARE;
++        def->attachments[1].stencilStoreOp   = VK_ATTACHMENT_STORE_OP_STORE;
+ 
+         if ( vk.msaaActive ) {
+             def->attachments[2].loadOp       = VK_ATTACHMENT_LOAD_OP_CLEAR;
+@@ -318,9 +316,9 @@
+         def->attachments[0].loadOp           = VK_ATTACHMENT_LOAD_OP_LOAD; // load from previous pass
+ 
+         // depth buffer
+-        def->attachments[1].loadOp           = VK_ATTACHMENT_LOAD_OP_CLEAR;
++        def->attachments[1].loadOp           = VK_ATTACHMENT_LOAD_OP_LOAD;
+         def->attachments[1].storeOp          = VK_ATTACHMENT_STORE_OP_STORE;
+-        def->attachments[1].stencilLoadOp    = VK_ATTACHMENT_LOAD_OP_CLEAR;
++        def->attachments[1].stencilLoadOp    = VK_ATTACHMENT_LOAD_OP_LOAD;
+         def->attachments[1].stencilStoreOp   = VK_ATTACHMENT_STORE_OP_STORE;
+ 
+         if ( vk.msaaActive ) {
+@@ -434,13 +432,13 @@
+ 
+         // depth buffer
+         def->attachments[1].loadOp           = VK_ATTACHMENT_LOAD_OP_LOAD;
+-        def->attachments[1].storeOp          = VK_ATTACHMENT_STORE_OP_DONT_CARE;
++        def->attachments[1].storeOp          = VK_ATTACHMENT_STORE_OP_STORE;
+         def->attachments[1].stencilLoadOp    = VK_ATTACHMENT_LOAD_OP_LOAD;
+-        def->attachments[1].stencilStoreOp   = VK_ATTACHMENT_STORE_OP_DONT_CARE;
++        def->attachments[1].stencilStoreOp   = VK_ATTACHMENT_STORE_OP_STORE;
+ 
+         if (vk.msaaActive) {
+             def->attachments[2].loadOp       = VK_ATTACHMENT_LOAD_OP_LOAD;
+-            def->attachments[2].storeOp      = VK_ATTACHMENT_STORE_OP_DONT_CARE;
++            def->attachments[2].storeOp      = VK_ATTACHMENT_STORE_OP_STORE;
+         }
+ 
+         vk_create_render_pass( rp );
+--- a/codemp/rd-vulkan/vk_shade_geometry.cpp
++++ b/codemp/rd-vulkan/vk_shade_geometry.cpp
+@@ -1110,7 +1110,7 @@
+ 	case CGEN_LIGHTMAPSTYLE:
+ 		for (i = 0; i < tess.numVertexes; i++)
+ 		{
+-			*(int *)dest[i] = *(int *)styleColors[pStage->lightmapStyle[b%2]]; 
++			*(int *)dest[i] = *(int *)styleColors[pStage->lightmapStyle[b]];
+ 		}
+ 		break;
+ 	}
+@@ -1226,8 +1226,11 @@
+ void *vk_reserve_uniform( size_t size, uint32_t *offset ) {
+ 	*offset = PAD(vk.cmd->vertex_buffer_offset, (VkDeviceSize)vk.uniform_alignment);
+ 
+-	if (*offset + size > vk.geometry_buffer_size)
++	if ((VkDeviceSize)*offset + size > vk.geometry_buffer_size) {
++		vk.geometry_buffer_size_new = log2pad(*offset + size, 1);
++		*offset = 0;
+ 		return NULL;
++	}
+ 
+ 	vk.cmd->vertex_buffer_offset = *offset + size;
+ 
+@@ -1237,8 +1240,10 @@
+ uint32_t vk_append_uniform( const void *uniform, size_t size, uint32_t min_offset ) {
+ 	const uint32_t offset = PAD(vk.cmd->vertex_buffer_offset, (VkDeviceSize)vk.uniform_alignment);
+ 
+-	if ( offset + min_offset > vk.geometry_buffer_size )
+-		return ~0U;
++	if ((VkDeviceSize)offset + min_offset > vk.geometry_buffer_size) {
++		vk.geometry_buffer_size_new = log2pad(offset + min_offset, 1);
++		return 0;
++	}
+ 
+ 	Com_Memcpy( vk.cmd->vertex_buffer_ptr + offset, uniform, size );
+ 	vk.cmd->vertex_buffer_offset = offset + min_offset;
+@@ -1885,7 +1890,7 @@
+ 			}
+ 			break;
+ 		case CGEN_LIGHTMAPSTYLE:
+-			VectorScale4 (styleColors[pStage->lightmapStyle[b%2]], 1.0f / 255.0f, baseColor);
++			VectorScale4 (styleColors[pStage->lightmapStyle[b]], 1.0f / 255.0f, baseColor);
+ 			break;
+ 		case CGEN_IDENTITY:
+ 		case CGEN_LIGHTING_DIFFUSE:
+@@ -2492,8 +2497,11 @@
+ 					// edge case: ensure tessflags bits are set, could be optimized out if equalTC or equalRGB in
+ 					// tr_shader: try to avoid redundant per-stage computations.
+ 					// could result in stale tc or rgb data.
+-					if ( stage && !tess.xstages[stage -1]->bundle[i].glow && !(tess_flags & TESS_ENV) )
+-						tess_flags |= TESS_RGBA0 | TESS_ST0;
++					if ( stage && !tess.xstages[stage - 1]->bundle[i].glow ) {
++						tess_flags |= TESS_RGBA0 << i;
++						if (i != 0 || !(tess_flags & TESS_ENV))
++							tess_flags |= TESS_ST0 << i;
++					}
+ 				}
+ 
+ 				R_BindAnimatedImage(&pStage->bundle[i]);
+--- a/codemp/rd-vulkan/vk_vbo.cpp
++++ b/codemp/rd-vulkan/vk_vbo.cpp
+@@ -190,6 +190,13 @@
+ 
+ 	if (shader->isStaticShader)
+ 		return qtrue;
++
++	if (shader->lightmapIndex[0] == LIGHTMAP_BY_VERTEX) {
++		for (int style = 0; style < MAXLIGHTMAPS && shader->styles[style] < LS_UNUSED; ++style) {
++			if (shader->styles[style] != LS_NORMAL)
++				return qfalse;
++		}
++	}
+ 
+ 	if (shader->isSky || shader->remappedShader)
+ 		return qfalse;

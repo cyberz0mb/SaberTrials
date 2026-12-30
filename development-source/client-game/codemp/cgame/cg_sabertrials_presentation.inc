@@ -35,6 +35,9 @@ static void STP_CGBoard(STPBoard*b) {
  b->local=cg.clientNum;b->mode=cgs.gametype;b->teams=cgs.gametype>=GT_TEAM;
  b->red=cg.teamScores[0];b->blue=cg.teamScores[1];
  b->result=cg.predictedPlayerState.pm_type==PM_INTERMISSION;
+ char globalRank[16];
+ trap->Cvar_VariableStringBuffer("ui_stGlobalRank",globalRank,sizeof(globalRank));
+ b->globalRank=atoi(globalRank);
  trap->Cvar_VariableStringBuffer("ui_ste0",event,sizeof(event));
  Q_strncpyz(b->title,b->result?"MATCH RESULTS":"SCOREBOARD",sizeof(b->title));
  Com_sprintf(b->subtitle,sizeof(b->subtitle),"%s  /  %s",STP_Mode(b->mode,event[0]!=0,0),b->result?"Final server scores":"Live server scores");

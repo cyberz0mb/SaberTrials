@@ -1674,6 +1674,7 @@ void CG_StartMusic( qboolean bForceStart );
 
 void CG_UpdateCvars( void );
 
+int CG_CurrentAimPlayer( void );
 int CG_CrosshairPlayer( void );
 int CG_LastAttacker( void );
 void CG_LoadMenus(const char *menuFile);
@@ -1807,6 +1808,7 @@ void CG_Player( centity_t *cent );
 void CG_ResetPlayerEntity( centity_t *cent );
 void CG_AddRefEntityWithPowerups( refEntity_t *ent, entityState_t *state, int team );
 void CG_NewClientInfo( int clientNum, qboolean entitiesInitialized );
+qboolean ST_UpdatePlayerActivity(int id, const char *info);
 sfxHandle_t	CG_CustomSound( int clientNum, const char *soundName );
 void CG_PlayerShieldHit(int entitynum, vec3_t angles, int amount);
 

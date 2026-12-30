@@ -18,7 +18,9 @@ bool Ready(bool create){if(!PrivateClient())return false;
  if(!identity.PublicId().empty())return true;return identity.LoadOrCreate(root+"/identity.key",create);}
 std::string PinPath(){if(root.empty())return {};std::string p=root+"/pins";if(!st::PrivateDirectory(p))return {};std::string adr=NET_AdrToString(&clc.serverAddress);return p+"/"+st::Hex((const unsigned char*)adr.data(),adr.size())+".pin";}
 void Send(const std::string& message){NET_OutOfBandPrint(NS_CLIENT,&clc.serverAddress,"%s",message.c_str());}
+void PickerClose();
 void Login(){
+ PickerClose();
  attempted=true;active=false;session.fill(0);sequence=0;wire.clear();transcript.clear();resolveCommand=0;
  if(cls.state!=CA_ACTIVE||clc.demoplaying){Com_Printf("Staff: join a live server first.\n");return;}
  if(!Ready(false)){Com_Printf("Staff: use staff identity to create your local identity.\n");return;}
@@ -33,14 +35,31 @@ void Request(st::Request req){
  auto sig=identity.Sign(bytes);if(sig.size()!=64)return;pending=req;
  wire="staction "+std::to_string(clc.clientNum)+" "+st::Hex(bytes.data(),bytes.size())+" "+st::Hex(sig.data(),sig.size());started=sent=Now();Send(wire);
 }
+#include "cl_staff_match.inc"
+#include "cl_staff_picker.inc"
 }
-void CL_StaffReset(){active=false;attempted=false;state=0;wire.clear();pin.clear();transcript.clear();sequence=0;session.fill(0);nonce.fill(0);resolveCommand=0;pending=st::Request();}
+void CL_StaffReset(){PickerClose();active=false;attempted=false;state=0;wire.clear();pin.clear();transcript.clear();sequence=0;session.fill(0);nonce.fill(0);resolveCommand=0;pending=st::Request();}
 bool CL_StaffConnected(){return cls.state>=CA_CONNECTED;}
+static void CL_MigrateStaffBinds() {
+    static bool checked;
+    if (checked) return;
+    checked = true;
+    cvar_t *version = Cvar_Get("st_staffBindRevision","0",CVAR_ARCHIVE);
+    if (version->integer >= 1) return;
+    for (int key=0; key<MAX_KEYS; ++key) {
+        const char *binding = Key_GetBinding(key);
+        if (!binding || !*binding) continue;
+        if (!Q_stricmp(binding,"unfreeze")) Key_SetBinding(key,"freeze");
+        else if (!Q_stricmp(binding,"ghost on") || !Q_stricmp(binding,"ghost off")) Key_SetBinding(key,"ghost");
+    }
+    Cvar_Set("st_staffBindRevision","1");
+}
 void CL_StaffFrame(){
+ CL_MigrateStaffBinds();
  CL_AccountFrame();
  if(cls.state!=CA_ACTIVE||clc.demoplaying){if(state==CA_ACTIVE)CL_StaffReset();state=cls.state;return;}state=cls.state;
  if(!attempted&&!suppressed){attempted=true;if(Ready(false)){st::Bytes p;if(st::ReadFileBytes(PinPath(),p,64))Login();}}
- if(!wire.empty()){uint64_t now=Now();if(now-started>=8000){Com_Printf("Staff: request timed out or permission was revoked. Use staff login to retry.\n");wire.clear();resolveCommand=0;active=false;transcript.clear();}
+ if(!wire.empty()){uint64_t now=Now();if(now-started>=8000){Com_Printf("Staff: request timed out or permission was revoked. Use staff login to retry.\n");MatchStatus("No reply. Check server version and staff login.");wire.clear();resolveCommand=0;active=false;transcript.clear();PickerClose();}
  else if(now-sent>=1100){sent=now;Send(wire);}}
 }
 bool CL_StaffPacket(const netadr_t* from){
@@ -69,19 +88,25 @@ bool CL_StaffPacket(const netadr_t* from){
  if(kind=="stresult"){
   bool ok=false;std::string message;if(wire.compare(0,9,"staction ")||!st::ReadResultMessage(data,session,pending.sequence,ok,message))return true;
   const int cmd=pending.command;wire.clear();
+  if(cmd==ST_CMD_MATCH){MatchReply(ok,message);return true;}
+  if(cmd==ST_CMD_RESOLVE&&!resolveCommand){PickerReply(ok,message);return true;}
   if((cmd==ST_CMD_RESOLVE||cmd==ST_CMD_RESOLVE_AIM)&&resolveCommand){int next=resolveCommand;resolveCommand=0;if(!ok){Com_Printf("Staff: %s\n",message.c_str());return true;}
    std::istringstream s(message);int slot=-1;std::string gen,extra;s>>slot>>gen;if(!s||s>>extra)return true;st::Bytes bytes;if(slot<0||slot>=MAX_CLIENTS||!st::Unhex(gen,bytes,16))return true;
    st::Request r;r.command=next;r.target.slot=slot;std::memcpy(r.target.generation,bytes.data(),16);Request(r);return true;
   }
   if(cmd==ST_CMD_WHOAMI&&ok)Com_Printf("%s\n",message.c_str());
   else Com_Printf("Staff: %s\n",message.c_str());
-  if(cmd==ST_CMD_LOGOUT){active=false;suppressed=true;}
+  if(cmd==ST_CMD_LOGOUT){PickerClose();active=false;suppressed=true;}
   if(cmd==ST_CMD_TRAVEL_SERVER&&ok&&pending.args.size()==1&&st::NumericAddress(pending.args[0])){std::string address=pending.args[0];CL_StaffReset();CL_ConnectAddress(address.c_str());}
  }return true;
 }
 void CL_StaffCommand_f(){
  const std::string command=Cmd_Argv(0),op=Cmd_Argv(1);const int argc=Cmd_Argc();
+ if(argc==1&&(command=="travel"||command=="summon")){
+  PickerCommand("",command=="travel"?ST_CMD_TRAVEL_PLAYER:ST_CMD_SUMMON);return;
+ }
  if(command=="staff"){
+  if((argc==3&&op=="pick")||(argc==2&&(op=="pickerclose"||op=="prev"||op=="next"||op=="refresh"))){PickerCommand(op);return;}
   if(op=="freeze"||op=="unfreeze"){Com_Printf("Use %s without the staff prefix. Example: %s #0, or bind F6 \"%s\" to aim at a player.\n",op.c_str(),op.c_str(),op.c_str());return;}
   if((op=="owner"||op=="serverkey")&&com_sv_running->integer){SV_StaffConsole_f();return;}
   if(op=="identity"&&argc==2){if(Ready(true))Com_Printf("Staff public account ID: %s\n",identity.PublicId().c_str());else Com_Printf("Staff: private identity unavailable; existing files were not replaced.\n");return;}
@@ -102,13 +127,15 @@ void CL_StaffCommand_f(){
  }else if(command=="ghost"&&argc==2){if(op=="on")r.command=ST_CMD_GHOST_ON;else if(op=="off")r.command=ST_CMD_GHOST_OFF;}
  else if(command=="travel"&&op=="coords"&&argc==5){r.command=ST_CMD_TRAVEL_COORDS;for(int i=2;i<5;i++)r.args.push_back(Cmd_Argv(i));}
  else if(command=="travel"&&op=="server"&&argc==3){if(!st::NumericAddress(Cmd_Argv(2))){Com_Printf("Staff: use numeric IPv4:port or [IPv6]:port.\n");return;}r.command=ST_CMD_TRAVEL_SERVER;r.args.push_back(Cmd_Argv(2));}
- else if(argc==1&&(command=="freeze"||command=="unfreeze")){
+ else if(argc==1&&command=="freeze")r.command=ST_CMD_FREEZE_TOGGLE;
+ else if(argc==1&&command=="ghost")r.command=ST_CMD_GHOST_TOGGLE;
+ else if(argc==1&&command=="unfreeze"){
   if(!wire.empty()){Com_Printf("Staff: wait for the current request.\n");return;}
-  resolveCommand=command=="freeze"?ST_CMD_FREEZE:ST_CMD_UNFREEZE;r.command=ST_CMD_RESOLVE_AIM;
+  resolveCommand=ST_CMD_UNFREEZE;r.command=ST_CMD_RESOLVE_AIM;
  }
  else if(argc==2){int targetCommand=command=="freeze"?ST_CMD_FREEZE:command=="unfreeze"?ST_CMD_UNFREEZE:command=="summon"?ST_CMD_SUMMON:command=="travel"?ST_CMD_TRAVEL_PLAYER:0;
   if(targetCommand){if(!wire.empty()){Com_Printf("Staff: wait for the current request.\n");return;}resolveCommand=targetCommand;r.command=ST_CMD_RESOLVE;r.args.push_back(op);}}
- if(!r.command){Com_Printf("Staff: identity | trust <server-key> | login | logout | whoami | list | add <key> <admin|moderator> <label> | role <id> <role> | remove <id> | export/import <file>. Moderation (no staff prefix): freeze/unfreeze [name|#ID] (no target = aim), summon <name|#ID>, ghost on/off, travel <name|#ID>, travel coords x y z, travel server IP:port.\n");return;}
+ if(!r.command){Com_Printf("Staff: identity | trust <server-key> | login | logout | whoami | list | add <key> <admin|moderator> <label> | role <id> <role> | remove <id> | export/import <file>. Moderation (no staff prefix): freeze (toggle aimed player), freeze/unfreeze [name|#ID], summon <name|#ID>, ghost (toggle aimed player or yourself), ghost on/off (self), travel <name|#ID>, travel coords x y z, travel server IP:port.\n");return;}
  Request(r);
 }
 static void CL_Tournament_f(){
@@ -129,6 +156,8 @@ static void CL_Tournament_f(){
 }
 void CL_StaffInit(){
  CL_AccountInit();
+ for(const char* name:{"st_staffmenu","st_staffui","st_map","st_mode","st_fraglimit","st_timelimit","st_announce","st_restart"})
+  Cmd_AddCommand(name,CL_MatchCommand,"Authenticated match management");
  Cmd_AddCommand("tournament",CL_Tournament_f,"Tournament registration, readiness and staff controls");
  for(const char* name:{"staff","unfreeze","ghost","summon","travel"})Cmd_AddCommand(name,CL_StaffCommand_f,"Saber Trials authenticated staff command");
  // The existing developer freeze registration is routed safely in common.cpp.
