@@ -119,6 +119,14 @@ https://github.com/Sol-Vulpes/SJK
 https://github.com/KhronosGroup/Vulkan-Samples/tree/main/samples/extensions/ray_queries
 https://github.com/NVIDIAGameWorks/RTXGI-DDGI
 
+Motion blur
+-----------
+Devoted (DevoJK Team) created the Vulkan motion blur in DevoJK. Its shaders and
+model tracking are used here under the GPL-2.0. Saber Trials adapted them to its
+renderer. The method is from "A Reconstruction Filter for Plausible Motion Blur"
+by McGuire, Hennessy, Bukowski and Osman (2012).
+https://github.com/DevoAG/DevoJK
+
 Classic Jedi Academy title screen
 ---------------------------------
 The original title artwork is from Star Wars Jedi Knight: Jedi Academy.
