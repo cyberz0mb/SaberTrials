@@ -32,6 +32,10 @@ def prepare():
         z.extractall(WORK)
     for overlay in ['bot-roles', 'client-game']:
         shutil.copytree(ROOT / 'development-source' / overlay / 'codemp', SOURCE / 'codemp', dirs_exist_ok=True)
+    from renderer_surfaces import stage_surface_cgame
+    from character_effects import stage_cgame
+    stage_surface_cgame(SOURCE)
+    stage_cgame(SOURCE)
     return SOURCE
 
 

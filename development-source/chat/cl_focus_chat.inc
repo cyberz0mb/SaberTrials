@@ -11,6 +11,9 @@ const char *const labels[] = {"Public","Team","Private","Clan","Discord"};
 const char *const colors[] = {"^2","^5","^6","^8","^7"};
 struct Entry {
     std::string original, translated, body;
+    std::string pendingBody;
+    unsigned submittedAt = 0;
+    bool echoOverdue = false;
     uint64_t id = 0;
     char stamp[8] = {};
     unsigned ticket = 0;
@@ -24,6 +27,7 @@ struct ChannelState {
     int offset = 0;
 };
 static std::array<ChannelState,Count> channels;
+static bool hasPendingPublic;
 struct Notification {
     Channel channel;
     uint64_t id;
@@ -124,7 +128,50 @@ static bool fromLocalPlayer(bool location, Channel channel) {
     if (channel == Team) name = "(" + name + ")";
     if (channel == Private) name = "[" + name + "]";
     const std::string source = plainNamePrefix(Cmd_Argv(1));
-    return source.compare(0, name.size()+2, name + ": ") == 0;
+    return (location && source == name) || source.compare(0, name.size()+2, name + ": ") == 0;
+}
+static void submitPublicPreview(const std::string &message) {
+    if (CL_TrialsGame() || clc.demoplaying || Cvar_VariableIntegerValue("cg_teamChatsOnly")) return;
+    const std::string body = plainNamePrefix(message.c_str());
+    if (body.empty()) return;
+    append(Public, ("^3[Sending]^7 " + message).c_str());
+    auto &entry = channels[Public].history.back();
+    entry.pendingBody = body;
+    entry.submittedAt = (unsigned)cls.realtime;
+    hasPendingPublic = true;
+}
+static void updatePublicPreviews() {
+    if (!hasPendingPublic) return;
+    hasPendingPublic = false;
+    auto &lines = channels[Public].history;
+    for (auto it = lines.begin(); it != lines.end();) {
+        if (!it->pendingBody.empty()) {
+            unsigned age = (unsigned)cls.realtime - it->submittedAt;
+            if (age >= 16000) { it = lines.erase(it); continue; }
+            hasPendingPublic = true;
+            if (age >= 8000 && !it->echoOverdue) {
+                it->echoOverdue = true;
+                it->original = "^3[No server echo]^7 " + it->pendingBody;
+                it->rows = 0;
+            }
+        }
+        ++it;
+    }
+}
+static void reconcilePublicEcho(bool location) {
+    if (!hasPendingPublic) return;
+    std::string body = plainNamePrefix(Cmd_Argv(location ? 4 : 1));
+    if (!location) {
+        const char *info = cl.gameState.stringData + cl.gameState.stringOffsets[CS_PLAYERS+clc.clientNum];
+        const std::string prefix = plainNamePrefix(Info_ValueForKey(info,"n")) + ": ";
+        if (body.compare(0, prefix.size(), prefix)) return;
+        body.erase(0, prefix.size());
+    }
+    if (body.empty()) return;
+    auto &lines = channels[Public].history;
+    for (auto it = lines.begin(); it != lines.end(); ++it) {
+        if (it->pendingBody == body) { lines.erase(it); return; }
+    }
 }
 static void voice(const char *text) {
     if (cls.state!=CA_ACTIVE || clc.clientNum<0 || clc.clientNum>=MAX_CLIENTS) return;
@@ -142,7 +189,10 @@ static void printed(const char *text) {
     const bool tell = source[0]=='\x19' && source[1]=='[';
     const bool plainTell = text[1]=='[' && strstr(text+1,"^7]: ")!=nullptr;
     const Channel channel = team ? Team : tell || plainTell ? Private : Public;
-    append(channel, text+1, !fromLocalPlayer(cmd[0]=='l', channel));
+    bool own = fromLocalPlayer(cmd[0]=='l', channel);
+    if (own && channel == Public && !CL_TrialsGame() && clc.clientNum>=0 && clc.clientNum<MAX_CLIENTS)
+        reconcilePublicEcho(cmd[0]=='l');
+    append(channel, text+1, !own);
 }
 static void select(Channel channel) {
     scrollbar = {};
@@ -155,26 +205,28 @@ static void select(Channel channel) {
 }
 
 struct Panel {
-    float x=10, y, width, height, size, bottom, header, input, content;
+    float x=10, y, width, height, size, bottom, header, input, content, opacity;
     bool classic;
     float channelWidth, controlsY, controlsH, channelX, inputX, sendX, right;
     int rows;
-    Panel() {
-        auto layout=ST_ChatLayout(Cvar_Get("st_chatSize","100",CVAR_ARCHIVE)->value,
+    Panel() : Panel(Cvar_Get("st_chatSize","100",CVAR_ARCHIVE)->value,
             Cvar_Get("st_chatWidth","42",CVAR_ARCHIVE)->value,Cvar_Get("st_chatHeight","20",CVAR_ARCHIVE)->value,
-            Cvar_Get("st_chatOpacity","65",CVAR_ARCHIVE)->value);
-        classic=ST_ChatUsesClassic(Cvar_VariableIntegerValue("st_chatAppearance"),
-                                  Cvar_VariableIntegerValue("st_menuTheme"));
+            Cvar_Get("st_chatOpacity","65",CVAR_ARCHIVE)->value,
+            ST_ChatUsesClassic(Cvar_VariableIntegerValue("st_chatAppearance"),Cvar_VariableIntegerValue("st_menuTheme")),
+            active,Con_PadKeyboardActive()?262.f:interfacePreview::chatBottom(
+                (float)Com_Clampi(190,400,Cvar_VariableIntegerValue("cg_chatBoxHeight")+33),false)) {}
+    Panel(float scale,float widthPct,float heightPct,float opacityPct,bool classicLook,Channel page,float anchor)
+        : bottom(anchor), opacity(Com_Clamp(0,1,opacityPct*.01f)), classic(classicLook) {
+        const auto layout=ST_ChatLayout(scale,widthPct,heightPct,opacityPct);
         size=layout.size;
         if (classic) x=30;
         channelWidth=(classic ? 49.f : 63.f)*size;
         width=std::max(230.0f*size,layout.width);
-        bottom=Con_PadKeyboardActive()?262.f:(float)Com_Clampi(190,400,Cvar_VariableIntegerValue("cg_chatBoxHeight")+33);
         height=std::min(bottom-8,std::max(88.f*size,layout.height));
         y=bottom-height;
         header=(classic ? 22.f : 9.f)*size;
         input=(classic ? 24.f : 30.f)*size;
-        content=y+header+(active==Private || active==Discord ?17*size:0);
+        content=y+header+(page==Private || page==Discord ?17*size:0);
         channelX=x+(classic?8:13)*size;
         right=x+width-(classic?8:13)*size;
         controlsY=bottom-input+(classic?1:4)*size;
@@ -221,6 +273,7 @@ void STChat_Open(int channel,int recipient) {
 }
 void STChat_Reset() {
     using namespace focusChat;
+    hasPendingPublic = false;
     socialDm::dirty=true;channels={};notifications.clear();nextTicket=0;nextBody.clear();select(Public);setTarget(-1);
 }
 void STChat_PlayerLeft(int slot) {
@@ -240,7 +293,7 @@ static void STChat_TranslationRequested(unsigned ticket,const stTranslationReque
         for(auto &channel:channels) {
             if(channel.history.empty())continue;
             auto &e=channel.history.back();
-            if(e.ticket || e.original.size()<strlen(request->text) ||
+            if(e.ticket || !e.pendingBody.empty() || e.original.size()<strlen(request->text) ||
                e.original.compare(e.original.size()-strlen(request->text),strlen(request->text),request->text)!=0)continue;
             e.ticket=ticket;e.body=request->text;e.language=request->target;e.source=request->source;break;
         }
@@ -340,6 +393,7 @@ bool STChat_Send() {
     if(active==Private) Com_sprintf(command,sizeof(command),"tell %d \"%s\"",target,message.c_str());
     else Com_sprintf(command,sizeof(command),"%s \"%s\"",active==Clan?"say_clan":active==Team?"say_team":"say",message.c_str());
     CL_AddReliableCommand(command,qfalse);
+    if (active == Public) submitPublicPreview(message);
     return true;
 }
 void STChat_FinishInput() {
@@ -357,14 +411,17 @@ void STChat_FinishInput() {
 namespace focusChat {
 static const vec4_t channelInk[Count]={{.31f,1,.38f,1},{.18f,.94f,1,1},{1,.56f,.84f,1},{1,.61f,.18f,1},{1,1,1,1}};
 
-static void drawNotifications() {
-    const int duration = Cvar_VariableIntegerValue("cg_chatBox");
-    const unsigned now = static_cast<unsigned>(cls.realtime);
-    while (!notifications.empty() && (duration <= 0 || now - notifications.front().arrived >= static_cast<unsigned>(duration)))
-        notifications.pop_front();
-    if (notifications.empty() || foreignChat::hidden || !Cvar_VariableIntegerValue("cg_draw2D") ||
-        Cvar_VariableIntegerValue("st_photoMode")) return;
-    const Panel p;
+static qboolean layoutText(const Panel& panel,stChatLayoutRequest_t& request,
+                           stChatLayoutResult_t& result,bool measureOnly=false) {
+#ifdef ST_CHAT_TEST
+    return STCT_Layout(&request,&result);
+#else
+    return STCT_LayoutStyle(&request,&result,!panel.classic,measureOnly && !panel.classic);
+#endif
+}
+
+static void drawFeed(const Panel &p, const std::deque<Notification> &items, const std::array<ChannelState,Count> &pages,
+                     int duration,unsigned now,bool example) {
     const float s = p.size, row = 13*s, left = p.x+2*s;
     float labelWidth = 0;
     std::array<std::string,Count> tags;
@@ -378,13 +435,14 @@ static void drawNotifications() {
     float y = p.bottom;
     const float fadeTime = std::min(3500.f, duration*.4f);
     int slot = 24;
-    for (auto it=notifications.rbegin(); it!=notifications.rend() && available; ++it) {
+    for (auto it=items.rbegin(); it!=items.rend() && available; ++it) {
+        if (now-it->arrived>=static_cast<unsigned>(duration)) continue;
         std::string line;
         int language = 0;
         if (it->channel == Discord) line = it->discordText;
         else {
-            if (!CL_TrialsGame() && !foreignChat::enabled()) continue;
-            const auto &history = channels[it->channel].history;
+            if (!example && !CL_TrialsGame() && !foreignChat::enabled()) continue;
+            const auto &history = pages[it->channel].history;
             auto e = std::find_if(history.rbegin(),history.rend(),[&](const Entry &v){return v.id == it->id;});
             if (e == history.rend()) continue;
             line = e->original;
@@ -396,12 +454,12 @@ static void drawNotifications() {
         }
         stChatLayoutRequest_t request={slot,line.c_str(),width,10*s,row,language};
         stChatLayoutResult_t result={};
-        const bool shaped = STCT_Layout(&request,&result)!=0;
+        const bool shaped = layoutText(p,request,result)!=0;
         const int count = shaped ? std::min(available,std::min(2,std::max(1,result.lines))) : 1;
         const float alpha = std::min(1.f,(duration-static_cast<int>(now-it->arrived))/fadeTime);
         const float *ink = channelInk[it->channel];
         vec4_t label={ink[0],ink[1],ink[2],alpha}, white={1,1,1,alpha};
-        vec4_t shade={.012f,.025f,.038f,alpha*Com_Clamp(0,1,Cvar_VariableValue("st_chatOpacity")*.01f)};
+        vec4_t shade={.012f,.025f,.038f,alpha*p.opacity};
         y -= count*row;
         if (!p.classic) SCR_FillRect(left-2*s,y,p.width,count*row,shade);
         const char *tag = tags[it->channel].c_str();
@@ -413,15 +471,20 @@ static void drawNotifications() {
         --slot;
     }
 }
+static void drawNotifications() {
+    const int duration=Cvar_VariableIntegerValue("cg_chatBox");
+    const unsigned now=static_cast<unsigned>(cls.realtime);
+    while (!notifications.empty() && (duration<=0 || now-notifications.front().arrived>=static_cast<unsigned>(duration)))
+        notifications.pop_front();
+    if (!notifications.empty() && !foreignChat::hidden && Cvar_VariableIntegerValue("cg_draw2D") &&
+        !Cvar_VariableIntegerValue("st_photoMode"))
+        drawFeed(Panel(),notifications,channels,duration,now,false);
 }
-void STChat_Draw() {
+}
+static void STChat_DrawPanel(const focusChat::Panel &p,focusChat::Channel active,focusChat::ChannelState &v,
+                             focusChat::Scrollbar &scrollbar,const field_t &inputField,std::string &panelNotice,
+                             const std::string &recipientName,std::string prefix,bool example) {
     using namespace focusChat;
-    if(cls.state!=CA_ACTIVE)return;
-    if(Key_GetCatcher()!=KEYCATCH_MESSAGE){
-        if(!Key_GetCatcher()) drawNotifications();
-        return;
-    }
-    const Panel p;
     const auto caption=[&p](const char *label,float scale,float x,float y,const float *color,bool centered) {
         if(!p.classic)return CL_PersonalText(label,scale,x,y,color,centered);
         const char *localized=STML_Translate(label);
@@ -435,36 +498,35 @@ void STChat_Draw() {
     const vec4_t text={.88f,.95f,1,1}, muted={.61f,.76f,.83f,1},gold={1,.76f,.31f,1},edge={.12f,.69f,.84f,.75f};
     const float s=p.size, tab=p.width/Count;
     if (!p.classic) ST_ChatDrawFrame(foreignChat::picture,CL_PersonalArt("chat_frame_fill"),CL_PersonalArt("chat_frame"),
-        p.x,p.y,p.width,p.height,s,s,Com_Clamp(0,1,Cvar_VariableValue("st_chatOpacity")*.01f));
+        p.x,p.y,p.width,p.height,s,s,p.opacity);
     if (p.classic) {
-        const float opacity=Com_Clamp(0,1,Cvar_VariableValue("st_chatOpacity")*.01f);
+        const float opacity=p.opacity;
         const vec4_t navy={.025f,.045f,.18f,opacity}, bar={.24f,.25f,.53f,opacity};
         SCR_FillRect(p.x,p.y,p.width,p.height,navy);
         SCR_FillRect(p.x,p.y,p.width,p.header,bar);
         SCR_FillRect(p.x,p.bottom-p.input,p.width,p.input,bar);
     }
     for(int i=0;p.classic && i<Count;++i) {
-        caption(i==Discord && socialDm::hasUnread()?"Discord *":labels[i],.55f*s,p.x+(i+.5f)*tab,p.y+(p.classic?5:8)*s,i==active?gold:p.classic?text:muted,true);
+        caption(i==Discord && !example && socialDm::hasUnread()?"Discord *":labels[i],.55f*s,p.x+(i+.5f)*tab,p.y+(p.classic?5:8)*s,i==active?gold:p.classic?text:muted,true);
         if(i==active) SCR_FillRect(p.x+i*tab+4*s,p.y+p.header-2*s,tab-8*s,s,gold);
     }
     float left=p.channelX;
     if(active==Discord) {
-        auto label=socialDm::heading();
+        std::string label=example?"Conversation":socialDm::heading();
         float scale=.53f*s, w=caption(label.c_str(),scale,0,0,nullptr,false);
         if(w>p.width-18*s)scale*=(p.width-18*s)/w;
         caption(label.c_str(),scale,p.x+p.width/2,p.y+p.header,gold,true);
     }
     if(active==Private) {
-        std::string recipient="<   "+(targetName.empty()?std::string("Select a player"):targetName)+"^7   >";
+        std::string recipient="<   "+(recipientName.empty()?std::string("Select a player"):recipientName)+"^7   >";
         float scale=.53f*s, w=caption(recipient.c_str(),scale,0,0,nullptr,false);
         if(w>p.width-18*s)scale*=(p.width-18*s)/w;
         caption(recipient.c_str(),scale,p.x+p.width/2,p.y+p.header,text,true);
     }
-    if(active==Discord && socialDm::ready) {
+    if(!example && active==Discord && socialDm::ready) {
         socialDm::sync();
-        if(socialDm::selected)notice=socialDm::status;
+        if(socialDm::selected)panelNotice=socialDm::status;
     }
-    auto &v=channels[active];
     const float inputY=p.bottom-p.input, row=14*s, stampWidth=32*s;
     const float messageX=left+stampWidth;
     const float wrapWidth=p.right-8*s-messageX;
@@ -482,13 +544,13 @@ void STChat_Draw() {
             e.showingTranslation=translated;e.showingBoth=both;e.lastWidth=wrapWidth;e.lastScale=s;
             const std::string str=shown(e);
             stChatLayoutRequest_t measure={28,str.c_str(),wrapWidth,10*s,row,translated?language:0};
-            stChatLayoutResult_t measured={};e.rows=STCT_Layout(&measure,&measured)?std::max(1,measured.lines):1;
+            stChatLayoutResult_t measured={};e.rows=layoutText(p,measure,measured,true)?std::max(1,measured.lines):1;
         }
         if(e.preserveScroll && v.offset>0)v.offset+=e.rows;
         e.preserveScroll=false;
         total+=e.rows;
     }
-    const int historyRows=std::max(0,p.rows-(notice.empty()?0:1));
+    const int historyRows=std::max(0,p.rows-(panelNotice.empty()?0:1));
     const int maxScroll=std::max(0,total-historyRows);
     v.offset=Com_Clampi(0,maxScroll,v.offset);
     int skip=v.offset, remaining=historyRows, slot=0;
@@ -506,12 +568,12 @@ void STChat_Draw() {
             if(w>stampWidth-3*s)scale*=(stampWidth-3*s)/w;
             caption(it->stamp,scale,left,y+1.5f*s,muted,false);
         }
-        if(STCT_Layout(&request,&result))STCT_Draw(slot,messageX,y,first,count);
+        if(layoutText(p,request,result))STCT_Draw(slot,messageX,y,first,count);
         else re->Font_DrawString(messageX,y,str.c_str(),text,cls.menuFont,wrapWidth,.35f*s);
         remaining-=count;skip=0;slot=(slot+1)%25;
     }
-    if(v.history.empty() || !notice.empty()) {
-        const char *hint=!notice.empty()?notice.c_str():active==Discord?(socialDm::ready?"Select a conversation to read its messages.":"Optional one-to-one messages with Discord friends."):active==Clan&&!clanEnabled()?"Clan chat is disabled on this server.":"No messages yet.";
+    if(v.history.empty() || !panelNotice.empty()) {
+        const char *hint=!panelNotice.empty()?panelNotice.c_str():active==Discord?(socialDm::ready?"Select a conversation to read its messages.":"Optional one-to-one messages with Discord friends."):active==Clan&&!clanEnabled()?"Clan chat is disabled on this server.":"No messages yet.";
         float scale=.48f*s, width=caption(hint,scale,0,0,nullptr,false);
         if(width>wrapWidth)scale*=wrapWidth/width;
         caption(hint,scale,left,p.content+2*s,muted,false);
@@ -526,7 +588,7 @@ void STChat_Draw() {
         SCR_FillRect(p.right-1.75f*s,scrollbar.thumbTop(v.offset),3*s,scrollbar.thumb,p.classic?text:gold);
     else scrollbar.grab=-1;
 
-    const bool onControls=mouseY>=p.controlsY && mouseY<p.controlsY+p.controlsH;
+    const bool onControls=!example && mouseY>=p.controlsY && mouseY<p.controlsY+p.controlsH;
     const bool onSwitch=onControls && mouseX>=p.channelX && mouseX<p.channelX+p.channelWidth;
     const bool onSend=onControls && mouseX>=p.sendX && mouseX<p.right;
     auto icon=[&](const char *name,float x,const float *tint) {
@@ -547,38 +609,47 @@ void STChat_Draw() {
         control(p.inputX,p.right-p.inputX,edge);
         icon("chat_cycle",p.channelX+10*s,onSwitch?text:gold);
     }
-    const char *channelLabel=active==Discord && socialDm::hasUnread() ? "Discord *" : labels[active];
+    const char *channelLabel=active==Discord && !example && socialDm::hasUnread() ? "Discord *" : labels[active];
     const float labelX=p.channelX+(p.classic?0:17*s);
     float labelScale=(p.classic?.55f:.77f)*s;
     const float room=p.channelX+p.channelWidth-3*s-labelX;
     const float labelWidth=caption(channelLabel,labelScale,0,0,nullptr,false);
     if(labelWidth>room)labelScale*=room/labelWidth;
     caption(channelLabel,labelScale,labelX+room/2,p.controlsY+(p.classic?3.f:1.5f)*s,p.classic?text:channelInk[active],true);
-    icon("chat_send",(p.sendX+p.right)/2,!*chatField.buffer?muted:onSend?text:gold);
+    icon("chat_send",(p.sendX+p.right)/2,!*inputField.buffer?muted:onSend?text:gold);
     left=p.inputX+4*s;
-    std::string prefix=ST_ChatColorPrefix();
     if(prefix.empty())prefix=colors[active];
-    const std::string input=prefix+std::string(chatField.buffer,chatField.cursor)+
-        (((cls.realtime>>8)&1)?"":"|")+(chatField.buffer+chatField.cursor);
+    const std::string input=prefix+std::string(inputField.buffer,inputField.cursor)+
+        (((cls.realtime>>8)&1)?"":"|")+(inputField.buffer+inputField.cursor);
     stChatLayoutRequest_t request={30,input.c_str(),p.sendX-left-2*s,11*s,16*s,0};
     stChatLayoutResult_t result={};
-    if(!*chatField.buffer) {
+    if(!*inputField.buffer) {
         float scale=.5f*s;
         const char *placeholder="Type a message...";
         const float w=caption(placeholder,scale,0,0,nullptr,false);
         if(w>request.width)scale*=request.width/w;
         caption(placeholder,scale,left,p.controlsY+3*s,muted,false);
-    } else if(STCT_Layout(&request,&result)){
-        std::string before=prefix+std::string(chatField.buffer,chatField.cursor)+"|";
+    } else if(layoutText(p,request,result)){
+        std::string before=prefix+std::string(inputField.buffer,inputField.cursor)+"|";
         stChatLayoutRequest_t caret={29,before.c_str(),request.width,request.fontSize,request.lineHeight,0};
         stChatLayoutResult_t position={};
-        STCT_Layout(&caret,&position);
+        layoutText(p,caret,position,true);
         STCT_Draw(30,left,p.controlsY+2*s,Com_Clampi(0,result.lines-1,position.lines-1),1);
     } else re->Font_DrawString(left,p.controlsY+2*s,input.c_str(),text,cls.menuFont,(int)request.width,.4f*s);
-    if(!Con_PadKeyboardActive()) {
+    if(!example && !Con_PadKeyboardActive()) {
         if(p.classic)CL_PersonalPic("classic_cursor",mouseX,mouseY,40,40);
         else CL_PersonalPic("cursor",mouseX-1,mouseY-1,12,14);
     }
+}
+void STChat_Draw() {
+    using namespace focusChat;
+    if(cls.state!=CA_ACTIVE)return;
+    updatePublicPreviews();
+    if(Key_GetCatcher()!=KEYCATCH_MESSAGE){
+        if(!Key_GetCatcher()) drawNotifications();
+        return;
+    }
+    STChat_DrawPanel(Panel(),active,channels[active],scrollbar,chatField,notice,targetName,ST_ChatColorPrefix(),false);
 }
 void STChat_DefaultKeys() {
     Cvar_Get("cl_stChannelFeed","1",CVAR_ROM);

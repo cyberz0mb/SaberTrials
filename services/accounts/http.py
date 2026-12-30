@@ -54,6 +54,13 @@ def origin_url(value):
     return value.rstrip('/')
 
 
+def loopback_address(value):
+    try:
+        return ipaddress.ip_address(value).is_loopback
+    except ValueError:
+        return False
+
+
 def page(title, content):
     return f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -69,11 +76,18 @@ button:hover{{background:#a4e9ff}}a{{color:#65d5ff}}.hint{{font-size:.85rem;colo
 
 
 class AccountApplication:
-    def __init__(self, path, public_url, provider, clock=time.time, railway_edge=False):
+    def __init__(self, path, public_url, provider, clock=time.time, railway_edge=False, *, private_weather=False):
         self.path, self.public_url, self.provider, self.clock = path, origin_url(public_url), provider, clock
-        self.host = urlsplit(self.public_url).netloc.lower()
+        origin = urlsplit(self.public_url)
+        self.host = origin.netloc.lower()
         self.limits = Limits(clock)
         self.railway_edge = railway_edge
+        self.weather = None
+        if private_weather is True and not railway_edge and (
+                origin.hostname == 'localhost' or loopback_address(origin.hostname)):
+            # Private source checkout only. The public account package omits this module.
+            from .weather import WeatherRooms
+            self.weather = WeatherRooms()
 
     def client_address(self, env):
         if self.railway_edge and env.get('PATH_INFO') != '/healthz':
@@ -180,7 +194,18 @@ class AccountApplication:
                 ('Set-Cookie', f'{COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax')]
         if (method, path) == ('GET', '/v1/me'):
             return self.json(store.profile(bearer(env)))
+        if (method, path) == ('GET', '/v1/ranked/servers'):
+            entries = store.db.execute("""
+                SELECT s.name,s.route,s.map,s.players,s.capacity,e.endpoint
+                FROM servers s JOIN account_server_endpoints e ON e.server=s.id
+                WHERE s.enabled=1 AND s.seen BETWEEN ? AND ?
+                AND s.route IN ('duel','challenge','tffa') ORDER BY s.name,s.id""",
+                (self.clock()-90, self.clock()))
+            return self.json({'servers': [dict(row) for row in entries]})
         routes = {
+            '/v1/social/lounge': (set(), lambda d: self.lounge(store, env)),
+            '/v1/social/lounge/media': ({'message'}, lambda d: self.lounge_media(store, env, d)),
+            '/v1/ranked/heartbeat': ({'route','map','players','capacity'}, lambda d: self.ranked_heartbeat(store, env, d)),
             '/v1/social/exchange': ({'code', 'verifier', 'redirect'}, lambda d: self.exchange_social(store, env, d)),
             '/v2/server/challenge': ({'instance', 'slot', 'generation', 'client_nonce'}, lambda d: store.challenge(bearer(env), **d)),
             '/v2/connection/authorize': ({'challenge', 'endpoint', 'client_nonce', 'slot'}, lambda d: store.authorize_connection(bearer(env), **d)),
@@ -193,6 +218,8 @@ class AccountApplication:
             '/v1/server/format-result': ({'event', 'mode', 'participants'}, lambda d: store.format_result(bearer(env), **d)),
             '/v1/server/renew': ({'lease_token'}, lambda d: store.renew(bearer(env), d['lease_token']))
         }
+        if path == '/v1/weather/session' and self.weather is not None and loopback_address(env.get('REMOTE_ADDR')):
+            routes[path] = (None, lambda d: self.weather_session(store, env, d))
         if method != 'POST' or path not in routes:
             raise HTTPError(404, 'Not found')
         if env.get('CONTENT_TYPE', '').split(';')[0] != 'application/json':
@@ -203,12 +230,51 @@ class AccountApplication:
         except (ValueError, UnicodeError):
             raise HTTPError(400, 'Invalid JSON') from None
         required, handler = routes[path]
-        if not isinstance(data, dict) or set(data) != required:
+        if not isinstance(data, dict) or (required is not None and set(data) != required):
             raise HTTPError(400, 'Invalid request fields')
         if path.startswith('/v2/') and (not isinstance(data.get('client_nonce'), str) or
                                        not re.fullmatch(r'[a-f0-9]{32}', data['client_nonce'])):
             raise HTTPError(400, 'Invalid connection nonce')
         return self.json(handler(data))
+
+    def weather_session(self, store, env, data):
+        from .store import digest
+        from .weather import WeatherError
+        session = bearer(env)
+        profile = store.profile(session)
+        self.limits.take(('weather', profile['account']), 36)
+        player = (profile['account'], digest(session))
+        try:
+            if set(data) == {'action', 'code', 'target', 'state', 'age'}:
+                return self.weather.exchange(player, profile['name'], **data)
+            if set(data) == {'action', 'lobby', 'slot', 'target', 'state', 'age'}:
+                return self.weather.named(player, profile['name'], **data)
+            raise WeatherError('Invalid request fields')
+        except WeatherError as exc:
+            raise HTTPError(400, str(exc)) from None
+
+    def lounge(self, store, env):
+        from .lounge import admit
+        player = store.profile(bearer(env))['account']
+        self.limits.take(('lounge', player), 8)
+        user = store.db.execute('SELECT discord FROM accounts WHERE player=?', (player,)).fetchone()[0]
+        return admit(store.db, self.provider.client_id, user)
+
+    def lounge_media(self, store, env, data):
+        from .lounge import message_media
+        player = store.profile(bearer(env))['account']
+        self.limits.take(('lounge-media', player), 30)
+        user = store.db.execute('SELECT discord FROM accounts WHERE player=?', (player,)).fetchone()[0]
+        return message_media(store.db, self.provider.client_id, user, data['message'])
+
+    def ranked_heartbeat(self, store, env, data):
+        server = store._server(bearer(env))
+        self.limits.take(('ranked-host', server), 8)
+        try:
+            store.ledger.heartbeat(server, data['route'], data['map'], data['players'], data['capacity'])
+        except (ValueError, TypeError):
+            raise HTTPError(400, 'Invalid ranked heartbeat') from None
+        return {'accepted': True}
 
     def exchange_social(self, store, env, data):
         from .discord import ProviderError

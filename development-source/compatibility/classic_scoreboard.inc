@@ -21,6 +21,9 @@ static qboolean ST_DrawClassicConnectionBoard(float fade) {
     board.red = cg.teamScores[0];
     board.blue = cg.teamScores[1];
     board.result = cg.predictedPlayerState.pm_type == PM_INTERMISSION;
+    char globalRank[16];
+    trap->Cvar_VariableStringBuffer("ui_stGlobalRank", globalRank, sizeof(globalRank));
+    board.globalRank = atoi(globalRank);
     Q_strncpyz(board.title, board.result ? "MATCH RESULTS" : "SCOREBOARD", sizeof(board.title));
     Com_sprintf(board.subtitle, sizeof(board.subtitle), "%s  /  %s", STP_Mode(board.mode, 0, 0),
                 board.result ? "Final server scores" : "Live server scores");

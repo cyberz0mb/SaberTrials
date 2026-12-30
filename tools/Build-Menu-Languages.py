@@ -138,11 +138,18 @@ def translate(code, language_id, output):
                     and not any(ord(c)<32 and c!='\n' for c in value)
                     and not any(0x202a<=ord(c)<=0x202e or 0x2066<=ord(c)<=0x2069 for c in value)):
                 words[key] = value
+    words.update(navigation_words(code))
     output.mkdir(parents=True,exist_ok=True)
     def escape(text):
         return text.replace('\\','\\\\').replace('\n','\\n')
     (output/f'{language_id}.tsv').write_text(''.join(f'{escape(k)}\t{escape(v)}\n' for k,v in sorted(words.items())),encoding='utf8',newline='\n')
     print(f'{code}: {len(words)} of {len(entries)} strings',flush=True)
+
+
+def navigation_words(code):
+    import csv
+    with (SOURCE/'navigation.tsv').open(encoding='utf8',newline='') as file:
+        return {row['English']:row[code] for row in csv.DictReader(file,delimiter='\t')}
 
 
 def reviewed(code):
@@ -156,6 +163,7 @@ def reviewed(code):
         assert len(cells)==len(columns), cells[0]
         values[cells[0]] = unicodedata.normalize('NFC',cells[index])
     values.update({key.upper():value for key,value in list(values.items()) if key not in ('Menu motion: On','Menu motion: Off')})
+    values.update(navigation_words(code))
     return values
 
 

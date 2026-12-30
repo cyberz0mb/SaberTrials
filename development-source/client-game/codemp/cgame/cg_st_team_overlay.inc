@@ -1,4 +1,5 @@
 // The server's tinfo message supplies current vitals for the viewer's team.
+#include "qcommon/st_hud_layout.h"
 static const float *ST_VitalColor(int value) {
     static const vec4_t green  = {.30f,1.f,.40f,1.f};
     static const vec4_t yellow = {1.f,.89f,.18f,1.f};
@@ -35,10 +36,32 @@ static float CG_DrawTeamOverlay(float y, qboolean right, qboolean upper) {
     }
     if (!count) return y;
 
+    if (!upper) {
+#ifdef CS_TFFA_TEAMS
+        const int style = st_hudStyle.integer;
+        const int teams = cgs.tffaCount > 2 ? cgs.tffaCount : cgs.gametype != GT_SIEGE ? 2 : 0;
+#else
+        const int style = stCommunityHudStyle.integer;
+        const int teams = 2;
+#endif
+        const float scale = Com_Clamp(.75f, 1.25f, st_hudScale.value * .01f);
+        if (right && style == 1 && cg_drawScores.integer)
+            y = fminf(y, ST_HudScoreTop(scale, teams) - ST_HUD_GAP);
+        if (!right) {
+            char speed[8], keys[8];
+            trap->Cvar_VariableStringBuffer("st_trainSpeed", speed, sizeof(speed));
+            trap->Cvar_VariableStringBuffer("st_trainKeys", keys, sizeof(keys));
+            const stHudTrainingLayout_t p = ST_HudTrainingLayout(1.f, style, scale,
+                cg_lagometer.integer, atoi(speed), atoi(keys),
+                st_portraitMode.integer && st_portraitPosition.integer == 1, st_portraitSize.value, 0);
+            y = fminf(y, p.leftTop - ST_HUD_GAP);
+        }
+    }
+
     const int colWidth = 155, rowHeight = 12;
     const int columns = count > 12 ? 2 : 1;
-    const int rows = (count + columns - 1) / columns;
-    const int width = colWidth * columns, height = 5 + rows * rowHeight;
+    const int rows = ST_HudRosterRows(count);
+    const int width = colWidth * columns, height = ST_HudRosterHeight(count);
     int x = right ? 640 - width - 7 : 7;
     int top = upper ? (int)y + 5 : (int)y - height;
     const vec4_t panel = {.018f,.030f,.043f,.64f};

@@ -1,6 +1,7 @@
 // UI transitions are deferred until the next refresh. An action can still
 // hold pointers to the current item and script until Menu_HandleKey returns.
 static const char *themeDestination;
+static const char *themeVideoSetting;
 static bool themeInterface,themeProfile;
 #include "finder_ui.inc"
 #include "classic_settings.h"
@@ -56,6 +57,14 @@ static void ThemeFrame() {
         ssui.tab = 2;
         ssui.focus = 2002;
     }
+    if (themeVideoSetting && !ST_ClassicLayout() && SSUI_IsMenu()) {
+        SSUI_Start();
+#ifdef ST_SETUP_SECTIONS_H
+        const int i=setupNav::index(themeVideoSetting);
+        if (i>=0) setupNav::result(i);
+#endif
+    }
+    themeVideoSetting = NULL;
     themeInterface = false;
 }
 
@@ -101,14 +110,21 @@ static bool ThemeAction(const char *name) {
         trap->Cvar_Set("ui_stHostPresetSet","1");
         return true;
     }
-    if (!Q_stricmp(name,"stThemeControls") || !Q_stricmp(name,"stThemeExtensions") || !Q_stricmp(name,"stThemeInterface")) {
+    const char *video = !Q_stricmp(name,"stThemeGraphics") ? "cl_renderer" :
+                        !Q_stricmp(name,"stThemeLighting") ? "st_lightingMode" :
+                        !Q_stricmp(name,"stThemeVideoLight") ? "r_dynamiclight" :
+                        !Q_stricmp(name,"stThemeVideoSync") ? "r_swapInterval" :
+                        !Q_stricmp(name,"stThemeVideoHDR") ? "r_stVulkanHDR" :
+                        !Q_stricmp(name,"stThemeVideoGlow") ? "r_dynamicglow" : NULL;
+    if (video || !Q_stricmp(name,"stThemeControls") || !Q_stricmp(name,"stThemeExtensions") || !Q_stricmp(name,"stThemeInterface")) {
         auto menu = Menu_GetFocused();
         if (menu && themeClassic) {
             const bool ingame = uiInfo.inGameLoad || !Q_stricmpn(menu->window.name,"ingame",6);
             themeProfile = false;
             themeExtensions = true;
             themeInterface = !Q_stricmp(name,"stThemeInterface");
-            themeDestination = themeInterface ? (ingame ? "ingame_setup" : "setup_menu")
+            themeVideoSetting = video;
+            themeDestination = (themeInterface || video) ? (ingame ? "ingame_setup" : "setup_menu")
                                              : !Q_stricmp(name,"stThemeControls") ? (ingame ? "ingame_controls" : "controlsMenu")
                                              : (ingame ? "ingame" : "main");
         }

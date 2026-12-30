@@ -21,9 +21,21 @@ def stage_menu(tree):
 
 def stage_engine(tree):
     client=tree/"codemp/client"
-    copyfile(Path(__file__).resolve().parents[1]/"development-source/compatibility/training_hud.inc",client/"st_training_hud.inc")
+    source=Path(__file__).resolve().parents[1]/"development-source/compatibility"
+    copyfile(source/"training_hud.inc",client/"st_training_hud.inc")
+    copyfile(source/"st_hud_layout.h",tree/"codemp/qcommon/st_hud_layout.h")
     p=client/"cl_scrn.cpp"
     s=p.read_text()
+    # A fractional advance keeps the little numeric readout crisp on wide and tall screens.
+    if "float glyphWidth = 0.f" not in s:
+        old="static void SCR_DrawChar( int x, int y, float size, int ch )"
+        if s.count(old)!=1: raise ValueError("Screen glyph entry point changed")
+        start=s.index(old)
+        end=s.index("\n}",start)
+        glyph=s[start:end].replace(old,"static void SCR_DrawChar( float x, float y, float size, int ch, float glyphWidth = 0.f )")
+        if glyph.count("aw = size;")!=1: raise ValueError("Screen glyph dimensions changed")
+        s=s[:start]+glyph.replace("aw = size;","aw = glyphWidth > 0.f ? glyphWidth : size;")+s[end:]
+        p.write_text(s)
     if '#include "st_training_hud.inc"' not in s:
         marker="void SCR_DrawScreenField( stereoFrame_t stereoFrame ) {"
         draw="case CA_ACTIVE:\n\t\t\tCL_CGameRendering( stereoFrame );"

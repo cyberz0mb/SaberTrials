@@ -22,8 +22,68 @@
 #pragma comment(lib,"ole32.lib")
 namespace stchat {
 using Microsoft::WRL::ComPtr;
-struct Bitmap {int width=0,height=0,lines=0;float row=0,inkWidth=0;std::vector<unsigned char> rgba;};
+// A wide chat line folds into vertical strips of one renderer-owned texture.
+// Each strip has a texel of bleed at either side for bilinear filtering.
+constexpr int ChatStripWidth = 1022;
+struct Bitmap {
+    int width=0,height=0,lines=0,contentWidth=0,contentHeight=0;
+    float row=0,inkWidth=0;
+    std::vector<unsigned char> rgba;
+};
 struct ColorSpan {UINT32 start,length;int color;};
+
+inline int textureExtent(int n) {
+    int size=1;
+    while(size<n && size<1024)size*=2;
+    return size;
+}
+
+inline void packChatInk(const BYTE *pixels,UINT stride,float fontSize,Bitmap& bitmap) {
+    const int width=bitmap.contentWidth,height=bitmap.contentHeight;
+    const int strips=(width+ChatStripWidth-1)/ChatStripWidth;
+    const int pitch=height+2;
+    bitmap.width=textureExtent(std::min(width,ChatStripWidth)+2);
+    bitmap.height=textureExtent(pitch*strips);
+    bitmap.rgba.assign((size_t)bitmap.width*bitmap.height*4,0);
+
+    // Build a soft round stroke under colored ink. Keep the player's plain
+    // black span black, including its anti-aliased edge.
+    const float radius=std::max(.85f,std::min(3.f,fontSize*.061f));
+    struct Tap { int dx,dy,weight; };
+    std::vector<Tap> taps;
+    const int reach=(int)std::ceil(radius+.5f);
+    for(int dy=-reach;dy<=reach;++dy)for(int dx=-reach;dx<=reach;++dx) {
+        const float coverage=std::min(1.f,radius+.5f-std::sqrt((float)(dx*dx+dy*dy)));
+        if(coverage>0)taps.push_back({dx,dy,(int)std::lround(255*coverage)});
+    }
+    std::vector<BYTE> stroke((size_t)width*height,0);
+    for(int y=0;y<height;++y)for(int x=0;x<width;++x) {
+        const BYTE *p=pixels+y*stride+x*4;
+        if(!(p[0]|p[1]|p[2]))continue;
+        for(const auto& tap:taps) {
+            const int sx=x+tap.dx,sy=y+tap.dy;
+            if(sx<0||sx>=width||sy<0||sy>=height)continue;
+            auto& edge=stroke[(size_t)sy*width+sx];
+            edge=std::max(edge,(BYTE)((p[3]*tap.weight+127)/255));
+        }
+    }
+    for(int i=0;i<strips;++i) {
+        const int start=i*ChatStripWidth,length=std::min(width-start,ChatStripWidth);
+        for(int y=0;y<height;++y)for(int local=-1;local<=length;++local) {
+            const int x=std::max(0,std::min(width-1,start+local));
+            const BYTE *p=pixels+y*stride+x*4;
+            const int a=p[3];
+            // Preserve opaque source colors and lift only intermediate coverage.
+            const int ink=a+(a*(255-a)+255)/510;
+            const int rim=(stroke[(size_t)y*width+x]*200+127)/255;
+            const int combined=ink+(rim*(255-ink)+127)/255;
+            BYTE *q=&bitmap.rgba[4*((size_t)(i*pitch+y+1)*bitmap.width+1+local)];
+            q[3]=(BYTE)combined;
+            if(a && combined)for(int c=0;c<3;++c)
+                q[c]=(BYTE)std::min(255,(p[2-c]*ink*255+a*combined/2)/(a*combined));
+        }
+    }
+}
 class Rasterizer {
     ComPtr<IDWriteFactory3> write;
     ComPtr<ID2D1Factory> draw;
@@ -75,8 +135,9 @@ public:
     }
 
     bool render(const char *input,int width,float fontSize,float row,int language,Bitmap& bitmap,
-                bool menu=false,bool measureOnly=false) {
-        if(!available || !input || strlen(input)>4095 || width<8 || width>1024 || fontSize<6 || fontSize>64 || row<fontSize || row>80)return false;
+                bool menu=false,bool measureOnly=false,bool styledChat=false) {
+        if(!available || !input || strlen(input)>4095 || width<8 || width>(styledChat?8192:1024) ||
+           fontSize<6 || fontSize>(styledChat?256:64) || row<fontSize || row>(styledChat?320:80))return false;
         char normalized[12288];ST_UTF8Sanitize(input,normalized,sizeof(normalized));
         std::wstring text;std::vector<ColorSpan> spans;
         int color=7;UINT32 spanStart=0;bool arabic=false,japanese=false,korean=false,arabicRun=false;
@@ -126,18 +187,36 @@ public:
         if(FAILED(layout.As(&layout2)) || FAILED(layout2->SetFontFallback(fallback.Get())))return false;
         DWRITE_TEXT_METRICS metrics={};if(FAILED(layout->GetMetrics(&metrics)))return false;
         bitmap.inkWidth=metrics.widthIncludingTrailingWhitespace;
+        bitmap.lines=std::min(16,(int)metrics.lineCount);bitmap.row=row;
+        if(styledChat) {
+            DWRITE_OVERHANG_METRICS overhang={};
+            if(FAILED(layout->GetOverhangMetrics(&overhang)))return false;
+            // Right-aligned RTL runs keep their horizontal origin. Short, left-
+            // aligned messages do not consume a full panel-width backing store.
+            const float right=metrics.left+metrics.widthIncludingTrailingWhitespace;
+            const int pad=4+(int)std::ceil(fontSize*.061f);
+            bitmap.contentWidth=std::min(width,std::max(8,(int)std::ceil(right+std::max(0.f,overhang.right))+pad));
+            bitmap.contentHeight=(int)std::ceil(row*bitmap.lines)+4;
+            const int strips=(bitmap.contentWidth+ChatStripWidth-1)/ChatStripWidth;
+            if(strips*(bitmap.contentHeight+2)>1024)return false;
+        }
         if(measureOnly)return true;
         if(menu)width=std::min(width,std::max(8,(int)std::ceil(bitmap.inkWidth)+4));
-        bitmap.lines=std::min(16,(int)metrics.lineCount);bitmap.row=row;
         // The classic renderer requires power-of-two image dimensions.
-        auto power2=[](int n){int result=1;while(result<n&&result<1024)result*=2;return result;};
-        bitmap.width=power2(width);bitmap.height=power2((int)std::ceil(row*bitmap.lines)+4);
+        bitmap.width=styledChat?bitmap.contentWidth:textureExtent(width);
+        bitmap.height=styledChat?bitmap.contentHeight:textureExtent((int)std::ceil(row*bitmap.lines)+4);
         ComPtr<IWICBitmap> surface;
         if(FAILED(imaging->CreateBitmap(bitmap.width,bitmap.height,GUID_WICPixelFormat32bppPBGRA,WICBitmapCacheOnLoad,&surface)))return false;
         ComPtr<ID2D1RenderTarget> target;
         auto props=D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE,
             D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,D2D1_ALPHA_MODE_PREMULTIPLIED),96,96);
         if(FAILED(draw->CreateWicBitmapRenderTarget(surface.Get(),props,&target)))return false;
+        // Preserve the whole shaped line in one texture for long translated menu captions.
+        if(menu && bitmap.inkWidth>bitmap.width-4.f){
+            if(FAILED(layout->SetMaxWidth(std::ceil(bitmap.inkWidth)+1.f)))return false;
+            const float fit=(bitmap.width-4.f)/bitmap.inkWidth;
+            target->SetTransform(D2D1::Matrix3x2F::Scale(fit,1.f,D2D1::Point2F(2.f,1.f)));
+        }
         target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         static const float colors[10][3]={{0,0,0},{1,0,0},{0,1,0},{1,1,0},{.2f,.4f,1},{0,1,1},{1,0,1},{1,1,1},{1,.5f,0},{.5f,.5f,.5f}};
         ComPtr<ID2D1SolidColorBrush> brushes[10];
@@ -150,6 +229,10 @@ public:
         if(FAILED(surface->Lock(&rect,WICBitmapLockRead,&locked)))return false;
         UINT stride=0,size=0;BYTE *pixels=nullptr;
         if(FAILED(locked->GetStride(&stride)) || FAILED(locked->GetDataPointer(&size,&pixels)))return false;
+        if(styledChat) {
+            packChatInk(pixels,stride,fontSize,bitmap);
+            return true;
+        }
         bitmap.rgba.resize((size_t)bitmap.width*bitmap.height*4);
         for(int y=0;y<bitmap.height;++y)for(int x=0;x<bitmap.width;++x){
             const BYTE *p=pixels+y*stride+x*4;BYTE *q=&bitmap.rgba[((size_t)y*bitmap.width+x)*4];

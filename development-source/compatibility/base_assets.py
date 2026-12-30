@@ -9,6 +9,16 @@ def stage(tree):
     (common / "st_beta_version.h").write_text(f'#define ST_BETA_BUILD_LABEL "{BUILD_LABEL}"\n')
     startup = common / "common.cpp"
     init = startup.read_text()
+    client_shutdown = '\t\tCL_Shutdown ();'
+    server_shutdown = '\t\tSV_Shutdown (va("Server fatal crashed: %s\\n", com_errorMessage));'
+    fatal_order = server_shutdown + '\n' + client_shutdown
+    if fatal_order not in init:
+        old = client_shutdown + '\n' + server_shutdown
+        if init.count(old) != 1:
+            raise ValueError("Unexpected engine fatal shutdown order")
+        # The local game releases Ghoul2 instances through the client renderer.
+        init = init.replace(old, fatal_order)
+        startup.write_text(init)
     marker = 'Com_Printf ("--- Common Initialization Complete ---\\n");'
     if "ST_BETA_BUILD_LABEL" not in init:
         if init.count(marker) != 1:

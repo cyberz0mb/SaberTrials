@@ -56,6 +56,7 @@ static void SPUI_RequestNavigation(int destination){
  else SPUI_Navigate(destination);
 }
 static void SPUI_Click(int id,int arg){
+ if(profileStage::click(id))return;
  const int keyboard=trap->Cvar_VariableValue("st_virtualKeyboard");
  if(id==102||(id==101&&(keyboard==1||(keyboard==0&&trap->Cvar_VariableValue("st_uiPadClick")&&
     !trap->Cvar_VariableValue("st_physicalKeyboard"))))){SPN_Open();return;}

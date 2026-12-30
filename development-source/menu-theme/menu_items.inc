@@ -61,6 +61,20 @@ static itemDef_t *ThemeNavRow(menuDef_t *menu,itemDef_t *neighbor,const char *id
 #include "finder_items.inc"
 #include "classic_settings.h"
 
+// Keep the authored hit area, font and highlight when a retail row opens Setup.
+static void ThemeVideoLink(menuDef_t *menu,const char *id,const char *label,const char *value,const char *action) {
+    if (auto *row=Menu_FindItemByName(menu,id)) {
+        row->type=ITEM_TYPE_BUTTON;
+        row->text=label;
+        row->text2=value;
+        row->text2alignx=DC->textWidth(STML_ItemLabel(label,label),row->textscale,row->iMenuFont)+8;
+        row->text2aligny=0;
+        row->cvar=NULL;
+        row->descText=NULL;
+        row->action=action;
+    }
+}
+
 static void ThemeItems(menuDef_t *menu) {
     const char *name = menu->window.name;
     if (!name) return;
@@ -132,6 +146,36 @@ static void ThemeItems(menuDef_t *menu) {
     if (!ST_ClassicLayout()) return;
     bool setup=!Q_stricmp(name,"setup_menu") || !Q_stricmp(name,"ingame_setup");
     bool controls=!Q_stricmp(name,"controlsMenu") || !Q_stricmp(name,"ingame_controls");
+    if (setup) {
+        char active[32];
+        DC->getCVarString("st_activeRenderer",active,sizeof(active));
+        const bool vulkan=!Q_stricmp(active,"rd-vulkan");
+        const char *renderer=vulkan?"Vulkan":!Q_stricmp(active,"rd-vanilla")?"Vanilla":"Rend2";
+        ThemeVideoLink(menu,"graphics","Renderer",renderer,"uiScript stThemeGraphics ;");
+        // Both retail Video pages leave one row between Renderer and Video Mode.
+        if (auto *graphics=Menu_FindItemByName(menu,"graphics")) {
+            auto rect=graphics->window.rectClient;
+            rect.y+=rect.h;
+            const char *action="uiScript stThemeLighting ;";
+            auto *mode=ThemeNavRow(menu,graphics,"stLighting","Lighting and shadows",rect,action);
+            if (mode) {
+                mode->window.group=graphics->window.group;
+                mode->window.flags=(mode->window.flags & ~WINDOW_VISIBLE) | (graphics->window.flags & WINDOW_VISIBLE);
+                memcpy(mode->window.foreColor,graphics->window.foreColor,sizeof(vec4_t));
+                mode->mouseEnter="show highlight2 ;";
+                mode->mouseExit="hide highlight2 ;";
+                ThemeVideoLink(menu,"stLighting",mode->text,DC->getCVarValue("st_lightingMode")?"Auto":"Manual",action);
+            }
+        }
+        ThemeVideoLink(menu,"dynamic_light","Dynamic lights",DC->getCVarValue("r_dynamiclight")?"On":"Off","uiScript stThemeVideoLight ;");
+        ThemeVideoLink(menu,"dynamic_glow","Dynamic glow",DC->getCVarValue("r_dynamicglow")?"On":"Off","uiScript stThemeVideoGlow ;");
+        if (vulkan) {
+            const char *const modes[]={"Off","On","Adaptive","Mailbox"};
+            const int sync=(int)DC->getCVarValue("r_swapInterval");
+            ThemeVideoLink(menu,"color_depth","HDR display output",DC->getCVarValue("r_stVulkanHDR")?"Auto":"Off","uiScript stThemeVideoHDR ;");
+            ThemeVideoLink(menu,"video_sync","V-Sync",modes[Com_Clampi(0,3,sync)],"uiScript stThemeVideoSync ;");
+        }
+    }
     if (setup || controls) {
         auto *neighbor=Menu_FindItemByName(menu,setup?"gamedefaultsmenubutton":"othercontrolbutton");
         if (!neighbor) return;

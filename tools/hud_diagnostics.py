@@ -1,4 +1,8 @@
 """Apply the shared FPS and lagometer layout to the three Windows client games."""
+from pathlib import Path
+from shutil import copyfile
+
+LAYOUT = Path(__file__).resolve().parents[1] / "development-source/compatibility/st_hud_layout.h"
 
 
 def replace_once(source, old, new):
@@ -8,6 +12,50 @@ def replace_once(source, old, new):
 
 
 def stage(tree):
+    copyfile(LAYOUT, tree / "codemp/qcommon" / LAYOUT.name)
+    stage_base(tree)
+    draw = tree / "codemp/cgame/cg_draw.c"
+    source = draw.read_text()
+    native = "ST_DrawCombatHud();" in source
+    if native:
+        hud = draw.with_name("cg_sabertrials_hud.inc")
+        layout = hud.read_text()
+        old = 'ST_HudFitText(x + (10 + 57*(slot%2))*s, y + (6 + 12*(slot/2))*s, 9*s, 53*s,'
+        if old in layout:
+            # The stroke atlas has upper-case letters and a few lower-case
+            # score glyphs. Keep all six team names inside the beveled frame.
+            hud.write_text(replace_once(layout, old, '''Q_strupr(number);
+            ST_HudFitText(x + (23 + 47*(slot%2))*s, y + (7 + 12*(slot/2))*s, 8*s, 42*s,'''))
+    if not native:
+        table = draw.with_name("cg_xcvar.h")
+        before = table.read_text()
+        if "XCVAR_DEF( st_hudScale," not in before:
+            table.write_text(replace_once(before, "XCVAR_DEF( cg_lagometer,",
+                        'XCVAR_DEF( st_hudScale, "100", NULL, CVAR_ARCHIVE )\nXCVAR_DEF( cg_lagometer,'))
+    elif "float teamHeight = 0;" in source:
+        start = source.index("            float teamHeight = 0;")
+        end = source.index(" - 8);", start) + len(" - 8);")
+        source = source[:start] + """            const int teams = cgs.tffaCount > 2 ? cgs.tffaCount :
+                (cgs.gametype >= GT_TEAM && cgs.gametype != GT_SIEGE ? 2 : 0);
+            ST_DrawHudScore(ST_HudScoreTop(ST_HudScale(), teams) - 8);""" + source[end:]
+        draw.write_text(source)
+    if "ST_HudGraphBottom(" in source:
+        return
+    start = source.index("    float bottom = 358;")
+    end = source.index("    CG_FillRect(ax, ay,", start)
+    measure = ("ST_HudGraphBottom(st_hudStyle.integer, ST_HudScale())" if native
+               else "ST_HudGraphBottom(stCommunityHudStyle.integer, st_hudScale.value * .01f)")
+    source = source[:start] + f"""    const float bottom = {measure};
+    aw = ST_HUD_GRAPH_WIDTH;
+    ah = ST_HUD_GRAPH_HEIGHT;
+    ax = ST_HUD_INSET * pixelWidth;
+    ay = bottom - ah;
+""" + source[end:]
+    source = replace_once(source, '#include "cg_local.h"', '#include "cg_local.h"\n#include "qcommon/st_hud_layout.h"')
+    draw.write_text(source)
+
+
+def stage_base(tree):
     folder = tree / "codemp/cgame"
     draw = folder / "cg_draw.c"
     source = draw.read_text()

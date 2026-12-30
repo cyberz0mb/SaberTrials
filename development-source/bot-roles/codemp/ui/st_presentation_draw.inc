@@ -105,7 +105,12 @@ static void STP_DrawBoard(const STPPainter*p,const STPBoard*b) {
  }
  p->text(48,65,544,.62f,b->subtitle,stpMuted,0);
  if(b->teams){snprintf(text,sizeof(text),"RED %d     /     BLUE %d",b->red,b->blue);p->text(388,43,204,.65f,text,stpText,1);}
- p->text(48,88,544,.76f,b->result?b->outcome:"GLOBAL RANK: unavailable",b->result?stpGold:stpMuted,0);
+ if(b->globalRank>0)snprintf(text,sizeof(text),"GLOBAL RANK: #%d",b->globalRank);
+ else snprintf(text,sizeof(text),"GLOBAL RANK: %s",b->globalRank<0?"unranked":"unavailable");
+ if(b->result){
+  p->text(48,88,b->globalRank?345:544,.76f,b->outcome,stpGold,0);
+  if(b->globalRank)p->text(408,88,184,.76f,text,stpMuted,1);
+ }else p->text(48,88,544,.76f,text,stpMuted,0);
  p->fill(48,112,544,.5f,stpCyan);
  p->text(74,115,200,.53f,"PLAYER",stpMuted,0);
  if(b->mode==6 && b->classicStats){

@@ -59,6 +59,7 @@ class AccountStore:
             ])
             for statement in statements:
                 self.db.execute(statement)
+            self.db.execute('CREATE INDEX IF NOT EXISTS format_points_by_total ON format_points(points)')
             self.db.execute('''CREATE TABLE IF NOT EXISTS account_server_endpoints(
                 server TEXT PRIMARY KEY REFERENCES servers(id), endpoint TEXT NOT NULL UNIQUE)''')
             columns = {r['name'] for r in self.db.execute('PRAGMA table_info(account_challenges)')}
@@ -98,7 +99,7 @@ class AccountStore:
                 raise AccountError('Invalid or expired login request')
             if row['stage'] != 'approved':
                 return {'status': 'pending'}
-            profile = self._profile(row['player'])
+            profile = self._profile(row['player'], include_rank=True)
             token = secrets.token_urlsafe(32)
             expires = self.clock() + 7 * 86400
             self.db.execute('INSERT INTO account_sessions VALUES(?,?,?)',
@@ -170,15 +171,25 @@ class AccountStore:
             self.db.execute("UPDATE account_login_links SET stage='approved',player=?,csrf_hash=NULL WHERE id=?",
                             (player, request_id))
 
-    def _profile(self, player):
-        row = self.db.execute('''SELECT a.player,p.name,t.id AS team,t.tag FROM accounts a
+    def _profile(self, player, *, include_rank=False):
+        row = self.db.execute('''SELECT a.player,p.name,t.id AS team,t.tag,
+            COALESCE(f.points,0) AS points,
+            CASE WHEN ? AND f.points>0 THEN (
+                SELECT 1 + COUNT(*) FROM format_points higher
+                JOIN accounts ranked ON ranked.player=higher.player
+                WHERE higher.points>f.points AND ranked.enabled=1
+            ) END AS global_rank
+            FROM accounts a
             JOIN players p ON p.id=a.player LEFT JOIN members m ON m.player=a.player
-            LEFT JOIN teams t ON t.id=m.team WHERE a.player=? AND a.enabled=1''', (player,)).fetchone()
+            LEFT JOIN teams t ON t.id=m.team LEFT JOIN format_points f ON f.player=a.player
+            WHERE a.player=? AND a.enabled=1''', (include_rank, player)).fetchone()
         if not row:
             raise AccountError('Account is unavailable')
-        points = self.db.execute('SELECT points FROM format_points WHERE player=?', (player,)).fetchone()
-        return dict(format_points=points['points'] if points else 0, account=row['player'], name=native_name(row['name']),
-                    team=row['team'] or '', teamName=row['tag'] or '', verified=True)
+        profile = dict(format_points=row['points'], account=row['player'], name=native_name(row['name']),
+                       team=row['team'] or '', teamName=row['tag'] or '', verified=True)
+        if include_rank:
+            profile['global_rank'] = row['global_rank']
+        return profile
 
     def _session(self, session_hash):
         row = self.db.execute('SELECT * FROM account_sessions WHERE hash=? AND expires>?',
@@ -189,7 +200,7 @@ class AccountStore:
         return row
 
     def profile(self, token):
-        return self._profile(self._session(digest(token))['player'])
+        return self._profile(self._session(digest(token))['player'], include_rank=True)
 
     def logout(self, token):
         # Idempotent; dependent challenges and leases are deleted by foreign keys.

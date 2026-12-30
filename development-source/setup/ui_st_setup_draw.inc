@@ -24,7 +24,7 @@ static void SSUI_Setting(float x,float y,int i,bool compact){
  else if(s.kind==3){
   const float slider=compact?45:51,number=compact?39:49;
   float ratio=Com_Clamp(0,1,(r.number-s.low)/(s.high-s.low));UI_FillRect(vx,y+11,slider,2,scuLine);UI_FillRect(vx,y+11,slider*ratio,2,scuCyan);
-  if(camera||SSUI_ChatSetting(i))UI_FillRect(vx+(slider-3)*ratio,y+6,3,12,scuCyan);
+  if(camera||SSUI_ChatSetting(i)||!strcmp(s.name,"r_stFogDensity"))UI_FillRect(vx+(slider-3)*ratio,y+6,3,12,scuCyan);
   SCUI_Hit(vx,y,slider,23,2400+i,i,0);
   SSUI_Field(vx+slider+5,y,number,r.text,2200+i,1,i);
  }else if(!s.choices[0])SSUI_Field(vx,y,s.kind==5?58:106,r.text,2200+i,1,i);
@@ -46,31 +46,23 @@ static void SSUI_DrawSettings(){
  for(int i=0;i<SS_COUNT;++i)ssui.itemY[i]=-1;
  for(int i=0;i<SS_COUNT;){
   if(ssSettings[i].tab!=ssui.tab){++i;continue;}std::string group=ssSettings[i].group;groups.push_back({group,y});y+=24;int n=0;
-  const int groupColumns=group=="Chat"?1:columns;
+  const int groupColumns=columns;
   while(i<SS_COUNT&&ssSettings[i].tab==ssui.tab&&group==ssSettings[i].group){
    if(group!="Advanced video"||ssui.advanced){ssui.itemY[i]=(int)(y+(n/groupColumns)*rowHeight);rows.push_back(i);++n;}++i;
   }y+=((n+groupColumns-1)/groupColumns)*rowHeight+9;
  }
  ssui.maxScroll=std::max(0,(int)(y-bottom-11));
- if(ssui.scroll<0){ssui.scroll=SSUI_ChatSetting(ssui.setting)?0:std::max(0,ssui.itemY[ssui.setting]-(int)top);}
+ if(ssui.scroll<0){ssui.scroll=std::max(0,ssui.itemY[ssui.setting]-(int)top);}
  ssui.scroll=std::max(0,std::min(ssui.maxScroll,ssui.scroll));
- if(ssui.tab==0){SCUI_Button(20,181,100,22,"Performance",2910,0,0,qfalse);SCUI_Button(126,181,100,22,"Balanced",2911,0,0,qfalse);SCUI_Button(232,181,100,22,"Quality",2912,0,0,qfalse);SCUI_Button(510,181,98,22,"Driver info",2906,0,0,qfalse);}
+ if(ssui.tab==0){SCUI_Button(20,181,100,22,"Performance",2910,0,0,qfalse);SCUI_Button(126,181,100,22,"Balanced",2911,0,0,qfalse);SCUI_Button(232,181,100,22,"Quality",2912,0,0,qfalse);SCUI_Button(338,181,122,22,"Auto detect",2913,0,0,qfalse);SCUI_Button(510,181,98,22,"Driver info",2906,0,0,qfalse);}
  for(auto& g:groups){float gy=g.second-ssui.scroll;if(gy>=top&&gy+22<=bottom){if(g.first=="Advanced video")SCUI_Button(20,gy,588,22,ssui.advanced?"-  Advanced video":"+  Advanced video",2907,0,0,qfalse);else SCUI_Text(24,gy+4,.62f,g.first.c_str(),scuMuted);}}
  int col=0;std::string previous;
- float chatTop=bottom,chatBottom=top;
  for(int i:rows){
   if(previous!=ssSettings[i].group){previous=ssSettings[i].group;col=0;}
   const float ry=ssui.itemY[i]-ssui.scroll;
-  const bool chat=SSUI_ChatSetting(i);
-  const int column=chat?0:col%columns;
-  if(chat){
-   chatTop=std::min(chatTop,std::max(top,ry-20));
-   chatBottom=std::max(chatBottom,std::min(bottom,ry+rowHeight));
-  }
+  const int column=col++%columns;
   if(ry>=top&&ry+rowHeight-2<=bottom)SSUI_Setting(20+column*302,ry,i,compact);
-  ++col;
  }
- if(chatBottom-chatTop>=rowHeight-2)SSUI_ChatPreview(chatTop,chatBottom);
  SSUI_Scrollbar(top,bottom,compact?259.f:611.f);
  if(compact)UI_FillRect(273,183,1,245,scuLine);
  if(ssui.tab==5){

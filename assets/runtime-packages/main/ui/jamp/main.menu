@@ -14,7 +14,8 @@ itemDef { name play rect 23 133 153 40 type 1 text "Play" forecolor 0 0 0 0 visi
 itemDef { name profile rect 23 179 153 40 type 1 text "Profile" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; close main ; open playerMenu ; } }
 itemDef { name controls rect 23 225 153 40 type 1 text "Controls" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; close main ; open controlsMenu ; } }
 itemDef { name setup rect 23 271 153 40 type 1 text "Setup" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; close main ; open setup_menu ; } }
-itemDef { name exit rect 23 317 153 40 type 1 text "Exit" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; open st_main_exit ; } }
+itemDef { name community rect 23 317 153 40 type 1 text "Community" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; uiScript stCommunity ; } }
+itemDef { name exit rect 23 363 153 40 type 1 text "Exit" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; open st_main_exit ; } }
 itemDef { name account_link rect 518 26 107 29 type 1 text "Account / Log in" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; open st_main_account ; } }
 itemDef { name motion rect 516 435 105 27 type 1 text "Menu motion" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; uiScript stMenuMotion ; } }
 }
@@ -28,7 +29,8 @@ itemDef { name play rect 23 133 153 40 type 1 text "Play" forecolor 0 0 0 0 visi
 itemDef { name profile rect 23 179 153 40 type 1 text "Profile" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; close mainMenu ; open playerMenu ; } }
 itemDef { name controls rect 23 225 153 40 type 1 text "Controls" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; close mainMenu ; open controlsMenu ; } }
 itemDef { name setup rect 23 271 153 40 type 1 text "Setup" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; close mainMenu ; open setup_menu ; } }
-itemDef { name exit rect 23 317 153 40 type 1 text "Exit" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; open st_main_exit ; } }
+itemDef { name community rect 23 317 153 40 type 1 text "Community" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; uiScript stCommunity ; } }
+itemDef { name exit rect 23 363 153 40 type 1 text "Exit" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; open st_main_exit ; } }
 itemDef { name account_link rect 518 26 107 29 type 1 text "Account / Log in" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; open st_main_account ; } }
 itemDef { name motion rect 516 435 105 27 type 1 text "Menu motion" forecolor 0 0 0 0 visible 1 action { play "sound/interface/button1.wav" ; uiScript stMenuMotion ; } }
 }

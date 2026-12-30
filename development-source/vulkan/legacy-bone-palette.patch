@@ -1,0 +1,16 @@
+--- a/codemp/rd-vulkan/tr_ghoul2.cpp
++++ b/codemp/rd-vulkan/tr_ghoul2.cpp
+@@ -4481,6 +4378,13 @@
+ 		return qfalse;
+ 	}
+ 
++#ifdef USE_VBO_GHOUL2
++	// The shipped skinning shader has 72 matrix slots. CPU rendering supports larger rigs.
++	if (vk.vboGhoul2Active && (bAlreadyCached ? pinmodel->numBones : LittleLong(pinmodel->numBones)) > 72) {
++		ri.Printf(PRINT_WARNING, "Vulkan GPU skinning supports 72 bones: %s\n", mod_name);
++		return qfalse;
++	}
++#endif
+ 	mod->type	   = MOD_MDXM;
+ 	mod->dataSize += size;
+ 

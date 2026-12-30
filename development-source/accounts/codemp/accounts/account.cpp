@@ -1,6 +1,7 @@
 #include "account.h"
 #include "vendor/json.hpp"
 #include <cmath>
+#include <limits>
 #include <set>
 #include <vector>
 #include <stdexcept>
@@ -35,8 +36,21 @@ bool Profile(const json& j,View& view){
  const auto team=j.at("team").get<std::string>(),tag=j.at("teamName").get<std::string>();
  if(!Id(id)||!Text(name,63)||!Text(tag,63,true)||team.size()>128||team.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.:-")!=std::string::npos||(team.empty()!=tag.empty()))return false;
  view.status="Signed in with Discord.";
- if(j.contains("format_points") && j["format_points"].is_number_unsigned())
-  view.status="Format points: "+std::to_string(j["format_points"].get<uint64_t>());
+ view.globalRank=0;
+ const auto rank=j.find("global_rank");
+ if(rank!=j.end()){
+  if(rank->is_null())view.globalRank=-1;
+  else if(rank->is_number_unsigned()){
+   const auto place=rank->get<uint64_t>();
+   if(place>0 && place<=static_cast<uint64_t>(std::numeric_limits<int>::max()))view.globalRank=static_cast<int>(place);
+  }
+ }
+ if(j.contains("format_points") && j["format_points"].is_number_unsigned()){
+  const auto points=std::to_string(j["format_points"].get<uint64_t>());
+  if(view.globalRank>0)view.status="Global Rank #"+std::to_string(view.globalRank)+" / "+points+" points";
+  else if(view.globalRank<0)view.status="Global Rank: unranked";
+  else view.status="Format points: "+points;
+ }
  view.name=name;view.team=tag;view.signedIn=true;return true;
 }
 double Expires(const json& j,double now,double maximum){
@@ -51,7 +65,7 @@ bool ValidBrowserUrl(const std::string& url){
  return Id(url.substr(prefix.size(),32))&&url.substr(prefix.size()+32,7)=="&token="&&Token(url.substr(prefix.size()+39));
 }
 Client::~Client(){Erase(saved_.token);Erase(poll_);Erase(browser_);}
-void Client::Hide(){view_.signedIn=false;view_.name="Signed out";view_.team.clear();}
+void Client::Hide(){view_.signedIn=false;view_.name="Signed out";view_.team.clear();view_.globalRank=0;}
 void Client::Clear(const char* status){Erase(saved_.token);saved_.expires=0;saved_.logout=false;++revision_;Hide();view_.busy=false;view_.status=status;}
 void Client::Fail(const char* status){start_=false;request_.clear();Erase(poll_);Erase(browser_);Hide();view_.busy=false;view_.status=status;}
 void Client::Restore(const Saved& saved,double now){

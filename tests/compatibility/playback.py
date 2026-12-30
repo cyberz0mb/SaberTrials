@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -94,7 +95,7 @@ def test_ja_wheel(exe, home, mod):
     print(f"Selected all {len(expected)} JA+ wheel entries across {len(pages)} pages; verified {len(expected_wire)} reliable commands.")
 
 
-def run(exe, home, game, lines, data=DATA, renderer="rd-vanilla", safe=True):
+def run(exe, home, game, lines, data=DATA, renderer="rd-vanilla", safe=True, private=False):
     mod = home / game
     mod.mkdir(parents=True, exist_ok=True)
     (mod / "compat-qa.cfg").write_text("\n".join(lines) + "\n", encoding="ascii")
@@ -104,9 +105,15 @@ def run(exe, home, game, lines, data=DATA, renderer="rd-vanilla", safe=True):
     args = [exe, "+safe"] if safe else [exe]
     for key, value in settings.items():
         args.extend(["+set", key, str(value)])
-    startup = subprocess.STARTUPINFO()
-    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-    subprocess.run(args + ["+exec", "compat-qa.cfg"], cwd=exe.parent, startupinfo=startup, timeout=75, check=True)
+    command=args+["+exec","compat-qa.cfg"]
+    if private:
+        sys.path.insert(0,str(ROOT/"tests/vulkan-native"))
+        from private_desktop import run_private
+        assert run_private(command,exe.parent,{"LOCALAPPDATA":str(home/"local")},90)==0,home
+    else:
+        startup = subprocess.STARTUPINFO()
+        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        subprocess.run(command,cwd=exe.parent,startupinfo=startup,timeout=75,check=True)
     return "\n".join(f.read_text(errors="replace") for f in home.rglob("qconsole.log"))
 
 

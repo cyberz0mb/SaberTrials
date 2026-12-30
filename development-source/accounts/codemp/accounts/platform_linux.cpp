@@ -17,7 +17,7 @@ size_t Receive(char* data,size_t size,size_t count,void* context){
 struct Request {CURL* handle=nullptr;curl_slist* headers=nullptr;~Request(){if(handle)curl_easy_cleanup(handle);if(headers)curl_slist_free_all(headers);}};
 }
 Response Send(const Job& job){
- if(job.path!="/healthz"&&job.path!="/v1/login/start"&&job.path!="/v1/login/poll"&&job.path!="/v1/me"&&job.path!="/v1/logout"&&job.path!="/v2/connection/authorize"&&job.path!="/v2/server/challenge"&&job.path!="/v1/server/redeem"&&job.path!="/v1/server/renew")return {};
+ if(job.path!="/healthz"&&job.path!="/v1/login/start"&&job.path!="/v1/login/poll"&&job.path!="/v1/me"&&job.path!="/v1/logout"&&job.path!="/v2/connection/authorize"&&job.path!="/v2/server/challenge"&&job.path!="/v1/server/redeem"&&job.path!="/v1/ranked/heartbeat"&&job.path!="/v1/server/format-result"&&job.path!="/v1/server/renew")return {};
  if((job.method!="GET"&&job.method!="POST")||job.body.size()>4096||(!job.bearer.empty()&&!Token(job.bearer)))return {};
  static const bool initialized=curl_global_init(CURL_GLOBAL_DEFAULT)==CURLE_OK;if(!initialized)return {};
  Request r;r.handle=curl_easy_init();if(!r.handle)return {};

@@ -182,7 +182,7 @@ void CL_FlushMemory( void ) {"""),
         ('UIVM_KeyEvent(A_HOME,qtrue);', 'if (CL_TrialsGame()) UIVM_KeyEvent(A_HOME,qtrue);\n        else { foreignPage = 0; foreignSlot = -1; wheelX = wheelY = 0; }'),
         ('else UIVM_KeyEvent(key,qtrue);','else if (CL_TrialsGame()) UIVM_KeyEvent(key,qtrue);\n    else CL_ForeignKey(key);')])
     edit("cl_st_menu_font.inc", [
-        ("ST_MenuTextureCount = 192", "ST_MenuTextureCount = 128"),
+        ("ST_MenuTextureCount = 192", "ST_MenuTextureCount = 120"),
         ("void STML_ResetFont() {","void STML_ResetFont() {\n    CL_ResetPersonalArt();")])
     edit("cl_st_setup.inc", [
         ("static void SS_Open(){", """static const char *SS_ModRestriction(const char *name) {

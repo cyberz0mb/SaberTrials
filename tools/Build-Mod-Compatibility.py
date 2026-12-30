@@ -79,10 +79,14 @@ def build_stock():
     compat_scoreboard.stage_module(source, archive)
     import_module("team_vitals").stage(source/"codemp/cgame")
     cosmetic_outfits.stage_cgame(source)
+    import_module("player_status").stage_cgame(source)
     community_huds.stage_cgame(source)
     duel_privacy.stage_client(source)
     ingame_typography.stage_cgame(source)
     import_module("live_match_update").cgame(source)
+    import_module("prediction_layout").stage_teleport_contact(source)
+    import_module("renderer_surfaces").stage_surface_cgame(source)
+    import_module("character_effects").stage_cgame(source)
     flags = import_module("Build-Adaptive-Network").FLAGS
     subprocess.run(["cmake", "-S", source, "-B", OUT / "stock-build", "-G", "Visual Studio 18 2026",
                     "-A", "x64", *[f"-D{f}={'ON' if f in ('BuildMPUI','BuildMPCGame') else 'OFF'}" for f in flags]], check=True)
@@ -93,10 +97,13 @@ def build_stock():
     compat_scoreboard.stage_module(ja_source, archive)
     import_module("team_vitals").stage(ja_source/"codemp/cgame")
     cosmetic_outfits.stage_cgame(ja_source)
+    import_module("player_status").stage_cgame(ja_source)
     community_huds.stage_cgame(ja_source)
     duel_privacy.stage_client(ja_source)
     ingame_typography.stage_cgame(ja_source)
     import_module("live_match_update").cgame(ja_source)
+    import_module("prediction_layout").stage_teleport_contact(ja_source)
+    import_module("character_effects").stage_trail_owner(ja_source)
     subprocess.run(["cmake","-S",ja_source,"-B",OUT/"ja-build","-G","Visual Studio 18 2026",
                     "-A","x64",*[f"-D{f}={'ON' if f=='BuildMPCGame' else 'OFF'}" for f in flags]],check=True)
     subprocess.run(["cmake","--build",OUT/"ja-build","--config","Release","--parallel","1",
@@ -116,11 +123,79 @@ def stage_video_presets(tree):
         return source[start:end]
 
     updated = existing.replace(preset_handler(existing), preset_handler(canonical), 1)
+    header = 'st_video_hardware.h'
+    shutil.copyfile(ROOT / 'development-source/setup' / header, target.parent / header)
+    if f'#include "{header}"' not in updated:
+        updated = updated.replace('#include "st_setup_core.h"', '#include "st_setup_core.h"\n#include "st_video_hardware.h"')
+    if 's.dependency==6' not in updated:
+        start = canonical.index(' if(s.dependency==6')
+        end = canonical.index(' if(s.dependency==2', start)
+        updated = updated.replace(' if(s.dependency==2', canonical[start:end]+' if(s.dependency==2', 1)
     if updated != existing:
         target.write_text(updated)
+    main = tree/'codemp/client/cl_main.cpp'
+    text = main.read_text()
+    old = '#define DEFAULT_RENDER_LIBRARY "rd-vanilla"'
+    if old in text:
+        main.write_text(text.replace(old, '#define DEFAULT_RENDER_LIBRARY "rd-vulkan"'))
+    stage_video_catalog(tree)
+
+
+def stage_video_catalog(tree):
+    path = tree / 'codemp/ui/st_setup_catalog.h'
+    maintained = (ROOT / 'development-source/setup/st_setup_catalog.h').read_text().splitlines(True)
+    source = path.read_text()
+    anchors = dict(cl_renderer='r_mode', r_stModelMotion='r_intensity', r_stWeather='r_intensity',
+                   r_enhancedModels='r_detailtextures', r_vbo_models='r_detailtextures',
+                   r_stWeatherDetail='r_intensity', r_stFogDensity='r_intensity', r_dlightMode='r_intensity', r_fbo='r_intensity', r_stVulkanHDR='r_intensity',
+                   r_stHDRPaperWhite='r_intensity', r_stHDRPeak='r_intensity', r_bloom='r_intensity',
+                   r_bloom_threshold='r_intensity', r_bloom_intensity='r_intensity',
+                   r_sunShadows='r_hdr', r_shadowMapSize='r_hdr')
+    for name, anchor in anchors.items():
+        prefix = ' {"' + name + '",'
+        row, = (line for line in maintained if line.startswith(prefix))
+        source = ''.join(line for line in source.splitlines(True) if not line.startswith(prefix))
+        pos = source.index(' {"' + anchor + '",')
+        source = source[:pos] + row + source[pos:]
+    if source != path.read_text():
+        path.write_text(source)
+
+
+def stage_video_menu(tree):
+    stage_video_catalog(tree)
+    ui = tree / 'codemp/ui'
+    draw = ui / 'ui_st_setup_draw.inc'
+    buttons = draw.read_text()
+    old_thumb = 'if(camera||SSUI_ChatSetting(i))UI_FillRect'
+    fog_thumb = 'if(camera||SSUI_ChatSetting(i)||!strcmp(s.name,"r_stFogDensity"))UI_FillRect'
+    if fog_thumb not in buttons:
+        if buttons.count(old_thumb) != 1:
+            raise ValueError('Missing Setup slider thumb')
+        buttons = buttons.replace(old_thumb, fog_thumb)
+    anchor = 'SCUI_Button(510,181,98,22,"Driver info"'
+    if '"Auto detect",2913' not in buttons:
+        if buttons.count(anchor) != 1:
+            raise ValueError('Missing Video preset toolbar')
+        buttons = buttons.replace(anchor, 'SCUI_Button(338,181,122,22,"Auto detect",2913,0,0,qfalse);' + anchor)
+    if buttons != draw.read_text():
+        draw.write_text(buttons)
+    actions = ui / 'ui_st_setup.inc'
+    handlers = actions.read_text()
+    anchor = 'Q_strncpyz(ssui.menu,m->window.name,sizeof(ssui.menu));SSUI_Call(100);'
+    if 'SSUI_Status(SSUI_Call(113,3,1))' not in handlers:
+        if handlers.count(anchor) != 1:
+            raise ValueError('Missing Setup open handler')
+        handlers = handlers.replace(anchor, anchor + 'SSUI_Status(SSUI_Call(113,3,1));')
+    if 'id>=2910&&id<=2913' not in handlers:
+        if handlers.count('id>=2910&&id<=2912') != 1:
+            raise ValueError('Missing Video preset action')
+        handlers = handlers.replace('id>=2910&&id<=2912', 'id>=2910&&id<=2913')
+    if handlers != actions.read_text():
+        actions.write_text(handlers)
 
 
 def stage_pause_browser(frontend):
+    stage_video_menu(frontend)
     polish = ROOT / "development-source/menu-polish"
     sys.path.insert(0, str(polish))
     try:
@@ -195,6 +270,7 @@ def build():
     stage_video_presets(tree)
     ja_client.patch_engine(tree)
     compat_renderers.patch(tree)
+    runpy.run_path(str(ROOT / 'development-source/enhanced-models/stage_motion.py'))['apply'](tree)
     import_module("startup_art").stage(tree)
     menu_theme.engine(tree)
     player_ignore.engine(tree / "codemp/client")
@@ -208,6 +284,19 @@ def build():
     stage_screenshot_paths(tree)
     import_module("rcon_menu").stage(tree)
     moderator_shortcuts.stage_engine(tree)
+    import_module("setup_live_preview").stage_engine(tree)
+    import_module("chat_typography").stage_engine(tree)
+    import_module("player_status").stage_engine(tree)
+    import_module("player_status").stage_catalog(tree)
+    import_module("setup_navigation").stage_engine(tree)
+    import_module("stage_weather_efx").engine(tree)
+    import_module("stage_weather_efx").setup(tree)
+    import_module("stage_dlc_manager").engine(tree)
+    import_module("character_effects").stage_engine(tree)
+    import_module("solar_setup").stage_engine(tree)
+    for backend in ("rd-vanilla", "rd-rend2", "rd-vulkan"):
+        import_module("character_effects").stage_renderer(tree, backend)
+    runpy.run_path(str(ROOT / "development-source/controls/navigation.py"))["engine"](tree)
     music_player.build_desktop()
     # After the mod's native library and the installed base library, try the
     # bundled OpenJK pair. Keep the original pure/unpacking checks above this.
@@ -255,6 +344,14 @@ def build():
     ja_client.patch_frontend(frontend)
     menu_theme.frontend(frontend)
     stage_pause_browser(frontend)
+    import_module("setup_live_preview").stage_ui(frontend)
+    import_module("player_status").stage_catalog(frontend)
+    import_module("setup_navigation").stage_ui(frontend)
+    import_module("stage_weather_efx").setup(frontend,ui=True)
+    import_module("character_effects").stage_ui(frontend)
+    import_module("stage_dlc_manager").ui(frontend)
+    import_module("solar_setup").stage_ui(frontend)
+    runpy.run_path(str(ROOT / "development-source/controls/navigation.py"))["frontend"](frontend)
     subprocess.run(["cmake", "-S", frontend, "-B", OUT / "ui-build", "-G", "Visual Studio 18 2026",
                     "-A", "x64", "-DST_STAFF_QA=OFF", f"-DST_DEPS={DIST / 'handedness-baseline-06/deps'}",
                     *[f"-D{flag}={'ON' if flag == 'BuildMPUI' else 'OFF'}" for flag in flags]], check=True)

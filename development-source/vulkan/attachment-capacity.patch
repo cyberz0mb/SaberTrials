@@ -1,0 +1,80 @@
+--- a/codemp/rd-vulkan/vk_attachments.cpp
++++ b/codemp/rd-vulkan/vk_attachments.cpp
+@@ -38,5 +38,5 @@
+ } vk_attach_desc_t;
+ 
+-static vk_attach_desc_t attachments[MAX_ATTACHMENTS_IN_POOL + 1]; // +1 for SSAA
++static vk_attach_desc_t attachments[MAX_ATTACHMENTS_IN_POOL];
+ static uint32_t num_attachments = 0;
+ 
+@@ -193,5 +193,5 @@
+ {
+     if (num_attachments >= ARRAY_LEN(attachments)) {
+-        ri.Error(ERR_FATAL, "Attachments array overflow: max attachments: %d while %d given", (int)ARRAY_LEN(vk.image_memory), num_attachments);
++        ri.Error(ERR_FATAL, "Attachment pool has %u slots, requested %u images", (unsigned int)ARRAY_LEN(attachments), num_attachments + 1);
+     }
+     else {
+@@ -316,10 +316,11 @@
+             uint32_t height = gls.captureHeight;
+ 
+-            create_color_attachment( width, height, VK_SAMPLE_COUNT_1_BIT, vk.color_format,
++            // Glow geometry reuses scene depth, including its supersampled pixel coordinates.
++            create_color_attachment( glConfig.vidWidth, glConfig.vidHeight, VK_SAMPLE_COUNT_1_BIT, vk.color_format,
+                 usage, &vk.dglow_image[0], &vk.dglow_image_view[0], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, qfalse );
+ 
+             if( vk.msaaActive ){
+-                create_color_attachment( width, height, (VkSampleCountFlagBits)vkSamples, vk.color_format,
+-                usage, &vk.dglow_msaa_image, &vk.dglow_msaa_image_view, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, qfalse );          
++                create_color_attachment( glConfig.vidWidth, glConfig.vidHeight, (VkSampleCountFlagBits)vkSamples, vk.color_format,
++                VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, &vk.dglow_msaa_image, &vk.dglow_msaa_image_view, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, qfalse );
+             }
+ 
+@@ -356,6 +357,6 @@
+         if ( vk.refractionActive )
+ 		{
+-            uint32_t width = gls.captureWidth / REFRACTION_EXTRACT_SCALE;
+-            uint32_t height = gls.captureHeight / REFRACTION_EXTRACT_SCALE;
++            uint32_t width = glConfig.vidWidth / REFRACTION_EXTRACT_SCALE;
++            uint32_t height = glConfig.vidHeight / REFRACTION_EXTRACT_SCALE;
+ 
+             usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+--- a/codemp/rd-vulkan/vk_frame.cpp
++++ b/codemp/rd-vulkan/vk_frame.cpp
+@@ -217,6 +217,6 @@
+ 
+             desc.renderPass = vk.render_pass.dglow.extract.handle;
+-            desc.width = width;
+-            desc.height = height;
++            desc.width = glConfig.vidWidth;
++            desc.height = glConfig.vidHeight;
+ 
+             desc.attachmentCount = 2;
+--- a/codemp/rd-vulkan/vk_local.h
++++ b/codemp/rd-vulkan/vk_local.h
+@@ -33,5 +33,4 @@
+ -	glow & distortion?
+ -	using USE_REVERSED_DEPTH results in missing decals
+--	attachments[MAX_ATTACHMENTS_IN_POOL + 1]; // +1 for SSAA? Need to disable MSAA when SSAA enabled?
+ -	SSAA enabled: console font scaling. need to change clientgame files. which is not an option rn
+ -	look into empty descriptorset bindings: descriptorBindingPartiallyBound / VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT
+@@ -94,6 +93,7 @@
+ #define USE_DEDICATED_ALLOCATION
+ #endif
+-// depth + msaa + msaa-resolve + screenmap.msaa + screenmap.resolve + screenmap.depth + (bloom_extract + blur pairs + dglow_extract + blur pairs) + dglow-msaa
+-#define MAX_ATTACHMENTS_IN_POOL			( 6 + ( ( 1 + VK_NUM_BLUR_PASSES * 2 ) * 2 ) + 1  ) 
++// Three scene attachments, three screen-map attachments, glow MSAA, refraction, and SDR capture.
++// Bloom and glow each add one extraction image plus a horizontal/vertical blur pair per level.
++#define MAX_ATTACHMENTS_IN_POOL            (9 + 2 * (1 + 2 * VK_NUM_BLUR_PASSES))
+ 
+ #define GLOBAL_SHADER_C
+--- a/codemp/rd-vulkan/vk_renderpass.cpp
++++ b/codemp/rd-vulkan/vk_renderpass.cpp
+@@ -899,6 +899,6 @@
+     vk.renderPassIndex = RENDER_PASS_DGLOW;
+ 
+-    vk.renderWidth = gls.captureWidth;
+-    vk.renderHeight = gls.captureHeight;
++    vk.renderWidth = glConfig.vidWidth;
++    vk.renderHeight = glConfig.vidHeight;
+     vk.renderScaleX = vk.renderScaleY = 1.0f;
+ 

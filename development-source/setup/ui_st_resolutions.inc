@@ -11,7 +11,7 @@ constexpr Size presets[] = {{1280,720},{1280,800},{1366,768},{1440,900},{1600,90
                             {3440,1440},{3840,1080},{3840,1600},{3840,2160},{4096,2160},
                             {5120,1440},{5120,2160},{5120,2880},{5760,1080},{7680,1440},
                             {7680,2160},{7680,4320},{11520,2160}};
-constexpr int modal = 10, firstButton = 4000, perPage = 15;
+constexpr int modal = 10, firstButton = 4300, perPage = 15;
 static std::vector<Size> choices;
 static int page, setting;
 static Size selected;
@@ -26,8 +26,16 @@ static Size current(const char *mode) {
     return desktop;
 }
 
+static Size display() {
+    return {int(trap->Cvar_VariableValue("st_desktopWidth")), int(trap->Cvar_VariableValue("st_desktopHeight"))};
+}
 static std::string label(Size size) {
-    if (size == desktop) return "Desktop";
+    if (size == desktop) {
+        auto screen = display();
+        if (screen.first > 0 && screen.second > 0)
+            return "Desktop  " + std::to_string(screen.first) + " x " + std::to_string(screen.second);
+        return "Desktop";
+    }
     if (size == custom) return "Custom";
     if (size == Size{2400,600}) return "2400 x 600 (Surround)";
     return std::to_string(size.first) + " x " + std::to_string(size.second);
@@ -51,8 +59,15 @@ static void open(int index, const char *mode) {
             w >= 320 && h >= 200 && w <= 16384 && h <= 16384) choices.emplace_back(w, h);
     }
     if (selected.first > 0 && selected.second > 0) choices.push_back(selected);
+    const auto screen = display();
+    if (screen.first > 0 && screen.second > 0) {
+        choices.erase(std::remove_if(choices.begin()+2,choices.end(),[screen](Size size) {
+            return size.first > screen.first || size.second > screen.second;
+        }),choices.end());
+    }
     std::sort(choices.begin()+2, choices.end());
     choices.erase(std::unique(choices.begin(), choices.end()), choices.end());
+    if (std::find(choices.begin(), choices.end(), selected) == choices.end()) selected = custom;
     const int position = static_cast<int>(std::find(choices.begin(), choices.end(), selected) - choices.begin());
     page = position / perPage;
     ssui.modal = modal;
@@ -92,7 +107,7 @@ static void draw() {
     auto x = [scale](float position) { return 320.f + (position - 320.f) * scale; };
     auto button = [&](float left, float y, float width, const char *text, int id, bool active = false) {
         const float boxX = x(left), boxW = width * scale;
-        const bool focus = SCUI_Over(boxX, y, boxW, 24) || (!scui.pointerMode && scui.focus == id);
+        const bool focus = scui.pointerMode ? SCUI_Over(boxX, y, boxW, 24) : ssui.focus == id;
         vec4_t color;
         MSUI_Color(color, active, focus);
         RUI_Control(boxX, y, boxW, 24, "action", active, focus);
@@ -101,7 +116,7 @@ static void draw() {
     };
     UI_FillRect(x(45), 135, 550*scale, 288, scuInk);
     SCUI_Text(x(65), 152, .78f, "Resolution", scuCyan);
-    SCUI_Text(x(65), 175, .51f, "Fullscreen sizes depend on your display.", scuMuted);
+    SCUI_Text(x(65), 175, .51f, "Desktop follows your active display automatically.", scuMuted);
     const int count = static_cast<int>(choices.size());
     for (int row = 0, index = page * perPage; row < perPage && index < count; ++row, ++index) {
         button(65+(row%3)*172, 199+(row/3)*30, 165, label(choices[index]).c_str(),

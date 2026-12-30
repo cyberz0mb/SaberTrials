@@ -89,6 +89,7 @@ def split(full):
             "Both editions require Jedi Academy.",
             "Manual install: extract one edition's ZIP into GameData.",
             "Double-click SaberTrials.x86_64.exe to play or SaberTrialsDed.x86_64.exe to host.",
+            "To share weather on Base JKA or JA+, connect Discord in-game and choose Setup > Network > Shared weather > Find players.",
             "", GAME_GUIDE, "",
             "Optional language downloads for Lite", "",
         ]

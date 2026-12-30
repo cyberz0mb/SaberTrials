@@ -2,7 +2,26 @@
 from player_ignore import replace
 
 
+def stage_teleport_contact(tree):
+    predict = tree / "codemp/cgame/cg_predict.c"
+    replace(predict, "static void CG_TouchTriggerPrediction( void )",
+            "static void CG_TouchTriggerPrediction( qboolean teleportsOnly )")
+    marker = "\t\tif ( ent->eType == ET_ITEM && !spectator ) {"
+    replace(predict, marker, "\t\tif ( teleportsOnly && ent->eType != ET_TELEPORT_TRIGGER ) {\n"
+            "\t\t\tcontinue;\n\t\t}\n\n" + marker)
+    replace(predict, "if ( cg.predictedPlayerState.jumppad_frame != cg.predictedPlayerState.pmove_framecount )",
+            "if ( !teleportsOnly && cg.predictedPlayerState.jumppad_frame != cg.predictedPlayerState.pmove_framecount )")
+    replace(predict, "CG_TouchTriggerPrediction();", "CG_TouchTriggerPrediction( qfalse );")
+    marker = "\tif ( !moved ) {\n\t\tif ( cg_showMiss.integer )"
+    replace(predict, marker, "\tif ( !moved ) {\n"
+            "\t\t// The renderer can draw between input commands while the player is still inside the trigger.\n"
+            "\t\tCG_TouchTriggerPrediction( qtrue );\n\t\tif ( cg_showMiss.integer )")
+    marker = 'trap->Print ("exceeded PACKET_BACKUP on commands\\n");\n\t\t}\n\t\treturn;'
+    replace(predict, marker, marker.replace("\t\treturn;", "\t\tCG_TouchTriggerPrediction( qtrue );\n\t\treturn;"))
+
+
 def stage(tree):
+    stage_teleport_contact(tree)
     cg = tree / "codemp/cgame"
     game = tree / "codemp/game"
     header = cg / "cg_local.h"

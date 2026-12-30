@@ -22,7 +22,9 @@ When a player disconnects, everyone below that place moves up. A disconnect duri
 
 ## Official account points
 
-On an enrolled server connected to the updated Saber Trials accounts service, a signed-in player earns one point for completing a PUG round or a full Ladder series. Winning adds one more point. A tied PUG awards one completion point. The server records who was signed in when play began and checks that the same player finished. Guests, bots, spectators and mid-round substitutes can play, with substitutes becoming eligible at the next start. Account status displays the saved balance after refresh. These points persist across servers and sessions. Ladder position belongs to the current server session.
+On an enrolled server connected to the updated Saber Trials accounts service, a signed-in player earns one point for completing a PUG round or a full Ladder series. Winning adds one more point. A tied PUG awards one completion point. The server records who was signed in when play began and checks that the same player finished. Guests, bots, spectators and mid-round substitutes can play, with substitutes becoming eligible at the next start.
+
+Global Rank orders players by their combined PUG and Ladder points. Players with equal totals share a place, and the first eligible result gives a player their initial rank. Account Status shows the saved points and rank after refresh, and the scoreboard shows the rank. These points persist across servers and sessions. The Ladder position for the current server session has its own standings.
 
 For hosted rollout, update the accounts service and both the dedicated engine and game module. The server uses its existing enrollment credential. Results use unique identifiers so a retry cannot award the same points twice. If delivery fails, the server retries briefly and logs failures. A server shutdown or prolonged outage can lose an unsubmitted award.
 

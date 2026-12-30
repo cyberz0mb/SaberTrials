@@ -14,7 +14,7 @@ static bool SSUI_CameraView(){
  return ssui.active&&SSUI_IsMenu()&&SSUI_Ingame()&&ssui.tab==SSUI_CameraTab&&!ssui.manager&&!ssui.search[0]&&!ssui.modal&&RUI_Connected();
 }
 static int SSUI_Dirty(){return SSUI_Call(ssui.manager?STC_STATE:106).dirty;}
-static void SSUI_Start(){menuDef_t* m=Menu_GetFocused();memset(&ssui,0,sizeof(ssui));ssui.active=1;ssui.setting=-1;ssui.focus=2000;ssui.destination=-99;Q_strncpyz(ssui.menu,m->window.name,sizeof(ssui.menu));SSUI_Call(100);}
+static void SSUI_Start(){menuDef_t* m=Menu_GetFocused();memset(&ssui,0,sizeof(ssui));ssui.active=1;ssui.setting=-1;ssui.focus=2000;ssui.destination=-99;Q_strncpyz(ssui.menu,m->window.name,sizeof(ssui.menu));SSUI_Call(100);SSUI_Status(SSUI_Call(113,3,1));}
 static qboolean SSUI_Commit(){
  if(!ssui.field)return qtrue;
  if(ssui.field==1){auto r=SSUI_Call(102,ssui.setting,0,0,ssSettings[ssui.setting].name,ssui.edit);if(r.status<0){SSUI_Status(r);return qfalse;}}
@@ -75,7 +75,7 @@ static void SSUI_Click(stcHit_t h){
  else if(id==2905){if(SSUI_Dirty()){Q_strncpyz(ssui.status,"Apply or cancel pending edits before switching mods.",sizeof(ssui.status));}else ssui.modal=7;}
  else if(id==2906)ssui.modal=8;
  else if(id==2907)ssui.advanced=!ssui.advanced;
- else if(id>=2910&&id<=2912)SSUI_Status(SSUI_Call(113,id-2910));
+ else if(id>=2910&&id<=2913)SSUI_Status(SSUI_Call(113,id-2910));
  else if(id>=2920&&id<=2922){const char* commands[]={"follow\n","followprev\n","follownext\n"};trap->Cmd_ExecuteText(EXEC_APPEND,commands[id-2920]);Menus_CloseAll();trap->Key_SetCatcher(0);}
  else if(id>=3000&&id<3012){auto r=SSUI_Call(STC_ROWS,STC_CONFIGS,ssui.scroll/21+id-3000);Q_strncpyz(ssui.loadname,r.text,sizeof(ssui.loadname));r=SSUI_Call(111,0,0,0,NULL,ssui.loadname);SSUI_Status(r);if(r.status==2)ssui.modal=4;}
  else if(id==3100){auto r=SSUI_Call(110,0,0,0,NULL,ssui.filename);SSUI_Status(r);if(r.status==2)ssui.modal=3;}

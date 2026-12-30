@@ -10,33 +10,39 @@ blade radius and exact animated blade length. One native model entity draws the
 body, preserving scene depth/occlusion and camera render flags. The opaque body
 does not use forced post-processing or cast an extra stencil shadow.
 
-- **White Core off:** one opaque unlit RGB 0/0/0 body. No rim, glow shell or light
-  is submitted for the black blade.
-- **White Core on:** thin back-facing shells provide a narrow white energy edge
-  with a faint outer halo. The opaque body's depth keeps that edge outside the
-  black center instead of painting over it.
+The black core keeps a radius of 16% of the configured blade radius.
+The optional rim uses up to seven translucent back-facing shells. Depth
+testing keeps them behind the solid center at oblique angles. Black uses
+neither the stack of camera-facing glow sprites nor a white dynamic light.
 
-The same implementation is included by the Workbench and the match renderer,
-including staff and dual-saber blades. Existing White Core draft/apply/cancel
-behavior is retained. Other RGB colors retain their approved width, glow,
-core shaders, masks and white-center behavior.
+In **Saber workbench -> Crystal**, choose **Rim glow** for black or **Blade
+glow** for a color. Both use the same saved personal brightness setting,
+`st_bladeGlow`, from 0 to 100 with a default of 70. At 0 only the core
+remains. At 100 colored blades use the original full glow. White core
+remains independent for colored blades. Applying saves the draft for both
+hilts. Changing brightness leaves scene lighting and other players alone.
+
+**Saber trails -> Appearance -> Style** includes Water, Flame, Electrical
+and Lightning. These styles also animate the blade while it is held still.
+The blade effect uses the crystal's brightness slider. The swing trail
+keeps its own glow, opacity, density, speed and quality settings. Use
+**Match saber color** or select a separate primary color. For Water use
+**Water color** and select **Saber color** or **Custom**. Electrical has
+tighter arcs than Lightning. These are client-side effects and use the
+existing radial glow texture. Only the local player's blade gets them.
 
 `black_blade.py` generates the model using the MD3 structures in OpenJK's
 `codemp/qcommon/qfiles.h`. Clockwise triangle winding matches stock JKA MD3s;
 generation checks offsets, index bounds and nondegenerate quantized faces.
 It uses no stock model geometry or textures.
 
-`tools/Build-Black-Sabers.py` stages on the installed Profile/uniform frontend,
-compiles only UI/cgame, and updates the existing crystal PK3. All previous
-texture entries are byte-preserved; only its shader gains the new materials,
-plus the original mesh. The install is transactional and preserves the current
-combat/team/game modules, client engine, other assets and saved cfgs. No game
-is launched: gameplay and appearance acceptance are reserved for the user.
+For the current build use the engine, ui, trials, base and ja roles in
+`docs/SaberTrials-Windows-source.zip`. The older standalone black-blade
+builder uses an earlier frontend. The existing crystal PK3 provides the
+mesh and shaders used here.
 
-Build/check/install commands are `python tools/Build-Black-Sabers.py build`,
-`check`, and `install` (after one initial `prepare`). The native scene-submission
-contract reproduces the legacy border with White Core off, checks the new
-toggle, camera/depth flags, blade size/tip and missing-model fallback, and
-compares 42 colored-blade cases against the installed baseline. Those checks
-and archive integrity passed; neither gameplay nor final pixels were tested.
-The combined installed receipt is `dist/black-sabers-install.json`.
+The scene-submission test in `tests/black-sabers/render_contract.cpp`
+checks the slider range, camera flags, size, tip position and fallback. It
+also compares 42 colored-blade cases and checks personal trail ownership.
+The native actor effect tests exercise animation, geometry budgets and
+zero brightness. Appearance and multiplayer acceptance are separate in-game checks.

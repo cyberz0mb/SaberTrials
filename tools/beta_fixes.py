@@ -14,14 +14,14 @@ import beta_release
 
 EDITIONS = ("Full", "Lite")
 # Windows betas actually distributed to testers. Building a ZIP does not add it here.
-RELEASED_BASELINES = ("beta-1.11",)
+RELEASED_BASELINES = ("beta-1.16",)
 FIRST_BETA = RELEASED_BASELINES[0]
 FIX_NAME = "SaberTrials-Windows-Fix.zip"
 ARCHIVE = re.compile(r"SaberTrials-(Full|Lite)-(beta-\d+(?:\.\d+)+)\.zip")
 ENGINE = "SaberTrials/client/SaberTrials.x86_64.exe"
 LAUNCHERS = {"SaberTrials.x86_64.exe", "SaberTrialsDed.x86_64.exe"}
 NOTE = "SaberTrials/docs/ZIP-update.txt"
-DOWNLOAD_HINT = (f"Updating from {', '.join(RELEASED_BASELINES)} (Windows Full or Lite): close Saber Trials "
+DOWNLOAD_HINT = ("Already on a previous Windows Full or Lite release? Close Saber Trials "
                  f"and extract Fixes/{FIX_NAME} into GameData to update directly to {beta_release.VERSION}.")
 
 
@@ -80,7 +80,7 @@ def changed_files(previous, current):
     return {name for name, fingerprint in current.items() if previous.get(name) != fingerprint}
 
 
-def make_fix(release, current, baselines):
+def make_fix(release, current, baselines, language_packs=None):
     target = beta_release.VERSION
     changed = set()
     for ed in EDITIONS:
@@ -95,7 +95,7 @@ def make_fix(release, current, baselines):
     model_prefix = "SaberTrials/client/translator/models/"
     full_only = {n for n in changed if n in current["Full"] and n not in current["Lite"]}
     if full_only:
-        for pack in sorted((release / "Language-Packs").glob("SaberTrials-Language-*.zip")):
+        for pack in sorted((language_packs or release / "Language-Packs").glob("SaberTrials-Language-*.zip")):
             with ZipFile(pack) as archive:
                 contents = {i.filename: [i.file_size, i.CRC] for i in archive.infolist()
                             if not i.is_dir() and i.filename != "README.txt"}
@@ -107,7 +107,7 @@ def make_fix(release, current, baselines):
                 optional.update(contents)
                 packs_used.append(pack.name)
     changed.difference_update(optional)
-    # Unchanged presets introduced after 1.11 also belong in the cumulative ZIP.
+    # Include new presets in the update.
     # An actual change to an existing default requires a separate migration.
     for name in sorted(changed):
         if name not in current["Full"] or current["Full"][name] != current["Lite"].get(name):
@@ -121,11 +121,12 @@ def make_fix(release, current, baselines):
     folder.mkdir(exist_ok=True)
     output = folder / FIX_NAME
     note = (f"Saber Trials Windows update to {target}\r\n\r\n"
-            f"Apply once to an existing Windows Full or Lite installation of {', '.join(RELEASED_BASELINES)}.\r\n"
+            "Already on a previous Windows release? Apply once to your existing Full or Lite installation.\r\n"
             "Close the game and dedicated server. Extract the ZIP into Jedi Academy's GameData\r\n"
             "folder and replace matching game files. Keep any tournament presets you edited.\r\n"
             f"Start SaberTrials.x86_64.exe in GameData. The startup label should show {target}.\r\n"
-            "Keep your installed language packs. A first install requires a complete edition.\r\n")
+            "Keep your installed language packs. A first install requires a complete edition.\r\n\r\n"
+            "After extracting, start SaberTrials.x86_64.exe in GameData to check for future Windows updates.\r\n")
     if packs_used:
         note += ("Menus and on-screen keyboards are included. For the additional offline chat models,\r\n"
                  "extract the desired files from Language-Packs into GameData. To match Full, add all of these:\r\n"
@@ -193,7 +194,7 @@ def prepare_next(full, stage):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--release", type=Path, default=beta_release.ROOT / "dist/private-beta")
-    parser.add_argument("previous", type=Path, nargs="*", help="Full and Lite ZIPs to index, starting at beta 1.11")
+    parser.add_argument("previous", type=Path, nargs="*", help="Previously distributed Full or Lite ZIPs to index")
     args = parser.parse_args()
     current = current_indexes(args.release / beta_release.FULL, args.release / beta_release.LITE)
     for path in args.previous:

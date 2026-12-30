@@ -19,7 +19,7 @@ def prepare():
   shutil.copy2(ROOT/'development-source/chat/st_chat_appearance.h',dest/'codemp/ui/st_chat_appearance.h')
   shutil.copy2(ROOT/'development-source/client-game/codemp/ui/st_chat_layout.h',dest/'codemp/ui/st_chat_layout.h')
   if kind=='engine':
-   for n in ('cl_st_setup.inc','st_setup_core.h'):shutil.copy2(SRC/n,dest/'codemp/client'/n)
+   for n in ('cl_st_setup.inc','st_setup_core.h','st_video_hardware.h'):shutil.copy2(SRC/n,dest/'codemp/client'/n)
    p=dest/'codemp/client/st_controls_core.h'
    patch(p,'auto n=lower(s);for(auto prefix:', 'auto n=lower(s);if(n=="com_maxfps")return true;for(auto prefix:')
    patch(p,'"controls-test","purple-test"','"controls-test","purple-test","setup-test"')

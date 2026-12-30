@@ -36,12 +36,14 @@ static void SPUI_Start(){
  spui.scrollbar={};spui.draft.open(SPUI_Live());spui.scroll=0;spui.focus=100;spui.field=0;spui.modal=0;spui.hover=-1;spui.status.clear();spui.featureId.clear();SPUI_SyncSelection();SPUI_Filter();
  trap->Cvar_Set("ui_Name",spui.draft.value.name.c_str());
 }
+static void ST_ProfileStagePrepareEditor();
 static void SPUI_BeforePaint(){
- if(!SPUI_IsMenu()){SPN_Close(false);spui.active=false;return;}
+ ST_ProfileStagePrepareEditor();
+ if(!SPUI_IsMenu()){if(!spName.finishField&&!spName.finder)SPN_Close(false);spui.active=false;return;}
  menuDef_t* m=Menu_GetFocused();if(!spui.active||spui.menu!=m->window.name)SPUI_Start();
  if(itemDef_t* item=Menu_FindItemByName(m,"st_profile_preview")){
   const int flags=WINDOW_VISIBLE;
-  if(spui.modal||spName.active)item->window.flags &= ~flags;else item->window.flags|=flags;
+  item->window.flags &= ~flags; // The shared stage owns the single visible actor.
  }
 }
 static bool SPUI_Over(float x,float y,float w,float h){return uiInfo.uiDC.cursorx>=x&&uiInfo.uiDC.cursorx<=x+w&&uiInfo.uiDC.cursory>=y&&uiInfo.uiDC.cursory<=y+h;}
@@ -63,7 +65,9 @@ static void SPUI_Button(float x,float y,float w,float h,const char* text,int id,
  else SCUI_Label(x+5,y+(h-17*.53f)/2,w-10,.53f,text,color);
  if(enabled)SPUI_Hit(x,y,w,h,id,arg);
 }
+static void ST_ProfileStageMouse();
 static void SPUI_Mouse(){
+ ST_ProfileStageMouse();
  if(!spui.active)return;
  if(spName.active){spName.focusNavigation=false;return;}
  spui.mouse=true;if(spui.scrollbar.dragging&&!spui.modal){stmenu::move(spui.scrollbar,uiInfo.uiDC.cursory,spui.scroll);spui.hover=-1;return;}int hover=-1;
@@ -82,11 +86,13 @@ static void SPUI_Field(float x,float y,float w,int id,const std::string& text){
  }
 }
 static void SPUI_Click(int id,int arg);
+#include "ui_profile_stage.inc"
 #include "ui_st_profile_actions.inc"
 #include "ui_st_profile_draw.inc"
 static qboolean SPUI_Key(int key,qboolean down){
  if(!SPUI_IsMenu())return qfalse;if(!spui.active)SPUI_Start();
  if(spName.active){SPN_Key(key,down);return qtrue;}
+ if(profileStage::key(key,down))return qtrue;
  if(!down){if(key==A_MOUSE1)spui.scrollbar.dragging=false;return qtrue;}
  if(key==A_ESCAPE||key==A_JOY1){
   if(spui.modal==3){spui.modal=2;spui.focus=1011;spui.hits.clear();}
@@ -185,9 +191,12 @@ qboolean ST_ProfileQA(){
  else if(op=="assertvoice"){SPUI_Features();if(spui.sounds!=(a=="1"))fail("stock fallback mistaken for custom voice");}
  else if(op=="assertlazyfavorites"){for(const auto& model:spui.catalog.models)if(!SPUI_Var(sp::favoriteKey(model.key).c_str()).empty())fail("scanning creates one cvar per model");}
  else if(op=="sample"){
-  menuDef_t* m=Menu_GetFocused();itemDef_t* item=m?Menu_FindItemByName(m,"st_profile_preview"):NULL;
-  if(!item||!item->ghoul2)fail("animation instance missing");
-  else{float frame=0,speed=0;int first=0,last=0,flags=0;trap->G2API_GetBoneAnim(item->ghoul2,"model_root",uiInfo.uiDC.realTime,&frame,&first,&last,&flags,&speed,NULL,0);auto* model=item->typeData.model;Com_Printf("ST_PROFILE_ANIM frame=%.3f yaw=%.3f loop=%d\n",frame,model->angle+(float)uiInfo.uiDC.realTime/model->rotationSpeed,(flags&BONE_ANIM_OVERRIDE_LOOP)!=0);}
+  if(!profileStage::actor.g2)fail("animation instance missing");
+  else {
+   float frame=0,speed=0;int first=0,last=0,flags=0;
+   trap->G2API_GetBoneAnim(profileStage::actor.g2,"model_root",uiInfo.uiDC.realTime,&frame,&first,&last,&flags,&speed,nullptr,0);
+   Com_Printf("ST_PROFILE_ANIM frame=%.3f yaw=%.3f loop=%d\n",frame,profileStage::camera.yaw,(flags&BONE_ANIM_OVERRIDE_LOOP)!=0);
+  }
  }
  else if(op=="previewmissing")trap->Cvar_Set("ui_stProfileSelection","missing_profile_fixture/default");
  else if(op=="previewskinmissing")trap->Cvar_Set("ui_stProfileSelection","luffy/missing_profile_fixture");
@@ -207,7 +216,7 @@ qboolean ST_ProfileQA(){
   spQAServer="\\g_gametype\\0\\g_forcePowerDisable\\262143";if(SPUI_ForceAvailable())fail("Force enabled while all powers disabled");
   trap->GetConfigString=savedConfig;uiJediNonJedi=savedRole;spui.draft=savedDraft;std::copy(savedRanks,savedRanks+NUM_FORCE_POWERS,uiForcePowersRank);gTouchedForce=touched;
  }
- else if(op=="assertunavailable"){menuDef_t* m=Menu_GetFocused();itemDef_t* item=Menu_FindItemByName(m,"st_profile_preview");if(SPUI_Var("ui_stProfilePreviewAvailable")!="0"||(item&&item->ghoul2))fail("stale preview survived failed load");}
+ else if(op=="assertunavailable"){if(SPUI_Var("ui_stProfilePreviewAvailable")!="0" || profileStage::actor.g2)fail("stale preview survived failed load");}
  else if(op=="assertlive"){if(SPUI_Var(a.c_str())!=b)fail("live value mismatch");}
  else if(op=="assertpending"){if(spui.draft.value.model!=a)fail("pending model mismatch");}
  else if(op=="assertrows"){if(spui.rows.size()!=size_t(atoi(a.c_str())))fail("result count");}

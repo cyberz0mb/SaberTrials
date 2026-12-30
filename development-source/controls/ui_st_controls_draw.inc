@@ -66,12 +66,14 @@ static void SCUI_MouseScrollbar(void){
  UI_FillRect(center-2,trackY,4,trackH,scuLine);
  UI_FillRect(center-3,trackY+(trackH-thumbH)*scui.mouseScroll/127.f,6,thumbH,scuCyan);
 }
+#include "ui_st_controls_navigation.inc"
 static void SCUI_Draw(void){
  int i,count=0,scope=STC_ACTIONS,per=SCUI_PageSize();stcReply_t r;char line[256];
  float left=20,width=600,start=187;
  if(!SCUI_IsMenu()){if(scui.active){SCUI_Call(STC_CANCEL,0,0,0,NULL,NULL);scui.active=0;}return;}
  if(!scui.active||Q_stricmp(scui.menu,Menu_GetFocused()->window.name))SCUI_Start();
  scui.hitsCount=0;scui.scrollbar.visible=false;RUI_Shell();
+ if(!themeClassic){controlNavigation::draw();return;}
  if(!Q_stricmp(scui.menu,"controlsMenu")){
   const char* nav[]={"Play","Profile","Controls","Setup"};
   for(i=0;i<4;++i){float x=211+i*67;vec4_t color;bool focus=SCUI_Over(x,17,64,26)||(!scui.pointerMode&&scui.focus==1800+i);if(themeClassic)RUI_ClassicControl(x,17,64,26,i==2||focus);MSUI_Color(color,i==2,focus);SCUI_Fit(x+4,23,60,.67f,nav[i],color);SCUI_Hit(x,17,64,26,1800+i,i,0);if(i==2)RUI_Control(x,42,62,2,"tab",true,false);}

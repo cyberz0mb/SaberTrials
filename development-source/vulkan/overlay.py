@@ -13,6 +13,46 @@ def edit(path, before, after, count=1):
         raise ValueError(f'{path.name}: expected {count} occurrences of {before[:90]!r}, found {text.count(before)}')
     path.write_text(text.replace(before, after), encoding='utf-8', newline='\n')
 
+def stage_frame_uploads(engine):
+    rd = Path(engine) / 'codemp/rd-vulkan'
+    if 'The CPU mip chain stays RGBA8' not in (rd/'vk_image.cpp').read_text(encoding='utf-8'):
+        subprocess.run(['git', 'apply', '--ignore-space-change', '--unsafe-paths',
+                        '--directory='+rd.resolve().as_posix(), str(HERE/'texture-upload-sizes.patch')], check=True)
+
+    def update(name, before, after):
+        path = rd / name
+        if after not in path.read_text(encoding='utf-8'):
+            edit(path, before, after)
+
+    frame = rd / 'vk_frame.cpp'
+    early = '#ifdef USE_UPLOAD_QUEUE\n\tvk_flush_staging_buffer( qtrue );\n#endif\n'
+    if early in frame.read_text(encoding='utf-8'):
+        edit(frame, early, '')
+    submit = '    submit_info.pCommandBuffers = &vk.cmd->command_buffer;\n\n    if ( !ri.VK_IsMinimized() ) {'
+    update('vk_frame.cpp', submit, '''    submit_info.pCommandBuffers = &vk.cmd->command_buffer;
+
+    // Submit uploads after all draws have been recorded. A discarded frame never
+    // signals a binary semaphore that a later frame would have to consume.
+    const qboolean presenting = vk.cmd->swapchain_image_acquired;
+#ifdef USE_UPLOAD_QUEUE
+    vk_flush_staging_buffer( presenting );
+#endif
+    if ( presenting ) {''')
+    update('vk_frame.cpp', 'VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};',
+           'VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT};')
+    update('vk_frame.cpp', 'if ( ri.VK_IsMinimized() || !vk.cmd->swapchain_image_acquired )',
+           'if ( !vk.cmd->swapchain_image_acquired )')
+    update('vk_image.cpp', 'wait_dst_stage_mask = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};',
+           'wait_dst_stage_mask = {VK_PIPELINE_STAGE_TRANSFER_BIT};')
+    # Swapchain recreation resets the staging command buffer. Submit any recorded
+    # image copies before that reset, including textures loaded between frames.
+    update('vk_swapchain.cpp', '    vk_wait_idle();\n\n    for ( i = 0;', '''#ifdef USE_UPLOAD_QUEUE
+    vk_flush_staging_buffer( qfalse );
+#endif
+    vk_wait_idle();
+
+    for ( i = 0;''')
+
 def apply(engine, frontend):
     mp = engine / 'codemp'
     rd = mp / 'rd-vulkan'
@@ -112,7 +152,8 @@ def apply(engine, frontend):
     # Change the one existing Renderer row. Do not expose unimplemented DLSS toggles.
     for root in (engine,frontend):
         header=root/'codemp/ui/st_setup_catalog.h'
-        edit(header,'rd-vanilla=Vanilla|rd-rend2=Rend2','rd-vanilla=Vanilla|rd-rend2=Rend2|rd-vulkan=Vulkan')
+        if 'rd-vulkan=Vulkan' not in header.read_text():
+            edit(header,'rd-vanilla=Vanilla|rd-rend2=Rend2','rd-vulkan=Vulkan|rd-rend2=Rend2|rd-vanilla=Vanilla')
     core = mp/'client/st_setup_core.h'
     edit(core,'it->second!="rd-vanilla"&&it->second!="rd-rend2"',
          'it->second!="rd-vanilla"&&it->second!="rd-rend2"&&it->second!="rd-vulkan"')
@@ -144,6 +185,7 @@ def apply(engine, frontend):
     edit(rd/'tr_local.h','typedef struct image_s {',
          'typedef struct image_s {\n    VkDeviceMemory stDynamicMemory;')
     images=rd/'vk_image.cpp'
+    stage_frame_uploads(engine)
     edit(images,'\tVkFormat format = (VkFormat)image->internalFormat;',
          '\tVkFormat format = (VkFormat)image->internalFormat;\n'
          '    if(image->stDynamicMemory) vk_wait_idle();')

@@ -1,0 +1,971 @@
+--- a/codemp/rd-rend2/tr_backend.cpp
++++ b/codemp/rd-rend2/tr_backend.cpp
+@@ -496,9 +496,8 @@
+ ================
+ */
+ static void RB_Hyperspace( void ) {
+-	float c = ( backEnd.refdef.time & 255 ) / 255.0f;
+-	vec4_t v = { c, c, c, 1.0f };
+-	qglClearBufferfv( GL_COLOR, 0, v );
++	const vec4_t dark = { 0.025f, 0.025f, 0.025f, 1.0f };
++	qglClearBufferfv( GL_COLOR, 0, dark );
+ }
+ 
+ 
+@@ -2814,7 +2813,7 @@
+ 	}
+ #endif
+ 
+-	if (r_dynamicGlow->integer)
++	if (r_dynamicGlow->integer && tr.glowTargetsReady)
+ 	{
+ 		RB_BloomDownscale(tr.glowImage, tr.glowFboScaled[0]);
+ 		int numPasses = Com_Clampi(1, ARRAY_LEN(tr.glowFboScaled), r_dynamicGlowPasses->integer);
+@@ -2831,9 +2830,9 @@
+ 
+ 	if (srcFbo)
+ 	{
+-		if (r_hdr->integer && (r_toneMap->integer || r_forceToneMap->integer))
+-		{
+-			autoExposure = (qboolean)(r_autoExposure->integer || r_forceAutoExposure->integer);
++		if (tr.hdrSceneReady && (r_toneMap->integer || r_forceToneMap->integer))
++		{
++			autoExposure = (qboolean)(tr.exposureTargetsReady && (r_autoExposure->integer || r_forceAutoExposure->integer));
+ 			RB_ToneMap(srcFbo, srcBox, NULL, dstBox, autoExposure);
+ 		}
+ 		else if (r_cameraExposure->value == 0.0f)
+@@ -2853,7 +2852,7 @@
+ 		}
+ 
+ 		// Copy depth buffer to the backbuffer for depth culling refractive surfaces
+-		FBO_FastBlit(tr.renderFbo, srcBox, NULL, dstBox, GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT, GL_NEAREST);
++		FBO_FastBlit(srcFbo, srcBox, NULL, dstBox, GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT, GL_NEAREST);
+ 	}
+ 
+ 	if (r_drawSunRays->integer)
+@@ -2911,7 +2910,7 @@
+ 	}
+ #endif
+ 
+-	if (r_dynamicGlow->integer != 0)
++	if (r_dynamicGlow->integer != 0 && tr.glowTargetsReady)
+ 	{
+ 		// Composite the glow/bloom texture
+ 		int blendFunc = 0;
+--- a/codemp/rd-rend2/tr_bsp.cpp
++++ b/codemp/rd-rend2/tr_bsp.cpp
+@@ -107,11 +107,11 @@
+ 
+ ===============
+ */
+-static	void R_ColorShiftLightingBytes( byte in[4], byte out[4] ) {
++static	void R_ColorShiftLightingBytes( const byte in[3], byte out[3] ) {
+ 	int		shift, r, g, b;
+ 
+ 	// shift the color data based on overbright range
+-	shift = Q_max( 0, r_mapOverBrightBits->integer - tr.overbrightBits );
++	shift = Com_Clampi( 0, 8, r_mapOverBrightBits->integer - tr.overbrightBits );
+ 
+ 	// shift the data based on overbright range
+ 	r = in[0] << shift;
+@@ -132,7 +132,6 @@
+ 	out[0] = r;
+ 	out[1] = g;
+ 	out[2] = b;
+-	out[3] = in[3];
+ }
+ 
+ 
+@@ -153,7 +152,7 @@
+ 	g = in[1] * scale;
+ 	b = in[2] * scale;
+ 
+-	if (!glRefConfig.floatLightmap)
++	if (!tr.hdrLighting)
+ 	{
+ 		if (r > 1.0f || g > 1.0f || b > 1.0f)
+ 		{
+@@ -187,18 +186,97 @@
+ */
+ #define	DEFAULT_LIGHTMAP_SIZE	128
+ #define MAX_LIGHTMAP_PAGES 2
++// Keep the BSP's native byte lightmaps unless a complete set of authored HDR pages
++// can be uploaded. Atlas UVs and material tone mapping must agree for the entire map.
++static const int hdrPageFlags = IMGFLAG_HDR_LIGHTMAP | IMGFLAG_NOLIGHTSCALE |
++	IMGFLAG_NO_COMPRESSION | IMGFLAG_CLAMPTOEDGE;
++
++// Some external-only maps have no standard companion. Convert their Radiance data
++// to bounded RGB bytes when the floating-point texture is unavailable.
++static byte *R_ReadStandardHDRPage(const char *directory, int page, int *width, int *height)
++{
++	char path[MAX_QPATH];
++	Com_sprintf(path, sizeof(path), "%s/lm_%04d.hdr", directory, page);
++	byte *pixels = NULL;
++	R_LoadHDRImage(path, &pixels, width, height);
++	if (!pixels)
++		return NULL;
++	float *source = (float *)pixels;
++	for (int i = 0; i < *width * *height; ++i)
++	{
++		vec3_t rgb;
++		for (int c = 0; c < 3; ++c)
++		{
++			const float light = source[3 * i + c] / M_PI;
++			rgb[c] = light > 0.f ? MIN(light, 65504.f) : 0.f;
++		}
++		const float peak = MAX(1.f, MAX(rgb[0], MAX(rgb[1], rgb[2])));
++		for (int c = 0; c < 3; ++c)
++			pixels[4 * i + c] = (byte)(rgb[c] * (255.f / peak) + 0.5f);
++		pixels[4 * i + 3] = 255;
++	}
++	return pixels;
++}
++
++static bool R_TryHDRPages(const world_t *world, int count, int step, std::vector<image_t *> &pages)
++{
++	if (!glRefConfig.floatLightmap || !tr.hdrSceneReady)
++		return false;
++
++	char dir[MAX_QPATH], path[MAX_QPATH];
++	COM_StripExtension(world->name, dir, sizeof(dir));
++	Com_sprintf(path, sizeof(path), "%s/lm_0000.hdr", dir);
++	if (ri.FS_ReadFile(path, NULL) <= 0)
++	{
++		Com_sprintf(dir, sizeof(dir), "maps/%s", world->baseName);
++		Com_sprintf(path, sizeof(path), "%s/lm_0000.hdr", dir);
++		if (ri.FS_ReadFile(path, NULL) <= 0)
++			return false;
++	}
++
++	struct pending_t { GLuint texture; int width, height; };
++	std::vector<pending_t> pending;
++	for (int i = 0; i < count; ++i)
++	{
++		Com_sprintf(path, sizeof(path), "%s/lm_%04d.hdr", dir, i * step);
++		byte *pixels = NULL;
++		pending_t page = {};
++		R_LoadHDRImage(path, &pixels, &page.width, &page.height);
++		if (pixels)
++		{
++			page.texture = R_TryHDRTexture((float *)pixels, page.width, page.height, 1.f / M_PI, hdrPageFlags);
++			ri.Hunk_FreeTempMemory(pixels);
++		}
++		if (!page.texture)
++		{
++			for (const auto &previous : pending)
++				qglDeleteTextures(1, &previous.texture);
++			ri.Printf(PRINT_WARNING, "Rend2: HDR lightmap %s unavailable, using standard map lighting\n", path);
++			return false;
++		}
++		pending.push_back(page);
++	}
++	for (int i = 0; i < count; ++i)
++	{
++		const auto &page = pending[i];
++		pages.push_back(R_RegisterHDRTexture(va("*lightmap%d", i), page.texture,
++			page.width, page.height, hdrPageFlags));
++	}
++	return true;
++}
++
+ static	void R_LoadLightmaps( world_t *worldData, lump_t *l, lump_t *surfs ) {
+ 	byte		*buf, *buf_p;
+ 	dsurface_t  *surf;
+ 	int			len;
+ 	byte		*image;
+ 	int			imageSize;
+-	int			i, j, numLightmaps = 0, textureInternalFormat = 0;
++	int			i, j, numLightmaps = 0;
+ 	float maxIntensity = 0;
+ 	double sumIntensity = 0;
+ 	int numColorComponents = 3;
+ 
+-	bool hdr_capable = glRefConfig.floatLightmap && r_hdr->integer;
++	std::vector<image_t *> hdrPages;
+ 
+ 	tr.lightmapSize = DEFAULT_LIGHTMAP_SIZE;
+ 	tr.hdrLighting = qfalse;
+@@ -227,26 +305,11 @@
+ 	if (numLightmaps == 0)
+ 		return;
+ 
+-	// test for hdr lighting
+-	if (hdr_capable && tr.worldInternalLightmapping)
+-	{
+-		char filename[MAX_QPATH];
+-		byte *externalLightmap = NULL;
+-		int lightmapWidth = tr.lightmapSize;
+-		int lightmapHeight = tr.lightmapSize;
+-		Com_sprintf(filename, sizeof(filename), "maps/%s/lm_%04d.hdr", worldData->baseName, 0);
+-		R_LoadHDRImage(filename, &externalLightmap, &lightmapWidth, &lightmapHeight);
+-		if (externalLightmap != NULL)
+-		{
+-			tr.worldInternalLightmapping = qfalse;
+-			ri.Hunk_FreeTempMemory(externalLightmap);
+-		}
+-	}
+-
+ 	// we are about to upload textures
+ 	R_IssuePendingRenderCommands();
+ 
+ 	// check for deluxe mapping
++	tr.worldInternalDeluxeMapping = qfalse;
+ 	if (numLightmaps <= 1)
+ 	{
+ 		tr.worldDeluxeMapping = qfalse;
+@@ -274,12 +337,22 @@
+ 			numLightmaps++;
+ 	}
+ 
+-	imageSize = tr.lightmapSize * tr.lightmapSize * 4 * 2;
++	imageSize = tr.lightmapSize * tr.lightmapSize * 4;
+ 	image = (byte *)Z_Malloc(imageSize, TAG_BSP, qfalse);
+ 
+ 	if (tr.worldDeluxeMapping)
+ 		numLightmaps >>= 1;
+ 
++	tr.lightmapAtlasSize[0] = tr.lightmapAtlasSize[1] = 0;
++	tr.lightmapsPerAtlasSide[0] = tr.lightmapsPerAtlasSide[1] = 0;
++	tr.deluxemaps = NULL;
++	if (R_TryHDRPages(worldData, numLightmaps, tr.worldDeluxeMapping ? 2 : 1, hdrPages))
++	{
++		tr.hdrLighting = qtrue;
++		tr.worldInternalLightmapping = qfalse;
++	}
++	ri.Printf(PRINT_ALL, "Rend2 lightmaps for %s: %s (%d pages)\n", worldData->name,
++		tr.hdrLighting ? "authored HDR" : "standard", numLightmaps);
+ 	if (tr.worldInternalLightmapping)
+ 	{
+ 		const int targetLightmapsPerX = (int)ceilf(sqrtf(numLightmaps));
+@@ -294,8 +367,14 @@
+ 		tr.lightmapAtlasSize[0] = tr.lightmapsPerAtlasSide[0] * LIGHTMAP_WIDTH;
+ 		tr.lightmapAtlasSize[1] = tr.lightmapsPerAtlasSide[1] * LIGHTMAP_HEIGHT;
+ 
+-		// FIXME: What happens if we need more?
+-		tr.numLightmaps = 1;
++		if (tr.lightmapAtlasSize[0] <= glConfig.maxTextureSize && tr.lightmapAtlasSize[1] <= glConfig.maxTextureSize)
++			tr.numLightmaps = 1;
++		else
++		{
++			tr.worldInternalLightmapping = qfalse;
++			tr.lightmapAtlasSize[0] = tr.lightmapAtlasSize[1] = 0;
++			tr.numLightmaps = numLightmaps;
++		}
+ 	}
+ 	else
+ 	{
+@@ -309,10 +388,7 @@
+ 		tr.deluxemaps = (image_t **)ri.Hunk_Alloc( tr.numLightmaps * sizeof(image_t *), h_low );
+ 	}
+ 
+-	if (hdr_capable)
+-		textureInternalFormat = GL_RGBA16F;
+-	else
+-		textureInternalFormat = GL_RGBA8;
++
+ 
+ 	if (tr.worldInternalLightmapping)
+ 	{
+@@ -325,7 +401,7 @@
+ 				tr.lightmapAtlasSize[1],
+ 				IMGTYPE_COLORALPHA,
+ 				IMGFLAG_NOLIGHTSCALE | IMGFLAG_NO_COMPRESSION | IMGFLAG_CLAMPTOEDGE,
+-				textureInternalFormat);
++				GL_RGBA8);
+ 
+ 			if (tr.worldDeluxeMapping)
+ 			{
+@@ -354,43 +430,40 @@
+ 			lightmapnum = 0;
+ 		}
+ 
+-		// if (tr.worldLightmapping)
++		if (!hdrPages.empty())
++			tr.lightmaps[i] = hdrPages[i];
++		else
+ 		{
+ 			char filename[MAX_QPATH];
+ 			byte *externalLightmap = NULL;
+-			float *hdrL = NULL;
+ 			int lightmapWidth = tr.lightmapSize;
+ 			int lightmapHeight = tr.lightmapSize;
+-			int bppc;
+-			bool foundLightmap = true;
+-
+-			if (!tr.worldInternalLightmapping)
++
++			if (!buf)
+ 			{
+-				if (hdr_capable)
+-					Com_sprintf(filename, sizeof(filename), "maps/%s/lm_%04d.hdr", worldData->baseName, i * (tr.worldDeluxeMapping ? 2 : 1));
+-				else
+-					Com_sprintf(filename, sizeof(filename), "maps/%s/lm_%04d.tga", worldData->baseName, i * (tr.worldDeluxeMapping ? 2 : 1));
+-
+-				bppc = 16;
+-				R_LoadHDRImage(filename, &externalLightmap, &lightmapWidth, &lightmapHeight);
++				char dir[MAX_QPATH];
++				COM_StripExtension(worldData->name, dir, sizeof(dir));
++				const int page = i * (tr.worldDeluxeMapping ? 2 : 1);
++				Com_sprintf(filename, sizeof(filename), "%s/lm_%04d.tga", dir, page);
++				R_LoadImage(filename, &externalLightmap, &lightmapWidth, &lightmapHeight);
+ 				if (!externalLightmap)
+ 				{
+-					bppc = 8;
++					Com_sprintf(filename, sizeof(filename), "maps/%s/lm_%04d.tga", worldData->baseName, page);
+ 					R_LoadImage(filename, &externalLightmap, &lightmapWidth, &lightmapHeight);
+ 				}
++				if (!externalLightmap)
++					externalLightmap = R_ReadStandardHDRPage(dir, page, &lightmapWidth, &lightmapHeight);
++				if (!externalLightmap)
++				{
++					Com_sprintf(dir, sizeof(dir), "maps/%s", worldData->baseName);
++					externalLightmap = R_ReadStandardHDRPage(dir, page, &lightmapWidth, &lightmapHeight);
++				}
+ 			}
+ 
+ 			if (externalLightmap)
+ 			{
+-				int newImageSize = lightmapWidth * lightmapHeight * 4 * 2;
+-				if (tr.worldInternalLightmapping && (lightmapWidth != tr.lightmapSize || lightmapHeight != tr.lightmapSize))
+-				{
+-					ri.Printf(PRINT_ALL, "Error loading %s: non %dx%d lightmaps\n", filename, tr.lightmapSize, tr.lightmapSize);
+-					Z_Free(externalLightmap);
+-					externalLightmap = NULL;
+-					continue;
+-				}
+-				else if (newImageSize > imageSize)
++				const int newImageSize = lightmapWidth * lightmapHeight * 4;
++				if (newImageSize > imageSize)
+ 				{
+ 					Z_Free(image);
+ 					imageSize = newImageSize;
+@@ -405,18 +478,9 @@
+ 				numColorComponents = 3;
+ 			}
+ 
+-			foundLightmap = true;
+ 			if (externalLightmap)
+ 			{
+-				if (bppc > 8)
+-				{
+-					hdrL = (float *)externalLightmap;
+-					tr.hdrLighting = qtrue;
+-				}
+-				else
+-				{
+-					buf_p = externalLightmap;
+-				}
++				buf_p = externalLightmap;
+ 			}
+ 			else if (buf)
+ 			{
+@@ -428,87 +492,44 @@
+ 			else
+ 			{
+ 				buf_p = NULL;
+-				foundLightmap = false;
+-			}
+-
+-			if (foundLightmap)
++				tr.lightmaps[i] = tr.whiteImage;
++			}
++
++			if (buf_p)
+ 			{
+ 				for (j = 0; j < lightmapWidth * lightmapHeight; j++)
+ 				{
+-					if (hdrL && hdr_capable)
++					if (r_lightmap->integer == 2)
++					{	// color code by intensity as development tool	(FIXME: check range)
++						float r = buf_p[j*numColorComponents + 0];
++						float g = buf_p[j*numColorComponents + 1];
++						float b = buf_p[j*numColorComponents + 2];
++						float intensity;
++						float out[3] = { 0.0, 0.0, 0.0 };
++
++						intensity = 0.33f * r + 0.685f * g + 0.063f * b;
++
++						if (intensity > 255)
++							intensity = 1.0f;
++						else
++							intensity /= 255.0f;
++
++						if (intensity > maxIntensity)
++							maxIntensity = intensity;
++
++						HSVtoRGB(intensity, 1.00, 0.50, out);
++
++						image[j * 4 + 0] = out[0] * 255;
++						image[j * 4 + 1] = out[1] * 255;
++						image[j * 4 + 2] = out[2] * 255;
++						image[j * 4 + 3] = 255;
++
++						sumIntensity += intensity;
++					}
++					else
+ 					{
+-						vec4_t color;
+-						int column = (j % lightmapWidth);
+-						int rowIndex = (int)floor(j / lightmapHeight) * lightmapHeight;
+-
+-						int index = column + rowIndex;
+-
+-						memcpy(color, &hdrL[index * 3], 12);
+-
+-						color[3] = 1.0f;
+-
+-						R_ColorShiftLightingFloats(color, color, 1.0f / M_PI, false);
+-
+-						ColorToRGBA16F(color, (uint16_t *)(&image[j * 8]));
+-					}
+-					else if (buf_p && hdr_capable)
+-					{
+-						vec4_t color;
+-
+-						//hack: convert LDR lightmap to HDR one
+-						color[0] = MAX(buf_p[j*numColorComponents + 0], 0.499f);
+-						color[1] = MAX(buf_p[j*numColorComponents + 1], 0.499f);
+-						color[2] = MAX(buf_p[j*numColorComponents + 2], 0.499f);
+-
+-						// if under an arbitrary value (say 12) grey it out
+-						// this prevents weird splotches in dimly lit areas
+-						if (color[0] + color[1] + color[2] < 12.0f)
+-						{
+-							float avg = (color[0] + color[1] + color[2]) * 0.3333f;
+-							color[0] = avg;
+-							color[1] = avg;
+-							color[2] = avg;
+-						}
+-						color[3] = 1.0f;
+-
+-						R_ColorShiftLightingFloats(color, color, 1.0f / 255.0f);
+-
+-						ColorToRGBA16F(color, (unsigned short *)(&image[j * 8]));
+-					}
+-					else if (buf_p)
+-					{
+-						if (r_lightmap->integer == 2)
+-						{	// color code by intensity as development tool	(FIXME: check range)
+-							float r = buf_p[j*numColorComponents + 0];
+-							float g = buf_p[j*numColorComponents + 1];
+-							float b = buf_p[j*numColorComponents + 2];
+-							float intensity;
+-							float out[3] = { 0.0, 0.0, 0.0 };
+-
+-							intensity = 0.33f * r + 0.685f * g + 0.063f * b;
+-
+-							if (intensity > 255)
+-								intensity = 1.0f;
+-							else
+-								intensity /= 255.0f;
+-
+-							if (intensity > maxIntensity)
+-								maxIntensity = intensity;
+-
+-							HSVtoRGB(intensity, 1.00, 0.50, out);
+-
+-							image[j * 4 + 0] = out[0] * 255;
+-							image[j * 4 + 1] = out[1] * 255;
+-							image[j * 4 + 2] = out[2] * 255;
+-							image[j * 4 + 3] = 255;
+-
+-							sumIntensity += intensity;
+-						}
+-						else
+-						{
+-							R_ColorShiftLightingBytes(&buf_p[j * numColorComponents], &image[j * 4]);
+-							image[j * 4 + 3] = 255;
+-						}
++						R_ColorShiftLightingBytes(&buf_p[j * numColorComponents], &image[j * 4]);
++						image[j * 4 + 3] = 255;
+ 					}
+ 				}
+ 
+@@ -530,7 +551,7 @@
+ 						IMGFLAG_NOLIGHTSCALE |
+ 						IMGFLAG_NO_COMPRESSION |
+ 						IMGFLAG_CLAMPTOEDGE,
+-						textureInternalFormat);
++						GL_RGBA8);
+ 			}
+ 
+ 			if (externalLightmap)
+--- a/codemp/rd-rend2/tr_extensions.cpp
++++ b/codemp/rd-rend2/tr_extensions.cpp
+@@ -682,7 +682,8 @@
+ 	}
+ 
+ 	// use float lightmaps?
+-	glRefConfig.floatLightmap = (qboolean)(r_floatLightmap->integer && r_hdr->integer);
++	glRefConfig.floatLightmap = (qboolean)(r_floatLightmap->integer && r_hdr->integer &&
++		r_ext_texture_float->integer && r_arb_half_float_pixel->integer);
+ 
+ 	if ( glRefConfig.debugContext )
+ 	{
+--- a/codemp/rd-rend2/tr_fbo.cpp
++++ b/codemp/rd-rend2/tr_fbo.cpp
+@@ -396,7 +396,7 @@
+ 	} */
+ 
+ 	hdrFormat = GL_RGBA8;
+-	if (r_hdr->integer)
++	if (tr.hdrSceneReady)
+ 	{
+ 		hdrFormat = GL_RGBA16F;
+ 	}
+@@ -418,6 +418,7 @@
+ 
+ 	// only create a render FBO if we need to resolve MSAA or do HDR
+ 	// otherwise just render straight to the screen (tr.renderFbo = NULL)
++	bool sceneComplete;
+ 	if (multisample)
+ 	{
+ 		tr.renderFbo = FBO_Create(
+@@ -430,7 +431,7 @@
+ 		FBO_CreateBuffer(tr.renderFbo, GL_DEPTH24_STENCIL8, 0, multisample);
+ 		FBO_SetupDrawBuffers();
+ 
+-		R_CheckFBO(tr.renderFbo);
++		const bool msaaComplete = R_CheckFBO(tr.renderFbo) == qtrue;
+ 
+ 		tr.msaaResolveFbo = FBO_Create(
+ 			"_msaaResolve", tr.renderDepthImage->width,
+@@ -442,7 +443,13 @@
+ 		R_AttachFBOTexturePackedDepthStencil(tr.renderDepthImage->texnum);
+ 		FBO_SetupDrawBuffers();
+ 
+-		R_CheckFBO(tr.msaaResolveFbo);
++		sceneComplete = R_CheckFBO(tr.msaaResolveFbo) == qtrue;
++		if (sceneComplete && !msaaComplete)
++		{
++			ri.Printf(PRINT_WARNING, "Rend2: multisample target unavailable, drawing single-sample\n");
++			tr.renderFbo = tr.msaaResolveFbo;
++			tr.msaaResolveFbo = NULL;
++		}
+ 	}
+ 	else
+ 	{
+@@ -456,7 +463,26 @@
+ 		R_AttachFBOTexturePackedDepthStencil(tr.renderDepthImage->texnum);
+ 		FBO_SetupDrawBuffers();
+ 
+-		R_CheckFBO(tr.renderFbo);
++		sceneComplete = R_CheckFBO(tr.renderFbo) == qtrue;
++	}
++
++	if (!sceneComplete)
++	{
++		tr.hdrSceneReady = false;
++		tr.msaaResolveFbo = NULL;
++		const int flags = IMGFLAG_NO_COMPRESSION | IMGFLAG_CLAMPTOEDGE;
++		const int w = tr.renderDepthImage->width, h = tr.renderDepthImage->height;
++		tr.renderImage = R_CreateImage("_renderStandard", NULL, w, h, IMGTYPE_COLORALPHA, flags, GL_RGBA8);
++		tr.glowImage = R_CreateImage("*glowStandard", NULL, w, h, IMGTYPE_COLORALPHA, flags, GL_RGBA8);
++		tr.renderFbo = FBO_Create("_renderStandard", w, h);
++		FBO_Bind(tr.renderFbo);
++		FBO_AttachTextureImage(tr.renderImage, 0);
++		FBO_AttachTextureImage(tr.glowImage, 1);
++		R_AttachFBOTexturePackedDepthStencil(tr.renderDepthImage->texnum);
++		FBO_SetupDrawBuffers();
++		if (!R_CheckFBO(tr.renderFbo))
++			ri.Error(ERR_DROP, "Rend2 could not create a complete scene framebuffer");
++		ri.Printf(PRINT_WARNING, "Rend2: using the standard scene framebuffer\n");
+ 	}
+ 
+ 	// clear render buffer
+@@ -465,6 +491,7 @@
+ 	qglClearColor( 0.f, 0.f, 0.f, 1 );
+ 	qglClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+ 
++	tr.glowTargetsReady = true;
+ 	// glow buffers
+ 	{
+ 		for ( int i = 0; i < ARRAY_LEN(tr.glowImageScaled); i++ )
+@@ -477,7 +504,7 @@
+ 			FBO_AttachTextureImage (tr.glowImageScaled[i], 0);
+ 			FBO_SetupDrawBuffers();
+ 
+-			R_CheckFBO (tr.glowFboScaled[i]);
++			if (!R_CheckFBO(tr.glowFboScaled[i])) tr.glowTargetsReady = false;
+ 		}
+ 	}
+ 
+@@ -555,6 +582,7 @@
+ 		R_CheckFBO(tr.screenShadowFbo);
+ 	}
+ 
++	tr.exposureTargetsReady = true;
+ 	for (i = 0; i < 2; i++)
+ 	{
+ 		tr.textureScratchFbo[i] = FBO_Create(
+@@ -565,7 +593,7 @@
+ 		FBO_AttachTextureImage(tr.textureScratchImage[i], 0);
+ 		FBO_SetupDrawBuffers();
+ 
+-		R_CheckFBO(tr.textureScratchFbo[i]);
++		if (!R_CheckFBO(tr.textureScratchFbo[i])) tr.exposureTargetsReady = false;
+ 	}
+ 
+ 	{
+@@ -577,7 +605,7 @@
+ 		FBO_AttachTextureImage(tr.calcLevelsImage, 0);
+ 		FBO_SetupDrawBuffers();
+ 
+-		R_CheckFBO(tr.calcLevelsFbo);
++		if (!R_CheckFBO(tr.calcLevelsFbo)) tr.exposureTargetsReady = false;
+ 	}
+ 
+ 	{
+@@ -589,7 +617,7 @@
+ 		FBO_AttachTextureImage(tr.targetLevelsImage, 0);
+ 		FBO_SetupDrawBuffers();
+ 
+-		R_CheckFBO(tr.targetLevelsFbo);
++		if (!R_CheckFBO(tr.targetLevelsFbo)) tr.exposureTargetsReady = false;
+ 	}
+ 
+ 	for (i = 0; i < 2; i++)
+--- a/codemp/rd-rend2/tr_image.cpp
++++ b/codemp/rd-rend2/tr_image.cpp
+@@ -2334,6 +2334,57 @@
+ }
+ #endif
+ 
++// Upload typed RGB directly. The RGBA8 scaler, greyscale and mip routines all use four bytes per pixel.
++GLuint R_TryHDRTexture(float *rgb, int width, int height, float scale, int flags)
++{
++	for (size_t i = 0; i < (size_t)width * height * 3; ++i)
++	{
++		const float value = rgb[i] * scale;
++		rgb[i] = value > 0.f ? MIN(value, 65504.f) : 0.f;
++	}
++	GLint previous = 0, actualWidth = 0, actualFormat = 0;
++	GLuint texture = 0;
++	qglGetIntegerv(GL_TEXTURE_BINDING_2D, &previous);
++	qglGenTextures(1, &texture);
++	if (!texture)
++		return 0;
++	qglBindTexture(GL_TEXTURE_2D, texture);
++	const GLint wrap = (flags & IMGFLAG_CLAMPTOEDGE) ? GL_CLAMP_TO_EDGE : GL_REPEAT;
++	qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++	qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++	qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
++	qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
++	qglTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGB, GL_FLOAT, rgb);
++	qglGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &actualWidth);
++	qglGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT, &actualFormat);
++	qglBindTexture(GL_TEXTURE_2D, previous);
++	if (actualWidth != width || actualFormat != GL_RGBA16F)
++	{
++		const GLenum error = qglGetError();
++		qglDeleteTextures(1, &texture);
++		ri.Printf(PRINT_WARNING, "Rend2: HDR texture %dx%d unavailable (GL 0x%x), using standard lighting\n", width, height, error);
++		return 0;
++	}
++	return texture;
++}
++
++image_t *R_RegisterHDRTexture(const char *name, GLuint texture, int width, int height, int flags)
++{
++	image_t *image = R_AllocImage();
++	image->texnum = texture;
++	image->width = image->uploadWidth = width;
++	image->height = image->uploadHeight = height;
++	image->type = IMGTYPE_COLORALPHA;
++	image->flags = flags & ~(IMGFLAG_MIPMAP | IMGFLAG_PICMIP | IMGFLAG_GENNORMALMAP);
++	image->internalFormat = GL_RGBA16F;
++	image->TMU = (flags & IMGFLAG_HDR_LIGHTMAP) ? 1 : 0;
++	Q_strncpyz(image->imgName, name, sizeof(image->imgName));
++	const long hash = generateHashValue(name);
++	image->next = hashTable[hash];
++	hashTable[hash] = image;
++	return image;
++}
++
+ /*
+ ================
+ R_CreateImage
+@@ -2532,10 +2583,10 @@
+ 
+ 	GL_SelectTexture(0);
+ 	GL_Bind(image);
+-	if (ShouldUseImmutableTextures(image->flags, internalFormat))
+-		qglTexStorage3D(GL_TEXTURE_2D_ARRAY, 0, internalFormat, width, height, layers);
++	if (!pic && ShouldUseImmutableTextures(image->flags, internalFormat))
++		qglTexStorage3D(GL_TEXTURE_2D_ARRAY, 1, internalFormat, width, height, layers);
+ 	else
+-		qglTexImage3D(GL_TEXTURE_2D_ARRAY, 0, internalFormat, width, height, layers, 0, format, GL_UNSIGNED_BYTE, NULL);
++		qglTexImage3D(GL_TEXTURE_2D_ARRAY, 0, internalFormat, width, height, layers, 0, format, GL_UNSIGNED_BYTE, pic);
+ 
+ 	switch (internalFormat)
+ 	{
+@@ -2567,7 +2618,6 @@
+ 		qglTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, glWrapClampMode);
+ 		break;
+ 	}
+-	qglBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+ 	GL_SelectTexture(0);
+ 
+ 	hash = generateHashValue(name);
+@@ -2959,51 +3009,27 @@
+ 		return NULL;
+ 	}
+ 
++	if (tr.hdrSceneReady && (flags & (IMGFLAG_HDR | IMGFLAG_HDR_LIGHTMAP)) &&
++		(!(flags & IMGFLAG_HDR_LIGHTMAP) || glRefConfig.floatLightmap))
++	{
++		char filename[MAX_QPATH];
++		COM_StripExtension(name, filename, sizeof(filename));
++		Q_strcat(filename, sizeof(filename), ".hdr");
++		if ((image = R_GetLoadedImage(filename, flags)) != NULL)
++			return image;
++		R_LoadHDRImage(filename, &pic, &width, &height);
++		if (pic)
++		{
++			const float scale = (flags & IMGFLAG_HDR_LIGHTMAP) ? 1.f / M_PI : 1.f;
++			GLuint texture = R_TryHDRTexture((float *)pic, width, height, scale, flags);
++			ri.Hunk_FreeTempMemory(pic);
++			if (texture)
++				return R_RegisterHDRTexture(filename, texture, width, height, flags);
++		}
++	}
+ 	if ((image = R_GetLoadedImage(name, flags)) != NULL)
+ 		return image;
+-
+-	//
+-	// load the pic from disk
+-	//
+-	if (r_hdr->integer && (flags & IMGFLAG_HDR || flags & IMGFLAG_HDR_LIGHTMAP))
+-	{
+-		char filename[MAX_QPATH];
+-		Com_sprintf(filename, sizeof(filename), "%s.hdr", name);
+-		float	*floatBuffer;
+-		R_LoadHDRImage(filename, &pic, &width, &height);
+-		if (pic == NULL)
+-		{
+-			R_LoadImage(name, &pic, &width, &height);
+-		}
+-		else
+-		{
+-			for (int i = 0; i < width*height; i++)
+-			{
+-				vec4_t color;
+-				floatBuffer = (float*)pic;
+-				memcpy(color, &floatBuffer[i*3], 12);
+-				if (flags & IMGFLAG_HDR_LIGHTMAP)
+-				{
+-					color[0] = color[0] / M_PI;
+-					color[1] = color[1] / M_PI;
+-					color[2] = color[2] / M_PI;
+-				}
+-				color[3] = 1.0f;
+-
+-				uint16_t *hdr_color = (uint16_t *)(&pic[i * 8]);
+-				hdr_color[0] = FloatToHalf(color[0]);
+-				hdr_color[1] = FloatToHalf(color[1]);
+-				hdr_color[2] = FloatToHalf(color[2]);
+-				hdr_color[3] = FloatToHalf(1.0f);
+-			}
+-			internalFormat = GL_RGBA16F;
+-			loadFlags = flags & ~(IMGFLAG_GENNORMALMAP | IMGFLAG_MIPMAP);
+-		}
+-	}
+-	else
+-	{
+-		R_LoadImage(name, &pic, &width, &height);
+-	}
++	R_LoadImage(name, &pic, &width, &height);
+ 
+ 	if ( pic == NULL ) {
+ 		return NULL;
+@@ -3339,6 +3365,11 @@
+ 		"*white", (byte *)data, 8, 8, IMGTYPE_COLORALPHA, IMGFLAG_NONE,
+ 		GL_RGBA8);
+ 
++	// Shadow samplers need a depth comparison array even when this draw receives no shadow.
++	byte fullyLit = 255;
++	tr.unshadowedArrayImage = R_Create2DImageArray("*unshadowed", &fullyLit, 1, 1, 1,
++		IMGTYPE_COLORALPHA, IMGFLAG_CLAMPTOEDGE | IMGLFAG_SHADOWCOMP | IMGFLAG_MUTABLE, GL_DEPTH_COMPONENT16);
++
+ 	if (r_dlightMode->integer >= 2)
+ 	{
+ 		tr.pointShadowArrayImage = R_Create2DImageArray(
+@@ -3383,7 +3414,8 @@
+ 	int height = glConfig.vidHeight;
+ 
+ 	int hdrFormat = GL_RGBA8;
+-	if (r_hdr->integer)
++	tr.hdrSceneReady = r_hdr->integer && r_ext_texture_float->integer;
++	if (tr.hdrSceneReady)
+ 		hdrFormat = GL_RGBA16F;
+ 
+ 	int rgbFormat = GL_RGBA8;
+--- a/codemp/rd-rend2/tr_image_stb.cpp
++++ b/codemp/rd-rend2/tr_image_stb.cpp
+@@ -34,7 +34,7 @@
+ 	void *mem = ri.Hunk_AllocateTempMemory(new_size);
+ 	if (ptr)
+ 	{
+-		memcpy(mem, ptr, old_size);
++		memcpy(mem, ptr, MIN(old_size, new_size));
+ 		ri.Hunk_FreeTempMemory(ptr);
+ 	}
+ 	return mem;
+@@ -62,28 +62,31 @@
+ void R_LoadHDRImage( const char *filename, byte **data, int *width, int *height )
+ {
+ 	byte *buf = NULL;
+-	int x, y, n;
++	int x = 0, y = 0, n;
++	*data = NULL;
++	if (width) *width = 0;
++	if (height) *height = 0;
+ 	int len = ri.FS_ReadFile (filename, (void **)&buf);
+ 	if ( len <= 0 || buf == NULL )
+ 	{
++		if (buf) ri.FS_FreeFile(buf);
+ 		return;
+ 	}
+-	stbi_set_flip_vertically_on_load(0);
+-	*data = (byte *)stbi_loadf_from_memory(buf, len, &x, &y, &n, 3);
+-
++	// Check before allocating the decoded RGB float image. Renderer allocators take int sizes.
++	if (stbi_is_hdr_from_memory(buf, len) &&
++		stbi_info_from_memory(buf, len, &x, &y, &n) &&
++		x > 0 && y > 0 && x <= glConfig.maxTextureSize && y <= glConfig.maxTextureSize &&
++		static_cast<uint64_t>(x) * y <= INT_MAX / (3 * sizeof(float)))
++	{
++		stbi_set_flip_vertically_on_load(0);
++		*data = (byte *)stbi_loadf_from_memory(buf, len, &x, &y, &n, 3);
++	}
+ 	ri.FS_FreeFile(buf);
+-
+-	if (!data)
+-		ri.Printf(PRINT_DEVELOPER, "R_LoadHDRImage(%s) failed: %s\n", filename, stbi_failure_reason());
+-
+-	if (width)
+-		*width = x;
+-	else
+-		*width = 0;
+-
+-	if (height)
+-		*height = y;
+-	else
+-		*height = 0;
+-
++	if (!*data)
++	{
++		ri.Printf(PRINT_WARNING, "Rend2: unusable HDR image %s, trying standard lighting\n", filename);
++		return;
++	}
++	if (width) *width = x;
++	if (height) *height = y;
+ }
+--- a/codemp/rd-rend2/tr_local.h
++++ b/codemp/rd-rend2/tr_local.h
+@@ -2434,6 +2434,10 @@
+ 	image_t					*targetLevelsImage;
+ 	image_t					*fixedLevelsImage;
+ 	image_t					*sunShadowArrayImage;
++	image_t					*unshadowedArrayImage;
++	bool                    hdrSceneReady;
++	bool                    exposureTargetsReady;
++	bool                    glowTargetsReady;
+ 	image_t					*pointShadowArrayImage;
+ 	image_t                 *screenShadowImage;
+ 	image_t                 *screenSsaoImage;
+@@ -3747,6 +3751,8 @@
+ qhandle_t RE_RegisterShaderNoMip( const char *name );
+ const char		*RE_ShaderNameFromIndex(int index);
+ image_t *R_CreateImage( const char *name, byte *pic, int width, int height, imgType_t type, int flags, int internalFormat );
++GLuint R_TryHDRTexture(float *rgb, int width, int height, float scale, int flags);
++image_t *R_RegisterHDRTexture(const char *name, GLuint texture, int width, int height, int flags);
+ 
+ float ProjectRadius( float r, vec3_t location );
+ void RE_RegisterModels_StoreShaderRequest(const char *psModelFileName, const char *psShaderName, int *piShaderIndexPoke);
+--- a/codemp/rd-rend2/tr_shade.cpp
++++ b/codemp/rd-rend2/tr_shade.cpp
+@@ -1636,7 +1636,7 @@
+ 
+ 			samplerBindingsWriter.AddStaticImage(srcFbo->colorImage[0], TB_COLORMAP);
+ 			samplerBindingsWriter.AddStaticImage(tr.renderDepthImage, TB_SHADOWMAP);
+-			qboolean autoExposure = (qboolean)(r_autoExposure->integer || r_forceAutoExposure->integer);
++			qboolean autoExposure = (qboolean)(tr.exposureTargetsReady && (r_autoExposure->integer || r_forceAutoExposure->integer));
+ 
+ 			if (autoExposure)
+ 				samplerBindingsWriter.AddStaticImage(tr.calcLevelsImage, TB_LEVELSMAP);
+@@ -1655,7 +1655,7 @@
+ 			int i;
+ 			vec4_t enableTextures = {};
+ 
+-			if (r_sunlightMode->integer &&
++			if (tr.sunShadowArrayImage && r_sunlightMode->integer &&
+ 					(backEnd.viewParms.flags & VPF_USESUNLIGHT) &&
+ 					(pStage->glslShaderIndex & LIGHTDEF_LIGHTTYPE_MASK))
+ 			{
+@@ -1663,7 +1663,7 @@
+ 				enableTextures[2] = 1.0f;
+ 			}
+ 			else
+-				samplerBindingsWriter.AddStaticImage(tr.whiteImage, TB_SHADOWMAP);
++				samplerBindingsWriter.AddStaticImage(tr.unshadowedArrayImage, TB_SHADOWMAP);
+ 
+ 			if ((r_lightmap->integer == 1 || r_lightmap->integer == 2) &&
+ 				(pStage->bundle[0].isLightmap || pStage->bundle[1].isLightmap))
+@@ -1789,11 +1789,12 @@
+ 		if (enableDLights)
+ 		{
+ 			uniformDataWriter.SetUniformInt(UNIFORM_LIGHTMASK, tess.dlightBits);
+-			if (r_dlightMode->integer > 1)
+-				samplerBindingsWriter.AddStaticImage(tr.pointShadowArrayImage, TB_SHADOWMAPARRAY);
+ 		}
+ 		else
+ 			uniformDataWriter.SetUniformInt(UNIFORM_LIGHTMASK, 0);
++		if (pStage->glslShaderGroup == tr.lightallShader && !forceRefraction && r_dlightMode->integer > 1)
++			samplerBindingsWriter.AddStaticImage(enableDLights && tr.pointShadowArrayImage ?
++				tr.pointShadowArrayImage : tr.unshadowedArrayImage, TB_SHADOWMAPARRAY);
+ 
+ 		CaptureDrawData(input, pStage, index, stage);
+ 
+--- a/codemp/rd-rend2/tr_shader.cpp
++++ b/codemp/rd-rend2/tr_shader.cpp
+@@ -2108,7 +2108,7 @@
+ 	if (stage->bundle[0].tcGen == TCGEN_LIGHTMAP && stage->bundle[0].isLightmap == qfalse)
+ 	{
+ 		const char *filename = { va("%s/lm_", tr.worldName) };
+-		if (!Q_strncmp(filename, bufferBaseColorTextureName, sizeof(filename)))
++		if (!Q_stricmpn(filename, bufferBaseColorTextureName, strlen(filename)))
+ 		{
+ 			if (shader.isHDRLit)
+ 			{
+--- a/codemp/rd-rend2/tr_vbo.cpp
++++ b/codemp/rd-rend2/tr_vbo.cpp
+@@ -819,7 +819,7 @@
+ {
+ 	qglFlushMappedBufferRange(
+ 		GL_UNIFORM_BUFFER,
+-		frame->uboMapBase,
++		0, // Flush offsets are relative to the beginning of this mapping.
+ 		frame->uboWriteOffset - frame->uboMapBase);
+ 	qglUnmapBuffer(GL_UNIFORM_BUFFER);
+-}
+\ No newline at end of file
++}
+--- a/codemp/rd-rend2/tr_main.cpp
++++ b/codemp/rd-rend2/tr_main.cpp
+@@ -2126,6 +2126,15 @@
+ 	tr.viewParms.frameCount = tr.frameCount;
+ 
+ 	tr.refdef.fistDrawSurf = tr.refdef.numDrawSurfs;
++
++	// Teleport prediction hides the world and entities. Submit the main view's
++	// clear even when the view has no surfaces, or the previous frame persists.
++	if (tr.refdef.rdflags & RDF_HYPERSPACE)
++	{
++		if (tr.viewParms.viewParmType == VPT_MAIN)
++			R_AddDrawSurfCmd(nullptr, 0);
++		return;
++	}
+ 
+ 	R_GenerateDrawSurfs(&tr.viewParms, &tr.refdef);
+ 

@@ -182,10 +182,9 @@ static void ST_PortraitFace(centity_t *cent, clientInfo_t *ci, qboolean live) {
         BONE_ANGLES_POSTMULT, POSITIVE_Y, POSITIVE_Z, POSITIVE_X, NULL, 80, cg.time);
 }
 
+#include "qcommon/st_hud_layout.h"
 static float ST_PortraitSize(float setting) {
-    const float size = ST_PortraitClamp(setting, 48, 144);
-    // Give the upper end of the existing slider a little more reach.
-    return size + fmaxf(0.f, size - 101.f) * (21.6f / 43.f);
+    return ST_HudPortraitSize(setting);
 }
 
 // The anchor is the first visible pixel at the top, or the last at the bottom.
@@ -340,7 +339,7 @@ static float ST_PortraitName(const char *name, float maxWidth, char out[MAX_QPAT
     return CG_Text_Width(out, scale, FONT_SMALL2);
 }
 
-static float ST_DrawPortrait(float y, qboolean suppressDuelScore) {
+static float ST_DrawPortrait(float y, qboolean suppressDuelScore, qboolean pollScores) {
     const char *label;
     int client, mode = st_portraitMode.integer;
     float h, w;
@@ -349,7 +348,7 @@ static float ST_DrawPortrait(float y, qboolean suppressDuelScore) {
         ST_PortraitClear();
         return y;
     }
-    if (st_portraitTarget.integer == 0 &&
+    if (pollScores && st_portraitTarget.integer == 0 &&
         (cgs.gametype >= GT_TEAM || cgs.gametype == GT_DUEL || cgs.gametype == GT_POWERDUEL) &&
         cg.scoresRequestTime + 5000 < cg.time) {
         cg.scoresRequestTime = cg.time;
@@ -383,7 +382,9 @@ static float ST_DrawPortrait(float y, qboolean suppressDuelScore) {
     }
     const float captionHeight = 26.f + (score ? 13.f : 0.f) + (healthSlot ? 10.f : 0.f);
     const float gap = 3.f;
-    const float anchor = bottom ? 475.f - captionHeight - gap : y + 5.f;
+    // Free spectators have two centered join / queue instructions starting at 420.
+    const float captionBottom = cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR ? 416.f : 475.f;
+    const float anchor = bottom ? captionBottom - captionHeight - gap : y + 5.f;
     float chin = bottom ? anchor : anchor + h;
     const float x = center - viewWidth * .5f;
     if ((!ready || !ST_PortraitRender(client,x,anchor,viewWidth,h,renderMode,bottom,&chin)) && ci->modelIcon)

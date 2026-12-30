@@ -36,7 +36,7 @@ def patch_game(path, insert):
 def patch_cgame(folder, insert):
     cvars = folder/'cg_xcvar.h'
     anchor = 'XCVAR_DEF( cg_saberTrail,'
-    insert(cvars, anchor, 'XCVAR_DEF( cg_crystalWhiteCore, "0", NULL, CVAR_ARCHIVE )\n' + anchor)
+    insert(cvars, anchor, 'XCVAR_DEF( st_bladeGlow, "70", NULL, CVAR_ARCHIVE )\nXCVAR_DEF( cg_crystalWhiteCore, "0", NULL, CVAR_ARCHIVE )\n' + anchor)
     header = folder/'cg_local.h'
     insert(header, '\tint\t\t\t\ticolor2;', '\tint\t\t\t\ticolor2;\n\tint\t\t\t\tcrystals[2][MAX_BLADES];')
     players = folder/'cg_players.c'
@@ -88,7 +88,8 @@ static void CG_DoSaberLight(saberInfo_t *saber, const int *crystals)''')
 			renderfx |= RF_FORCEPOST;
 		if (ST_DrawCrystalBlade(org_, axis_[0], saberLen, blade->lengthMax, blade->radius, crystal, renderfx,
 			(hilt->numBlades < 3 && !(hilt->saberFlags2 & SFL2_NO_DLIGHT)) ? qtrue : qfalse,
-			cg_crystalWhiteCore.integer ? qtrue : qfalse))
+			cg_crystalWhiteCore.integer ? qtrue : qfalse,
+			cent->currentState.number == cg.clientNum && !cg.demoPlayback && cg.snap && !(cg.snap->ps.pm_flags & PMF_FOLLOW) ? st_bladeGlow.integer : 100))
 			return;
 	}
 ''' + anchor)
@@ -113,6 +114,7 @@ def patch_ui(source, ui, insert):
     main = ui/'ui_main.c'
     insert(main, '\tUI_RegisterCvars();', '''	UI_RegisterCvars();
 	trap->Cvar_Create(ST_WHITE_CORE_CVAR, "0", CVAR_ARCHIVE);
+	trap->Cvar_Create("st_bladeGlow", "70", CVAR_ARCHIVE);
 	for (int saber = 0; saber < 2; ++saber)
 		trap->Cvar_Create(stCrystalCvars[saber], "", CVAR_ARCHIVE | CVAR_USERINFO);''')
     insert(main, '\ttrap->Cvar_Set ( "saber2", UI_Cvar_VariableString ( "ui_saber2" ) );', '''	const char *secondSaber = UI_Cvar_VariableString("ui_saber2");
@@ -133,7 +135,8 @@ def patch_ui(source, ui, insert):
 	int colors[MAX_BLADES];
 	if (bladeNum < MAX_BLADES && ST_CrystalParse(crystal, colors) && colors[bladeNum] >= 0 &&
 		ST_DrawCrystalBlade(bladeOrigin, axis[0], bladeLength, bladeLength, bladeRadius, colors[bladeNum], 0, qfalse,
-			trap->Cvar_VariableValue(workbench ? ST_WHITE_CORE_DRAFT : ST_WHITE_CORE_CVAR) != 0 ? qtrue : qfalse))
+			trap->Cvar_VariableValue(workbench ? ST_WHITE_CORE_DRAFT : ST_WHITE_CORE_CVAR) != 0 ? qtrue : qfalse,
+			(int)trap->Cvar_VariableValue(workbench ? "ui_st_bladeGlow" : "st_bladeGlow")))
 		return;
 ''' + anchor)
     from crystal_workbench import patch

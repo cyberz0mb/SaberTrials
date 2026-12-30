@@ -45,6 +45,8 @@ def stage(beta=False):
         spec=importlib.util.spec_from_file_location('anti_script_overlay',ROOT/'development-source/anti-script/overlay.py')
         anti_script=importlib.util.module_from_spec(spec);spec.loader.exec_module(anti_script)
         anti_script.apply(source)
+    from stage_weather_efx import linux_server as stage_weather
+    stage_weather(source)
     from rcon_menu import stage_chat_burst
     stage_chat_burst(source/'codemp/server/sv_client.cpp')
     files={}

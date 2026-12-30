@@ -177,7 +177,7 @@ def install():
         for name, content in configs.items():
             with (ROOT/name).open('x') as output: output.write(content)
             made.append(name)
-        result = installer.transaction(ROOT, {TARGET: candidate}, backup)
+        result = installer.transaction(ROOT, {TARGET: candidate}, backup, rotate=False)
     except Exception:
         for name in made: (ROOT/name).unlink()
         raise

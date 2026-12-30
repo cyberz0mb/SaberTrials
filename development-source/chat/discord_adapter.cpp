@@ -12,6 +12,10 @@ std::shared_ptr<discordpp::Client> client;
 STSocialEvents events={};
 unsigned generation;
 uint64_t self;
+}
+#include "discord_weather.inc"
+#include "discord_community.inc"
+namespace {
 std::string str(const auto &s){return std::string(s.data(),s.size());}
 
 void remember(uint64_t id){
@@ -41,7 +45,13 @@ void friends(){
             remember(relationship.Id());
     }
 }
-void stop(){++generation;self=0;if(client){client->Disconnect();client.reset();}}
+void stop(){
+    ++generation;
+    communitySocial::reset();
+    if(self && client && weatherLobby::lobby) client->LeaveLobby(weatherLobby::lobby,[](auto){});
+    weatherLobby::reset(); self=0;
+    if(client){client->Disconnect();client.reset();}
+}
 void start(const STSocialEvents *host){
     stop();events=*host;client=std::make_shared<discordpp::Client>();
     const unsigned g=generation;
@@ -53,16 +63,16 @@ void start(const STSocialEvents *host){
             client->GetUserMessageSummaries([g](auto result,const auto &items){
                 if(g==generation && result.Successful())for(const auto &item:items)remember(item.UserId());
             });
-        }else if(state==discordpp::Client::Status::Disconnected){self=0;events.status("Connect Discord",false);}
+        }else if(state==discordpp::Client::Status::Disconnected){self=0;weatherLobby::reset();communitySocial::reset();events.status("Connect Discord",false);}
     });
     client->SetMessageCreatedCallback([g](uint64_t id){
         if(g!=generation||!self)return;
-        if(auto m=client->GetMessageHandle(id))record(*m,0,true);
+        if(auto m=client->GetMessageHandle(id)){communitySocial::record(*m);record(*m,0,true);}
     });
     client->SetMessageUpdatedCallback([g](uint64_t id){
-        if(g==generation && self)if(auto m=client->GetMessageHandle(id))record(*m);
+        if(g==generation && self)if(auto m=client->GetMessageHandle(id)){communitySocial::record(*m);record(*m);}
     });
-    client->SetMessageDeletedCallback([g](uint64_t id,auto...){if(g==generation)events.remove(id);});
+    client->SetMessageDeletedCallback([g](uint64_t id,auto...){if(g==generation){communitySocial::messages.erase(id);events.remove(id);}});
 }
 void authorize(){
     auto verifier=client->CreateAuthorizationCodeVerifier();
@@ -99,7 +109,11 @@ void send(uint64_t peer,const char *text){
     });
 }
 void show(bool on){if(self)client->SetShowingChat(on);}
-void tick(){discordpp::RunCallbacks();}
+void tick(){discordpp::RunCallbacks();weatherLobby::pump();communitySocial::pump();}
 const STSocialApi api={start,stop,tick,authorize,token,history,send,show};
 }
 extern "C" __declspec(dllexport) const STSocialApi *STDiscordV1(){return &api;}
+extern "C" __declspec(dllexport) const STWeatherSocialApi *STDiscordWeatherV1(){return &weatherLobby::api;}
+extern "C" __declspec(dllexport) const STCommunitySocial *STDiscordCommunityV2(){return &communitySocial::api;}
+extern "C" __declspec(dllexport) const STCommunitySocial *STDiscordCommunityV1(){return &communitySocial::api;}
+

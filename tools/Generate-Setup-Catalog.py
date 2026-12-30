@@ -7,8 +7,8 @@ rows=[]
 def add(tab,group,name,label,kind=0,low=0,high=1,choices='',help='',dep=0,restart=0):
  rows.append(dict(tab=tab,group=group,name=name,label=label,kind=kind,low=low,high=high,choices=choices,help=help,dep=dep,restart=restart))
 def toggle(tab,group,name,label,help='',dep=0):add(tab,group,name,label,1,choices='0=Off|1=On',help=help,dep=dep)
-add(0,'Display','cl_renderer','Renderer',2,choices='rd-vanilla=Vanilla|rd-rend2=Rend2',help='Restarts the renderer.',restart=1)
-add(0,'Display','r_mode','Resolution',2,choices='-2=Desktop|-1=Custom|4=800 x 600|6=1024 x 768|10=1600 x 1200',help='Available display modes are added automatically.',restart=1)
+add(0,'Display','cl_renderer','Renderer',2,choices='rd-vulkan=Vulkan|rd-rend2=Rend2|rd-vanilla=Vanilla',help='Restarts the renderer.',restart=1)
+add(0,'Display','r_mode','Resolution',2,choices='-2=Desktop|-1=Custom|4=800 x 600|6=1024 x 768|9=1600 x 1200',help='Available display modes are added automatically.',restart=1)
 add(0,'Display','r_customwidth','Custom width',0,320,16384,help='Used for Custom resolution.',dep=5,restart=1)
 add(0,'Display','r_customheight','Custom height',0,200,16384,dep=5,restart=1)
 toggle(0,'Display','r_fullscreen','Fullscreen')
@@ -19,8 +19,25 @@ toggle(0,'Quality','r_detailtextures','Detailed shaders')
 toggle(0,'Quality','r_ext_compress_textures','Texture compression')
 add(0,'Quality','r_subdivisions','Curve subdivisions',3,4,80,help='Lower values make curved surfaces smoother.')
 for name,label in [('r_dynamiclight','Dynamic lights'),('r_dynamicglow','Dynamic glow'),('r_flares','Light flares'),('cg_marks','Wall marks')]:toggle(0,'Effects',name,label)
+add(0,'Effects','r_stModelMotion','Tail and cloth motion',2,choices='3=Both|1=Tails|2=Cloth|0=Off',help='Secondary motion on characters with rigged tails or garments.',dep=6)
+toggle(0,'Effects','r_stHairMotion','Hair motion','Let rigged long hair sway and settle as characters move.',dep=6)
+toggle(0,'Quality','r_enhancedModels','Enhanced character models','Draws high-detail meshes supplied by compatible character packs.',dep=6)
+toggle(0,'Quality','r_vbo_models','GPU model skinning','Caches animated models on the Vulkan graphics device.',dep=7)
+add(0,'Weather','r_stWeather','Outdoor weather',2,choices='0=Map default|1=Off|2=Light rain|3=Rain|4=Snow',help='Choose the precipitation visible on your client.',dep=6)
+add(0,'Weather','r_stWeatherDetail','Weather density',2,choices='0=Low|1=Medium|2=High',help='Particle density for personally selected rain or snow.',dep=6)
+add(0,'Weather','r_stFogDensity','Fog density',3,0,100,help='0 is clear. Raise the slider for thicker fog and stronger light halos.',dep=6)
+toggle(0,'Lighting','r_fbo','Vulkan post-processing','Enables the render target used for bloom.',dep=7)
+add(0,'Lighting','r_stVulkanHDR','HDR display output',2,choices='0=Off|1=Auto',help='Use HDR on an HDR-enabled display. Other screens use SDR.',dep=7)
+add(0,'Lighting','r_stHDRPaperWhite','HDR reference white',2,choices='80=80 nits|120=120 nits|160=160 nits|200=200 nits|240=240 nits|300=300 nits',help='Brightness of ordinary white textures and interface elements.',dep=7)
+add(0,'Lighting','r_stHDRPeak','HDR peak brightness',2,choices='0=Auto|300=300 nits|400=400 nits|600=600 nits|1000=1000 nits|1500=1500 nits|2000=2000 nits',help='Highlight ceiling. Auto uses the display calibration when available.',dep=7)
+add(0,'Lighting','r_dlightMode','Vulkan light quality',2,choices='0=Classic|1=World|2=World and characters',help='Controls how dynamic light reaches nearby surfaces and characters.',dep=7)
+toggle(0,'Lighting','r_bloom','Vulkan bloom','Adds a soft glow around bright surfaces.',dep=7)
+add(0,'Lighting','r_bloom_threshold','Bloom threshold',3,0.01,1,help='Brightness required for a surface to glow.',dep=7)
+add(0,'Lighting','r_bloom_intensity','Bloom intensity',3,0.01,2,help='Strength of the glow on bright surfaces.',dep=7)
 add(0,'Lighting','r_intensity','Texture intensity',3,1,4)
 toggle(0,'Lighting','r_vertexLight','Vertex lighting')
+toggle(0,'Lighting','r_sunShadows','Sun shadows','For maps with directional sunlight and shadow support.',dep=1)
+add(0,'Lighting','r_shadowMapSize','Sun shadow resolution',2,choices='512=Low|1024=Medium|2048=High',dep=1)
 for name,label in [('r_hdr','HDR'),('r_tonemap','Tonemapping'),('r_autoexposure','Autoexposure'),('r_floatLightmap','HDR lightmaps'),('r_deluxemapping','Deluxe mapping'),('r_cubemapping','Cubemapping'),('r_parallaxmapping','Parallax mapping'),('r_genNormalMaps','Generate normal maps'),('r_ssao','SSAO')]:toggle(0,'Advanced video',name,label,dep=1)
 add(0,'Advanced video','r_deluxeSpecular','Deluxe specular',3,0,10,dep=1)
 add(0,'Advanced video','r_cubemappingBounces','Cubemap bounces',0,0,4,dep=1)
@@ -30,6 +47,7 @@ toggle(1,'Playback','s_UseOpenAL','OpenAL')
 add(1,'Playback','s_language','Voice language',2,choices='english=English|francais=French|deutsch=German|espanol=Spanish',restart=2)
 for name,label in [('cg_chatBeep','Chat sound'),('cg_teamChatBeep','Team chat sound'),('cg_jumpSounds','Jump sounds')]:
  toggle(1,'Game sounds',name,label)
+add(2,'Appearance','st_pauseHolocron','Pause holocron',2,0,1,choices='0=Jedi|1=Sith',help='Choose the holocron other Saber Trials players see while your pause menu is open.')
 add(2,'Chat','st_chatAppearance','Chat appearance',2,0,2,choices='0=Match Menu Theme|1=Classic JKA|2=Saber Trials',help='Choose the look of match chat independently of the server gameplay.')
 add(2,'Chat','st_chatSize','Chat box size (%)',3,75,125,help='Scales the panel and text together.')
 add(2,'Chat','st_chatWidth','Chat box width (%)',3,24,68,help='Adjusts the width across the screen.')
@@ -106,7 +124,7 @@ def main():
  for folder in paths:
   for p in folder.rglob('*'):
    if p.suffix not in ('.h','.c','.cpp'):continue
-   text=p.read_text(errors='replace').replace('DEFAULT_RENDER_LIBRARY','"rd-vanilla"').replace('DEFAULT_LANGUAGE','"english"');rel=str(p.relative_to(BASE))
+   text=p.read_text(errors='replace').replace('DEFAULT_RENDER_LIBRARY','"rd-vulkan"').replace('DEFAULT_LANGUAGE','"english"');rel=str(p.relative_to(BASE))
    patterns=[r'Cvar_Get\s*\(\s*"([^"\n]+)"\s*,\s*"([^"\n]*)"\s*,\s*([^,;)]+)',r'XCVAR_DEF\(\s*(\w+)\s*,\s*"([^"\n]*)"\s*,\s*[^,]+,\s*([^\)]+)',r'Cvar_Register\s*\(\s*[^,]+,\s*"([^"\n]+)"\s*,\s*"([^"\n]*)"\s*,\s*([^,;)]+)']
    for pat in patterns:
     for m in re.finditer(pat,text):
@@ -114,6 +132,34 @@ def main():
      if key not in owners:owners[key]=(v,flags.strip(),rel,text[:m.start()].count('\n')+1)
  for r in rows:
   owner=owners.get(r['name'].lower())
+  if r['name'] in ('r_stVulkanHDR','r_stHDRPaperWhite','r_stHDRPeak'):
+   path=ROOT/'tools/vulkan_hdr.py'
+   text=path.read_text()
+   match=re.search(r'ri\.Cvar_Get\("'+r['name']+r'","([^"]+)",([^,]+)',text)
+   owner=(match[1],match[2],path.relative_to(ROOT).as_posix(),text[:match.start()].count('\n')+1)
+  if r['name'] in ('r_stWeather','r_stWeatherDetail','r_stFogDensity'):
+   path=ROOT/'development-source/compatibility/tr_local_weather.inc'
+   line=next(i for i,line in enumerate(path.read_text().splitlines(),1) if 'ri.Cvar_Get("'+r['name']+'"' in line)
+   owner=('1' if r['name']=='r_stWeatherDetail' else '0','CVAR_ARCHIVE',path.relative_to(ROOT).as_posix(),line)
+  if r['name']=='r_stHairMotion':
+   path=ROOT/'development-source/enhanced-models/st_motion_render.inc'
+   line=next(i for i,line in enumerate(path.read_text().splitlines(),1) if 'ri.Cvar_Get("r_stHairMotion"' in line)
+   owner=('1','CVAR_ARCHIVE',path.relative_to(ROOT).as_posix(),line)
+  if r['name']=='st_pauseHolocron':
+   path=ROOT/'development-source/player-status/cl_player_status.inc'
+   line=next(i for i,line in enumerate(path.read_text().splitlines(),1) if 'Cvar_Get("st_pauseHolocron"' in line)
+   owner=('0','CVAR_ARCHIVE',path.relative_to(ROOT).as_posix(),line)
+  if r['name']=='r_stModelMotion':
+   path=ROOT/'development-source/enhanced-models/st_motion_render.inc'
+   line=next(i for i,line in enumerate(path.read_text().splitlines(),1) if 'ri.Cvar_Get("r_stModelMotion"' in line)
+   owner=('3','CVAR_ARCHIVE',path.relative_to(ROOT).as_posix(),line)
+  if r['name']=='r_enhancedModels':
+   path=ROOT/'development-source/enhanced-models/st_cosmetic_render.inc'
+   owner=('0','CVAR_ARCHIVE',path.relative_to(ROOT).as_posix(),next(i for i,line in enumerate(path.read_text().splitlines(),1) if 'ri.Cvar_Get("r_enhancedModels"' in line))
+  if r['name'] in ('r_fbo','r_vbo_models','r_dlightMode','r_bloom','r_bloom_threshold','r_bloom_intensity'):
+   path=ROOT/'dist/pug-01/engine/codemp/rd-vulkan/tr_init.cpp'
+   match=re.search(r'ri\.Cvar_Get\(\s*"'+r['name']+r'"\s*,\s*"([^"]+)"\s*,\s*([^,]+)',path.read_text())
+   owner=(match[1],match[2].strip(),path.relative_to(ROOT).as_posix(),path.read_text()[:match.start()].count('\n')+1)
   if r['name']=='st_chatAppearance':
    path=ROOT/'development-source/chat/cl_focus_chat.inc'
    owner=('0','CVAR_ARCHIVE',path.relative_to(ROOT).as_posix(),next(i for i,line in enumerate(path.read_text().splitlines(),1) if 'Cvar_Get("st_chatAppearance"' in line))
@@ -127,6 +173,8 @@ def main():
    match=re.search(r'XCVAR_DEF\(\s*'+r['name']+r'\s*,\s*"([^"]*)"\s*,\s*[^,]+,\s*([^\)]+)',text)
    owner=(match[1],match[2].strip(),path.relative_to(ROOT).as_posix(),text[:match.start()].count('\n')+1)
   if not owner:raise RuntimeError('No owner for '+r['name'])
+  if r['name']=='r_mode':
+   owner=('-2','CVAR_ARCHIVE|CVAR_LATCH','tools/display_modes.py',next(i for i,line in enumerate((ROOT/'tools/display_modes.py').read_text().splitlines(),1) if 'r_mode' in line and 're.sub' in line))
   r['default'],r['flags'],r['source'],r['line']=owner
   r['flags']=r['flags'].replace('SWAPINTERVAL_FLAGS','CVAR_ARCHIVE')
   if r['kind']==0 and r['name'].lower() in ('r_customwidth','r_customheight','r_cubemappingbounces','cg_drawcrosshair','rate','snaps','cl_maxpackets','cl_packetdup','cl_timenudge','com_maxfps'):r['kind']=5

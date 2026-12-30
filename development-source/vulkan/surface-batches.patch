@@ -1,0 +1,77 @@
+--- a/codemp/rd-vulkan/tr_shade.cpp
++++ b/codemp/rd-vulkan/tr_shade.cpp
+@@ -29,6 +29,19 @@
+ shaderCommands_t	tess;
+ color4ub_t			styleColors[MAX_LIGHT_STYLES];
+ 
++// A sky portal or shadow pass may discard a populated model batch before drawing it.
++// Drop both the index ranges and their buffers before another surface or view can reuse them.
++static void RB_ResetSurfaceGeometry( void ) {
++	tess.numIndexes = 0;
++	tess.numVertexes = 0;
++	tess.multiDrawPrimitives = 0;
++#ifdef USE_VBO
++	tess.vbo_world_index = 0;
++	tess.vbo_model = nullptr;
++	tess.ibo_model = nullptr;
++#endif
++}
++
+ /*
+ ==============
+ RB_BeginSurface
+@@ -56,9 +69,7 @@
+ 	}
+ #endif
+ 
+-	tess.numIndexes = 0;
+-	tess.numVertexes = 0;
+-	tess.multiDrawPrimitives = 0;
++	RB_ResetSurfaceGeometry();
+ 
+ 	tess.shader = state;
+ 	tess.fogNum = fogNum;
+@@ -76,10 +87,7 @@
+ 	tess.registration++;
+ }
+ 
+-/*
+-** RB_EndSurface
+-*/
+-void RB_EndSurface( void ) {
++static void RB_DrawSurface( void ) {
+ 	const shaderCommands_t *input;
+ 
+ 	input = &tess;
+@@ -103,9 +111,6 @@
+ 
+ 	// for debugging of sort order issues, stop rendering after a given sort value
+ 	if (r_debugSort->integer && r_debugSort->integer < tess.shader->sort && !backEnd.doneSurfaces) {
+-#ifdef USE_VBO
+-		tess.vbo_world_index = 0; //VBO_UnBind();
+-#endif
+ 		return;
+ 	}
+ 
+@@ -164,16 +169,10 @@
+ 		DrawNormals(input);
+ 	}
+ 
+-	// clear shader so we can tell we don't have any unclosed surfaces
+-	tess.numIndexes = 0;
+-	tess.numVertexes = 0;
+-	tess.multiDrawPrimitives = 0;
+-
+-#ifdef USE_VBO
+-	tess.vbo_world_index = 0;
+-	tess.vbo_model = nullptr;
+-	tess.ibo_model = nullptr;
+-	//VBO_ClearQueue();
+-#endif
+ }
+ 
++void RB_EndSurface( void ) {
++	RB_DrawSurface();
++	RB_ResetSurfaceGeometry();
++}
++

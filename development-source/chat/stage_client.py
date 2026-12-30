@@ -4,7 +4,7 @@ import shutil
 root=Path.cwd()
 engine=root/'dist/compat/engine/codemp'
 client=engine/'client'
-for name in ('cl_focus_chat.inc','cl_focus_chat.h','st_chat_appearance.h','cl_social_dm.inc','social_api.h'):
+for name in ('cl_focus_chat.inc','cl_focus_chat.h','st_chat_appearance.h','cl_social_dm.inc','social_api.h','weather_social_api.h','discord_session_cache.h'):
     shutil.copyfile(SOURCE/name,client/name)
 def edit(name,old,new):
     replace(client/name,old,new)

@@ -1,11 +1,47 @@
 # Setup settings inventory
 
-Pinned baseline: current Controls candidate; defaults and flags below come from the owning engine/cgame source, not the browser preview.
+## Finding a setting in 1.21
+
+| To change | Open |
+|---|---|
+| Renderer, resolution, frame rate or graphics preset | Graphics → Display |
+| Automatic or manual lighting and shadows | Graphics → Lighting or Graphics → Shadows |
+| Lights, glow or exposure | Graphics → Lighting |
+| Character shadows and sun shadow strength | Graphics → Shadows |
+| Rain, snow, wind or weather transitions | Graphics → Dynamic weather |
+| Fog, sky, clouds, dust or time of day | Graphics → Atmosphere |
+| Wet ground, footprints or snow on characters | Graphics → Environment effects |
+| Droplets, glare or dust on the camera | Graphics → Lens effects |
+| Disintegration and its particle effects | Graphics → Character effects |
+| Effects budget, adaptive detail or gameplay benchmark | Graphics → Performance |
+| Share a friend's weather or offer weather as a host | Network → Shared weather or Host weather |
+| Hair, tail, cloth or model detail | Graphics → Character details |
+| Filtering, textures and materials | Graphics → Textures |
+| HUD layout, chat box, portrait or crosshair | Interface → HUD, Chat box, Portraits or Crosshair |
+| Speedometer or lagometer | Interface → Training aids or Diagnostics |
+| Field of view, camera position or smoothing | Camera |
+| Keyboard bindings, mouse settings or gamepad settings | Controls → Key bindings, Mouse or Controller |
+
+For a two-player walkthrough, see [Weather and visual effects in the 1.21 preview](Weather-and-Effects.md).
+
+Choose a renderer at the top of Graphics. The pages and search results update immediately. **Apply changes** switches the running renderer and lets you confirm the display change. **Reset section** resets the page you are viewing. The **Auto** graphics preset uses your computer's capabilities.
+
+For ongoing adjustment, choose **Lighting and shadows → Auto** and apply. Saber Trials selects settings for the renderer, graphics hardware and resolution. During play it can reduce the cost of character shadows and, on Vulkan, dynamic lights when the frame rate stays below target. It can bring them back as performance recovers. Time of day, weather, fog and display calibration remain in your hands.
+
+Choose **Manual** to start from the values Auto is currently using. Edit any individual setting and select **Apply changes** to save it. Choosing Auto again restores its recommendation. New profiles start in Auto. Upgrading an existing profile keeps its lighting in Manual until you opt in.
+
+With the Classic JKA appearance, open **Setup → Video → Lighting and shadows** for the same optimizer. **Setup → Video → Renderer** opens the display settings.
+
+On Vulkan and Rend2, **Map** follows the map author's lighting. **Fixed** sets a local time, and **Cycle** advances one day every ten minutes from your chosen time. Hold the time, shadow strength or dust slider to see the result, then release to return to the menu. Use **Apply changes** to keep it.
+
+## Original catalog
+
+The table below records the original grouping and the engine defaults used as the starting point for the 1.21 menu.
 
 | Tab | Setting | Variable | Default | Owner |
 |---|---|---|---|---|
-| Video | Renderer | `cl_renderer` | `rd-vanilla` | `engine\codemp\client\cl_main.cpp:2467` |
-| Video | Resolution | `r_mode` | `4` | `engine\codemp\rd-dedicated\tr_init.cpp:346` |
+| Video | Renderer | `cl_renderer` | `rd-vulkan` | `engine\codemp\client\cl_main.cpp:2467` |
+| Video | Resolution | `r_mode` | `-2` | `tools/display_modes.py:57` |
 | Video | Custom width | `r_customwidth` | `1600` | `engine\codemp\rd-dedicated\tr_init.cpp:350` |
 | Video | Custom height | `r_customheight` | `1024` | `engine\codemp\rd-dedicated\tr_init.cpp:351` |
 | Video | Fullscreen | `r_fullscreen` | `0` | `engine\codemp\rd-dedicated\tr_init.cpp:347` |
@@ -25,8 +61,25 @@ Pinned baseline: current Controls candidate; defaults and flags below come from 
 | Video | Dynamic glow | `r_dynamicglow` | `0` | `engine\codemp\rd-dedicated\tr_init.cpp:327` |
 | Video | Light flares | `r_flares` | `1` | `engine\codemp\rd-dedicated\tr_init.cpp:364` |
 | Video | Wall marks | `cg_marks` | `1` | `frontend\codemp\cgame\cg_xcvar.h:103` |
+| Video | Tail and cloth motion | `r_stModelMotion` | `3` | `development-source/enhanced-models/st_motion_render.inc:19` |
+| Video | Hair motion | `r_stHairMotion` | `1` | `development-source/enhanced-models/st_motion_render.inc:21` |
+| Video | Enhanced character models | `r_enhancedModels` | `0` | `development-source/enhanced-models/st_cosmetic_render.inc:37` |
+| Video | GPU model skinning | `r_vbo_models` | `0` | `dist/pug-01/engine/codemp/rd-vulkan/tr_init.cpp:962` |
+| Video | Outdoor weather | `r_stWeather` | `0` | `development-source/compatibility/tr_local_weather.inc:582` |
+| Video | Weather density | `r_stWeatherDetail` | `1` | `development-source/compatibility/tr_local_weather.inc:583` |
+| Video | Fog density | `r_stFogDensity` | `0` | `development-source/compatibility/tr_local_weather.inc:584` |
+| Video | Vulkan post-processing | `r_fbo` | `0` | `dist/pug-01/engine/codemp/rd-vulkan/tr_init.cpp:925` |
+| Video | HDR display output | `r_stVulkanHDR` | `1` | `tools/vulkan_hdr.py:36` |
+| Video | HDR reference white | `r_stHDRPaperWhite` | `160` | `tools/vulkan_hdr.py:37` |
+| Video | HDR peak brightness | `r_stHDRPeak` | `0` | `tools/vulkan_hdr.py:38` |
+| Video | Vulkan light quality | `r_dlightMode` | `2` | `dist/pug-01/engine/codemp/rd-vulkan/tr_init.cpp:946` |
+| Video | Vulkan bloom | `r_bloom` | `0` | `dist/pug-01/engine/codemp/rd-vulkan/tr_init.cpp:937` |
+| Video | Bloom threshold | `r_bloom_threshold` | `0.05` | `dist/pug-01/engine/codemp/rd-vulkan/tr_init.cpp:939` |
+| Video | Bloom intensity | `r_bloom_intensity` | `0.15` | `dist/pug-01/engine/codemp/rd-vulkan/tr_init.cpp:942` |
 | Video | Texture intensity | `r_intensity` | `1` | `engine\codemp\rd-dedicated\tr_init.cpp:359` |
 | Video | Vertex lighting | `r_vertexLight` | `0` | `engine\codemp\rd-dedicated\tr_init.cpp:353` |
+| Video | Sun shadows | `r_sunShadows` | `1` | `engine\codemp\rd-rend2\tr_init.cpp:1519` |
+| Video | Sun shadow resolution | `r_shadowMapSize` | `1024` | `engine\codemp\rd-rend2\tr_init.cpp:1521` |
 | Video | HDR | `r_hdr` | `1` | `engine\codemp\rd-rend2\tr_init.cpp:1474` |
 | Video | Tonemapping | `r_tonemap` | `1` | `engine\codemp\rd-rend2\tr_init.cpp:1477` |
 | Video | Autoexposure | `r_autoexposure` | `1` | `engine\codemp\rd-rend2\tr_init.cpp:1483` |
@@ -47,14 +100,16 @@ Pinned baseline: current Controls candidate; defaults and flags below come from 
 | Sound | Chat sound | `cg_chatBeep` | `1` | `frontend\codemp\cgame\cg_xcvar.h:48` |
 | Sound | Team chat sound | `cg_teamChatBeep` | `1` | `frontend\codemp\cgame\cg_xcvar.h:133` |
 | Sound | Jump sounds | `cg_jumpSounds` | `0` | `frontend\codemp\cgame\cg_xcvar.h:101` |
-| Interface | Chat box size (%) | `st_chatSize` | `100` | `development-source/client-game/codemp/cgame/cg_xcvar.h:221` |
-| Interface | Chat box width (%) | `st_chatWidth` | `42` | `development-source/client-game/codemp/cgame/cg_xcvar.h:222` |
-| Interface | Chat box height (%) | `st_chatHeight` | `20` | `development-source/client-game/codemp/cgame/cg_xcvar.h:223` |
-| Interface | Chat box opacity (%) | `st_chatOpacity` | `65` | `development-source/client-game/codemp/cgame/cg_xcvar.h:220` |
-| Interface | Universal translator | `st_translate` | `0` | `development-source/translator/cl_st_translation.inc:6` |
-| Interface | Translate into | `st_translateTarget` | `1` | `development-source/translator/cl_st_translation.inc:8` |
-| Interface | Message language | `st_translateSource` | `0` | `development-source/translator/cl_st_translation.inc:7` |
-| Interface | Show original message | `st_translateOriginal` | `1` | `development-source/translator/cl_st_translation.inc:9` |
+| Interface | Pause holocron | `st_pauseHolocron` | `0` | `development-source/player-status/cl_player_status.inc:11` |
+| Interface | Chat appearance | `st_chatAppearance` | `0` | `development-source/chat/cl_focus_chat.inc:593` |
+| Interface | Chat box size (%) | `st_chatSize` | `100` | `development-source/client-game/codemp/cgame/cg_xcvar.h:222` |
+| Interface | Chat box width (%) | `st_chatWidth` | `42` | `development-source/client-game/codemp/cgame/cg_xcvar.h:223` |
+| Interface | Chat box height (%) | `st_chatHeight` | `20` | `development-source/client-game/codemp/cgame/cg_xcvar.h:224` |
+| Interface | Chat box opacity (%) | `st_chatOpacity` | `65` | `development-source/client-game/codemp/cgame/cg_xcvar.h:221` |
+| Interface | Universal translator | `st_translate` | `0` | `development-source/translator/cl_st_translation.inc:15` |
+| Interface | Translate into | `st_translateTarget` | `1` | `development-source/translator/cl_st_translation.inc:17` |
+| Interface | Message language | `st_translateSource` | `0` | `development-source/translator/cl_st_translation.inc:16` |
+| Interface | Show original message | `st_translateOriginal` | `1` | `development-source/translator/cl_st_translation.inc:18` |
 | Interface | HUD style | `st_hudStyle` | `1` | `frontend\codemp\cgame\cg_xcvar.h:216` |
 | Interface | HUD size (%) | `st_hudScale` | `100` | `frontend\codemp\cgame\cg_xcvar.h:217` |
 | Interface | Panel opacity (%) | `st_hudOpacity` | `55` | `frontend\codemp\cgame\cg_xcvar.h:218` |
@@ -65,6 +120,7 @@ Pinned baseline: current Controls candidate; defaults and flags below come from 
 | Interface | Match timer | `cg_drawTimer` | `0` | `frontend\codemp\cgame\cg_xcvar.h:72` |
 | Interface | Portrait | `st_portraitMode` | `1` | `frontend\codemp\cgame\cg_xcvar.h:212` |
 | Interface | Subject | `st_portraitTarget` | `0` | `frontend\codemp\cgame\cg_xcvar.h:213` |
+| Interface | Portrait position | `st_portraitPosition` | `0` | `development-source/client-game/codemp/cgame/cg_xcvar.h:217` |
 | Interface | Portrait size | `st_portraitSize` | `80` | `frontend\codemp\cgame\cg_xcvar.h:214` |
 | Interface | Damage reactions | `st_portraitDamage` | `1` | `frontend\codemp\cgame\cg_xcvar.h:215` |
 | Interface | Crosshair | `cg_drawCrosshair` | `1` | `frontend\codemp\cgame\cg_xcvar.h:59` |
@@ -72,7 +128,7 @@ Pinned baseline: current Controls candidate; defaults and flags below come from 
 | Interface | Dynamic crosshair | `cg_dynamicCrosshair` | `1` | `frontend\codemp\cgame\cg_xcvar.h:74` |
 | Interface | Precise crosshair trace | `cg_dynamicCrosshairPrecision` | `1` | `frontend\codemp\cgame\cg_xcvar.h:75` |
 | Interface | Vehicle lead indicator | `cg_drawVehLeadIndicator` | `1` | `frontend\codemp\cgame\cg_xcvar.h:73` |
-| Interface | Team overlay | `cg_drawTeamOverlay` | `0` | `frontend\codemp\cgame\cg_xcvar.h:71` |
+| Interface | Teammate health and shields | `cg_drawTeamOverlay` | `0` | `frontend\codemp\cgame\cg_xcvar.h:71` |
 | Interface | Status notifications | `st_notifications` | `1` | `frontend\codemp\cgame\cg_xcvar.h:220` |
 | Interface | Console overlay | `st_consoleOverlay` | `1` | `engine\codemp\client\cl_console.cpp:498` |
 | Interface | Console opacity | `con_opacity` | `0.55` | `engine\codemp\client\cl_console.cpp:497` |
@@ -133,7 +189,7 @@ Pinned baseline: current Controls candidate; defaults and flags below come from 
 - Old Input controls remain solely in Controls; console appearance moves to Interface.
 - View swaying is preserved as its five existing component variables rather than the transient `ui_disableWeaponSway` script field.
 - Existing quality preset, driver info, installed Mods discovery and spectator Free Camera/Previous/Next actions remain utilities.
-- Defaults becomes a confirmed, staged reset of this tab only.
+- **Reset section** stages the defaults for the current page and asks for confirmation.
 - Saved Configs has one manager in Setup; Controls links to it.
 - EAX is unavailable in this OpenJK menu baseline (legacy UI disables it); retain supported OpenAL backend and quality choices.
 - Language selectors preserve the current value; packaged language choices will be enumerated from existing localization metadata.

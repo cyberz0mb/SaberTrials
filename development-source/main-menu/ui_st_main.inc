@@ -1,6 +1,7 @@
 /* Approved main-menu shell; native actions/input and cinematic playback remain native. */
 #include "st_main_core.h"
 #include "st_main_geometry.h"
+#include "ui_st_brand.inc"
 static const vec4_t smWhite={.89f,.96f,1,1},smCyan={.03f,.80f,1,1},smGold={1,.75f,.22f,1};
 static struct {int heads;stmain::Point first;bool motion;char focus[32];} smFrame;
 static bool SMUI_IsRoot(menuDef_t* m){return m&&(!Q_stricmp(m->window.name,"main")||!Q_stricmp(m->window.name,"mainMenu"));}
@@ -28,8 +29,8 @@ static void SMUI_Beam(const std::vector<stmain::Point>& path,float phase,float t
 static void SMUI_Draw(menuDef_t* root){
  smFrame.heads=0;smFrame.motion=trap->Cvar_VariableValue("st_menuMotion")!=0;smFrame.focus[0]=0;
  SMUI_Image("ui/assets/sabertrials/main/frame",0,0,640,480);
- // Both title lines and the intervening diamond share the exact center, x=320.
- RUI_Image("logo",180,28,280,85);
+ ST_DrawMenuTitle();
+ ST_ProfileStagePanel(427,92,189,324);
  bool active=Menu_GetFocused()==root;
  for(const auto& button:smButtons){
   itemDef_t* item=Menu_FindItemByName(root,button.name);bool focus=active&&item&&(item->window.flags&WINDOW_HASFOCUS);
@@ -37,7 +38,9 @@ static void SMUI_Draw(menuDef_t* root){
   SMUI_Image(focus?"ui/assets/sabertrials/main/button_focus":"ui/assets/sabertrials/main/button_idle",17,button.y-6,157*width/145,52);
   char path[MAX_QPATH];Com_sprintf(path,sizeof(path),"ui/assets/sabertrials/%s",button.icon);SMUI_Icon(path,44,button.y+11,18);
   Com_sprintf(path,sizeof(path),"ui/assets/sabertrials/main/label_%s",button.name);
-  float height=25,w=height*4*uiInfo.uiDC.yscale/uiInfo.uiDC.xscale;SMUI_Image(path,66,button.y+7,w,height,smWhite);
+  float height=25,w=height*4*uiInfo.uiDC.yscale/uiInfo.uiDC.xscale;
+  if(!strcmp(button.name,"community"))SMUI_Text(66,button.y+25,96,.78f,"Community",smWhite);
+  else SMUI_Image(path,66,button.y+7,w,height,smWhite);
   if(focus){Q_strncpyz(smFrame.focus,button.name,sizeof(smFrame.focus));if(smFrame.motion){
    std::vector<stmain::Point> perimeter={{23,button.y},{23+width-16,button.y},{23+width,button.y+40},{23,button.y+40},{23,button.y}};
    SMUI_Beam(perimeter,stmain::phase(uiInfo.uiDC.realTime,true,2400),33,10,smCyan);

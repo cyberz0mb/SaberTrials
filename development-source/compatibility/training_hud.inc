@@ -1,12 +1,87 @@
 // Optional JKA movement readouts, inspired by TaystJK's movement HUD.
 // Use the local player's observed motion. Nothing here writes user commands.
-static void ST_DrawMovementKeys(const usercmd_t &cmd) {
-    constexpr float keySize = 25.f;
-    constexpr float pitch = 24.f;
-    constexpr float top = 415.f;
-    constexpr float idleOpacity = .72f;
-    const float aspect = cls.glconfig.vidWidth > 0 && cls.glconfig.vidHeight > 0
+#include "qcommon/st_hud_layout.h"
+#include "st_setup_interface.h"
+bool CL_ModLagometer(float &x, float &y, float &width);
+bool CL_HudScoreHeld();
+bool CL_HasBundledTeamOverlay();
+
+static float ST_TrainingAspect() {
+    return cls.glconfig.vidWidth > 0 && cls.glconfig.vidHeight > 0
         ? (640.f * cls.glconfig.vidHeight) / (480.f * cls.glconfig.vidWidth) : 1.f;
+}
+
+static float ST_TrainingValue(const char *name, bool preview) {
+    const float saved = Cvar_VariableValue(name);
+    return preview ? interfacePreview::number(name, saved) : saved;
+}
+
+static stHudTrainingLayout_t ST_MovementLayout(bool preview, bool &graph, bool &speed, bool &keys) {
+    const bool trials = cls.state != CA_ACTIVE || CL_TrialsGame();
+    const int style = (int)ST_TrainingValue(trials ? "st_hudStyle" : "st_personalHud", preview);
+    const bool portrait = (trials || style == 1) && ST_TrainingValue("st_portraitPosition", preview) == 1 &&
+        ST_TrainingValue("st_portraitMode", preview) > 0 &&
+        (cls.state != CA_ACTIVE || Cvar_VariableIntegerValue("cg_drawEnemyInfo") != 0);
+    const bool duel = cls.state == CA_ACTIVE &&
+        atoi(Info_ValueForKey(cl.gameState.stringData + cl.gameState.stringOffsets[CS_SERVERINFO], "g_gametype")) == GT_DUEL;
+    graph = ST_TrainingValue("cg_lagometer", preview) != 0 && (trials || !com_sv_running->integer);
+    speed = ST_TrainingValue("st_trainSpeed", preview) != 0;
+    keys = ST_TrainingValue("st_trainKeys", preview) != 0;
+    auto layout = ST_HudTrainingLayout(ST_TrainingAspect(), style, ST_TrainingValue("st_hudScale", preview)*.01f,
+        graph, speed, keys, portrait, ST_TrainingValue("st_portraitSize", preview), duel);
+    if (!trials && CL_ModLagometer(layout.graphX, layout.graphY, layout.graphWidth)) {
+        graph = true;
+        layout.speedY = Q_max(0.f, layout.graphY - ST_HUD_GAP - ST_HUD_SPEED_HEIGHT);
+        layout.leftTop = layout.graphX < 54.f ? (speed ? layout.speedY : layout.graphY) : 480.f;
+        if (portrait && keys) layout.leftTop = Q_min(layout.leftTop, layout.keysY);
+    }
+    return layout;
+}
+
+float interfacePreview::chatBottom(float requested, bool preview) {
+    if (!preview && (!cl.snap.valid || CL_HudScoreHeld())) return requested;
+    bool graph, speed, keys;
+    const auto layout = ST_MovementLayout(preview, graph, speed, keys);
+    float bottom = Q_min(requested, layout.leftTop - ST_HUD_GAP);
+    if (cls.state == CA_ACTIVE && cl.snap.valid && CL_HasBundledTeamOverlay() &&
+        ST_TrainingValue("cg_drawTeamOverlay", preview) == 3) {
+        const int team = cl.snap.ps.persistant[PERS_TEAM];
+        if (team != TEAM_FREE && team != TEAM_SPECTATOR) {
+            int teammates = 0;
+            for (int i = 0; i < MAX_CLIENTS && teammates < TEAM_MAXOVERLAY; ++i) {
+                const char *info = cl.gameState.stringData + cl.gameState.stringOffsets[CS_PLAYERS+i];
+                if (i != cl.snap.ps.clientNum && *info && atoi(Info_ValueForKey(info,"t")) == team) ++teammates;
+            }
+            if (teammates) {
+                const int rosterBottom = (int)Q_min(330.f, layout.leftTop - ST_HUD_GAP);
+                bottom = Q_min(bottom, rosterBottom - ST_HudRosterHeight(teammates) - ST_HUD_GAP);
+            }
+        }
+    }
+    return bottom;
+}
+
+static void ST_DrawSpeed(float pace, const stHudTrainingLayout_t &layout) {
+    const char *text = va("%d u/s", (int)(pace + .5f));
+    const int length = (int)strlen(text);
+    const float advance = Q_min(5.5f * ST_TrainingAspect(), layout.graphWidth / length);
+    const float x = layout.graphX + (layout.graphWidth - length * advance) * .5f;
+    const vec4_t shadow = {0, 0, 0, .9f}, cyan = {.32f, .92f, 1.f, 1.f};
+    for (int pass = 0; pass < 2; ++pass) {
+        const float offset = pass ? 0.f : .75f;
+        re->SetColor(pass ? cyan : shadow);
+        for (int i = 0; i < length; ++i)
+            SCR_DrawChar(x + i*advance + offset*ST_TrainingAspect(), layout.speedY + offset,
+                         ST_HUD_SPEED_HEIGHT, text[i], advance);
+    }
+    re->SetColor(nullptr);
+}
+
+static void ST_DrawMovementKeys(const usercmd_t &cmd, const stHudTrainingLayout_t &layout) {
+    constexpr float keySize = ST_HUD_KEY_SIZE;
+    constexpr float pitch = ST_HUD_KEY_PITCH;
+    constexpr float idleOpacity = .72f;
+    const float aspect = ST_TrainingAspect();
     const bool pressed[] = {
         cmd.upmove > 0, cmd.forwardmove > 0, cmd.upmove < 0,
         cmd.rightmove < 0, cmd.forwardmove < 0, cmd.rightmove > 0,
@@ -14,8 +89,8 @@ static void ST_DrawMovementKeys(const usercmd_t &cmd) {
     const auto art = CL_PersonalArt("movement_keycaps");
     const vec4_t idleTint = {1.f, 1.f, 1.f, idleOpacity};
     for (int i = 0; i < ARRAY_LEN(pressed); ++i) {
-        const float x = 320.f + ((i % 3 - 1) * pitch - keySize * .5f) * aspect;
-        const float y = top + i / 3 * pitch;
+        const float x = layout.keysX + (i % 3) * pitch * aspect;
+        const float y = layout.keysY + i / 3 * pitch;
         if (art) {
             // The first row of the atlas is idle, the second is pressed.
             const float u = i / 8.f;
@@ -44,8 +119,10 @@ static void ST_DrawTrainingHud() {
     static cvar_t *pitch=Cvar_Get("st_trainPitch","0",CVAR_ARCHIVE);
     static cvar_t *speed=Cvar_Get("st_trainSpeed","0",CVAR_ARCHIVE);
     static cvar_t *keys=Cvar_Get("st_trainKeys","0",CVAR_ARCHIVE);
-    if (!(strafe->integer || snap->integer || pitch->integer || speed->integer || keys->integer)) return;
-    if (!cl.snap.valid || clc.demoplaying || Key_GetCatcher() ||
+    const auto part = interfacePreview::current();
+    const bool preview = part == interfacePreview::Part::Hud || part == interfacePreview::Part::Portrait;
+    if (!preview && !(strafe->integer || snap->integer || pitch->integer || speed->integer || keys->integer)) return;
+    if (!cl.snap.valid || clc.demoplaying || CL_HudScoreHeld() || (Key_GetCatcher() && !preview) ||
         !Cvar_VariableIntegerValue("cg_draw2D") || Cvar_VariableIntegerValue("st_photoMode")) return;
     const playerState_t &ps=cl.snap.ps;
     if (ps.clientNum!=clc.clientNum || ps.pm_type!=PM_NORMAL || ps.m_iVehicleNum ||
@@ -59,12 +136,10 @@ static void ST_DrawTrainingHud() {
     const float yaw=SHORT2ANGLE(cmd.angles[YAW]+ps.delta_angles[YAW]);
     const float viewPitch=AngleNormalize180(SHORT2ANGLE(cmd.angles[PITCH]+ps.delta_angles[PITCH]));
     vec4_t cyan={.32f,.92f,1.f,1.f}, muted={.22f,.38f,.44f,.9f}, gold={1.f,.76f,.31f,1.f};
-    if (speed->integer) {
-        const char *s=va("%d u/s",(int)(pace+.5f));
-        SCR_DrawStringExt(320-(int)strlen(s)*4,405,8,s,cyan,qtrue,qtrue);
-    }
-    if (keys->integer)
-        ST_DrawMovementKeys(cmd);
+    bool showGraph, showSpeed, showKeys;
+    const auto layout = ST_MovementLayout(preview, showGraph, showSpeed, showKeys);
+    if (showSpeed) ST_DrawSpeed(pace, layout);
+    if (showKeys) ST_DrawMovementKeys(cmd, layout);
     if (pitch->integer) {
         SCR_FillRect(366,239,10,1,muted);
         SCR_FillRect(370,239+Com_Clamp(-40.f,40.f,viewPitch),8,2,gold);
@@ -82,11 +157,11 @@ static void ST_DrawTrainingHud() {
                 zone=((int)floorf(fabsf(step*cosf(radians))+.5f)+(int)floorf(fabsf(step*sinf(radians))+.5f))&1;
             }
             if(zone!=last){
-                if(x>start) SCR_FillRect(256+start,380,x-start,4,last?cyan:muted);
+                if(x>start) SCR_FillRect(256+start,layout.snapY,x-start,4,last?cyan:muted);
                 start=x;last=zone;
             }
         }
-        SCR_FillRect(319,378,2,8,gold);
+        SCR_FillRect(319,layout.snapY-2,2,8,gold);
     }
     if(strafe->integer && pace>1 && wish>0 && (cmd.forwardmove || cmd.rightmove)) {
         const bool ground=ps.groundEntityNum!=ENTITYNUM_NONE;
@@ -100,5 +175,26 @@ static void ST_DrawTrainingHud() {
             const float x=320.f-320.f*tanf(DEG2RAD(delta))/tanf(DEG2RAD(fov*.5f));
             SCR_FillRect(x-1,260,2,12,cyan);
         }
+    }
+}
+
+void interfacePreview::drawSampleTraining() {
+    bool graph, speed, keys;
+    const auto layout = ST_MovementLayout(true, graph, speed, keys);
+    if (graph) {
+        const vec4_t background = {.025f,.05f,.065f,.77f}, timing = {.2f,.5f,.9f,1}, ping = {0,1,0,1};
+        SCR_FillRect(layout.graphX,layout.graphY,layout.graphWidth,ST_HUD_GRAPH_HEIGHT,background);
+        const float column = layout.graphWidth / ST_HUD_GRAPH_WIDTH;
+        for (int i = 0; i < ST_HUD_GRAPH_WIDTH; ++i) {
+            const float height = 1.f + ((i*7)%9)*.28f;
+            SCR_FillRect(layout.graphX+i*column,layout.graphY+8,column,height,timing);
+            SCR_FillRect(layout.graphX+i*column,layout.graphY+ST_HUD_GRAPH_HEIGHT-height,column,height,ping);
+        }
+    }
+    if (speed) ST_DrawSpeed(320.f, layout);
+    if (keys) {
+        usercmd_t sample = {};
+        sample.forwardmove = 127;
+        ST_DrawMovementKeys(sample, layout);
     }
 }

@@ -7,7 +7,11 @@ enum class Kind { None, Start, Poll, Profile, Logout };
 struct Job { Kind kind=Kind::None; uint64_t serial=0; std::string method,path,body,bearer; };
 struct Response { int status=0; std::string body; };
 struct Saved { std::string token; double expires=0; bool logout=false; };
-struct View { bool signedIn=false,busy=false; std::string name="Signed out",team,status="Log in with Discord."; };
+struct View {
+    bool signedIn=false,busy=false;
+    std::string name="Signed out",team,status="Log in with Discord.";
+    int globalRank=0; // Zero if unavailable, -1 for a signed-in account without points.
+};
 bool ValidBrowserUrl(const std::string&);
 class Client {
     Saved saved_; View view_; std::string request_,poll_,browser_;

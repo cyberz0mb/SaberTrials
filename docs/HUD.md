@@ -7,7 +7,11 @@ proportional across screen sizes. The central fighting area remains clear.
 
 Enable `st_netStats 1` for a compact two-line connection readout at the top
 left. `cg_drawFPS 1` shows frame rate at the top right. `cg_lagometer 1`
-places the snapshot graph above health. Each display can be toggled independently.
+places the snapshot graph above health. Enable the speedometer in **Setup >
+Interface > Training aids** (`st_trainSpeed 1`) to see horizontal speed in units per second above
+the graph. Turning the graph off moves the speed readout down into its space.
+With a bottom-center portrait, the movement keys sit beside the graph and the
+SnapHUD guide clears the portrait. Each display can be toggled independently.
 
 Open **Setup > UI Settings > HUD appearance** from either menu. Choose Saber
 Trials or Original JKA, toggle the score or low-health pulse, and set HUD size

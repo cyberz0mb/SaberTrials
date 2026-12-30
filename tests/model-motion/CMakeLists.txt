@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.15)
+project(model_motion_checks LANGUAGES CXX)
+add_executable(check_motion check_motion.cpp)
+target_compile_features(check_motion PRIVATE cxx_std_14)
+target_include_directories(check_motion PRIVATE ../../development-source/enhanced-models)

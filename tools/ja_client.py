@@ -275,3 +275,7 @@ def patch_cgame(source, target):
     mark="s1 = &cent->currentState;\n\tif ( s1->weapon > WP_NUM_WEAPONS"
     change(ents,'#include "cg_local.h"','#include "cg_local.h"\n#include "ja_hook.inc"')
     change(ents,mark,mark.replace("if ( s1", "if (cgs.jaSession && s1->weapon==WP_STUN_BATON) {JA_DrawHook(cent);return;}\n\tif ( s1"))
+    from renderer_surfaces import stage_surface_cgame
+    from character_effects import stage_cgame
+    stage_surface_cgame(target)
+    stage_cgame(target)
