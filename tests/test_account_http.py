@@ -330,6 +330,38 @@ class AccountHTTPTests(unittest.TestCase):
         self.now += 61
         self.assertEqual(self.request('POST', '/v1/login/start')['status'], 200)
 
+    def edge_app(self):
+        from services.accounts.http import AccountApplication
+        self.app = AccountApplication(self.path, 'https://login.example.test', DiscordFixture(),
+                                      clock=lambda: self.now, railway_edge=True)
+
+    def test_refused_client_cannot_exhaust_shared_login_quota(self):
+        self.edge_app()
+        statuses = [self.request('POST', '/v1/login/start', real_ip='192.0.2.1')['status'] for _ in range(200)]
+        self.assertEqual(statuses.count(200), 10)
+        self.assertEqual(self.request('POST', '/v1/login/start', real_ip='192.0.2.2')['status'], 200)
+
+    def test_refused_client_cannot_exhaust_shared_request_quota(self):
+        self.edge_app()
+        for _ in range(6100):
+            refused = self.request('GET', '/', real_ip='192.0.2.1')['status']
+        self.assertEqual(refused, 429)
+        self.assertEqual(self.request('GET', '/', real_ip='192.0.2.2')['status'], 200)
+
+    def test_shared_login_quota_still_applies_to_distinct_clients(self):
+        self.edge_app()
+        statuses = [self.request('POST', '/v1/login/start', real_ip=f'192.0.2.{i}')['status'] for i in range(1, 122)]
+        self.assertEqual(statuses.count(200), 120)
+        self.assertEqual(statuses[-1], 429)
+
+    def test_ipv6_clients_are_limited_by_network(self):
+        self.edge_app()
+        statuses = [self.request('POST', '/v1/login/start', real_ip=f'2001:db8::{i:x}')['status'] for i in range(1, 20)]
+        self.assertEqual(statuses.count(200), 10)
+        self.assertEqual(self.request('POST', '/v1/login/start', real_ip='2001:db8:0:1::1')['status'], 200)
+        mapped = [self.request('POST', '/v1/login/start', real_ip=f'::ffff:192.0.2.{i}')['status'] for i in range(1, 20)]
+        self.assertEqual(set(mapped), {200}, 'IPv4-mapped addresses are separate clients')
+
     def test_spoofed_host_is_rejected_and_health_has_no_secrets(self):
         self.assertEqual(self.request('POST', '/v1/login/start', host='evil.test')['status'], 400)
         r = self.request('GET', '/healthz')
