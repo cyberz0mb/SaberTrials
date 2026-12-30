@@ -54,9 +54,9 @@ def main():
         header.write_text(header.read_text().replace("#pragma once", ""))
         folders = [tmp] + [tree / d for d in ("codemp", "shared", "codemp/rd-vulkan", "codemp/rd-vulkan/vulkan",
                                               "lib/gsl-lite/include", "lib/minizip/include", "lib")]
-        math = next((tree / "shared/qcommon").glob("q_math.c*"))
+        shared = [next((tree / "shared/qcommon").glob(f"{name}.c*")) for name in ("q_math", "q_string")]
         subprocess.run(["g++", "-std=c++17", "-w", "-O1", '-DARCH_STRING="x86_64"', *[f"-I{d}" for d in folders],
-                        HERE / "motion_blur.cpp", math, "-lvulkan", "-o", tmp / "check"], check=True)
+                        HERE / "motion_blur.cpp", *shared, "-lvulkan", "-o", tmp / "check"], check=True)
         return subprocess.run([tmp / "check"], env=os.environ).returncode
 
 

@@ -326,7 +326,7 @@ static VkPipelineLayout MB_CreateLayout( const VkDescriptorSetLayout *sets, uint
 
 static void MB_CreateModelsBuffer( void )
 {
-	const VkDeviceSize size = ( MB_MAX_SPHERES + MB_MAX_BLADES ) * 2 * 4 * sizeof( float );
+	const VkDeviceSize size = ( MB_MAX_SPHERES * 2 + MB_MAX_BLADES * 3 ) * 4 * sizeof( float );
 	VkPhysicalDeviceProperties props;
 	VkBufferCreateInfo buffer = {};
 	VkMemoryRequirements reqs;
@@ -633,28 +633,65 @@ static int MB_SetMovers( float *data, const float *mv )
 	return count;
 }
 
-// Lightsaber blades and other beams: a glow along its axis, or a line.
-static int MB_SetBlades( float *data, const float *mv )
+/*
+A blade between two eye-space points, and the part of the screen it covers, so that other
+pixels can skip it.
+*/
+static void MB_AddBlade( float *blade, const vec3_t start, const vec3_t end, float radius, const float *eye )
+{
+	const float *points[2] = { start, end };
+	float *screen = blade + 8;
+	screen[0] = screen[1] = 1e6f;
+	screen[2] = screen[3] = -1e6f;
+	for ( int i = 0; i < 2; i++ ) {
+		const float *p = points[i];
+		if ( -p[2] < radius + 1.0f ) {		// it reaches the eye: anywhere
+			screen[0] = screen[1] = -1e6f;
+			screen[2] = screen[3] = 1e6f;
+			break;
+		}
+		for ( int corner = 0; corner < 8; corner++ ) {
+			const float dist = -p[2] + ( corner & 4 ? radius : -radius );
+			const float x = ( p[0] - eye[1] + ( corner & 1 ? radius : -radius ) ) / ( dist * eye[0] );
+			const float y = ( p[1] + ( corner & 2 ? radius : -radius ) ) / ( dist * eye[2] );
+			screen[0] = Q_min( screen[0], x );
+			screen[1] = Q_min( screen[1], y );
+			screen[2] = Q_max( screen[2], x );
+			screen[3] = Q_max( screen[3], y );
+		}
+	}
+	VectorCopy( start, blade );
+	blade[3] = radius;
+	VectorCopy( end, blade + 4 );
+	blade[7] = 0.0f;
+}
+
+/*
+Lightsaber blades and other beams: a glow along its axis, a line, or Saber Trials' black
+blade, a 40 unit long model whose glow reaches 4.6 times its own width.
+*/
+static int MB_SetBlades( float *data, const float *mv, const float *eye )
 {
 	int count = 0;
 	for ( int i = 0; i < backEnd.refdef.num_entities && count < MB_MAX_BLADES; i++ ) {
 		const refEntity_t *e = &backEnd.refdef.entities[i].e;
-		vec3_t end, eye;
+		vec3_t end, eyeStart, eyeEnd;
+		float radius = e->radius;
 		if ( e->renderfx & RF_THIRD_PERSON )
 			continue;
 		if ( e->reType == RT_SABER_GLOW )
 			VectorMA( e->origin, e->saberLength, e->axis[0], end );
 		else if ( e->reType == RT_LINE )
 			VectorCopy( e->oldorigin, end );
-		else
+		else if ( e->reType == RT_MODEL && e->customShader
+			&& !Q_stricmp( R_GetShaderByHandle( e->customShader )->name, "gfx/st_crystals/blackVolume" ) ) {
+			VectorMA( e->origin, 40.0f, e->axis[2], end );
+			radius = 4.6f * VectorLength( e->axis[0] );
+		} else
 			continue;
-		float *blade = data + count * 8;
-		MB_TransformPoint( mv, e->origin, eye );
-		VectorCopy( eye, blade );
-		blade[3] = Com_Clamp( 0.5f, 8.0f, e->radius );
-		MB_TransformPoint( mv, end, eye );
-		VectorCopy( eye, blade + 4 );
-		blade[7] = 0.0f;
+		MB_TransformPoint( mv, e->origin, eyeStart );
+		MB_TransformPoint( mv, end, eyeEnd );
+		MB_AddBlade( data + count * 12, eyeStart, eyeEnd, Com_Clamp( 0.5f, 8.0f, radius ), eye );
 		count++;
 	}
 	return count;
@@ -803,7 +840,7 @@ void ST_MotionBlur( void )
 	const uint32_t modelsOffset = vk.cmd_index * mb.modelsStride;
 	float *models = (float *)( mb.modelsPtr + modelsOffset );
 	push.eye[3] = (float)MB_SetMovers( models, mv );
-	push.params[0] = (float)MB_SetBlades( models + MB_MAX_SPHERES * 2 * 4, mv );
+	push.params[0] = (float)MB_SetBlades( models + MB_MAX_SPHERES * 2 * 4, mv, push.eye );
 	MB_RememberFrame( clip );
 
 	VkDescriptorSet sets[4];

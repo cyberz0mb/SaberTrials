@@ -49,15 +49,18 @@ float bladeDepth( vec2 ndc, float scene )
 	bool found = false;
 
 	for ( int i = 0; i < int( push.params.x ); i++ ) {
-		vec3 start = models.blade[i * 2].xyz;
-		vec3 along = models.blade[i * 2 + 1].xyz - start;
+		vec4 screen = models.blade[i * 3 + 2];
+		if ( any( lessThan( ndc, screen.xy ) ) || any( greaterThan( ndc, screen.zw ) ) )
+			continue;
+		vec3 start = models.blade[i * 3].xyz;
+		vec3 along = models.blade[i * 3 + 1].xyz - start;
 		vec3 w = eye - start;
 		float rs = dot( ray, along );
 		float det = rr * dot( along, along ) - rs * rs;
 		float t = det > 1e-6 ? clamp( ( rr * dot( along, w ) - rs * dot( ray, w ) ) / det, 0.0, 1.0 ) : 0.0;
 		vec3 spot = start + along * t;
 		float d = dot( ray, spot - eye ) / rr;
-		if ( d > 0.0 && d < best && distance( eye + ray * d, spot ) < models.blade[i * 2].w ) {
+		if ( d > 0.0 && d < best && distance( eye + ray * d, spot ) < models.blade[i * 3].w ) {
 			best = d;
 			found = true;
 		}

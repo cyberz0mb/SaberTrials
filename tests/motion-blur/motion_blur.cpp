@@ -51,6 +51,9 @@ PFN_vkGetPhysicalDeviceProperties qvkGetPhysicalDeviceProperties;
 PFN_vkMapMemory qvkMapMemory;
 PFN_vkUpdateDescriptorSets qvkUpdateDescriptorSets;
 
+static shader_t blackBlade;
+shader_t *R_GetShaderByHandle( qhandle_t ) { return &blackBlade; }
+
 static int errors;
 static cvar_t cvars[16]; static int numCvars;
 static cvar_t *CvarGet( const char *name, const char *value, uint32_t, const char * ) {
@@ -234,6 +237,10 @@ static void Run( int samples ) {
 	blade->reType = RT_SABER_GLOW; VectorSet( blade->axis[0], 0, 0, 1 ); blade->saberLength = 120;
 	place( 0 ); Frame(); place( 3 );
 	Check( Changed( Frame(), bladeSharp, bx + 1, by, bx + 5, by + 40 ) == 0, "the same for its glow" );
+	blade->reType = RT_MODEL; blade->customShader = 1; strcpy( blackBlade.name, "gfx/st_crystals/blackVolume" );
+	VectorSet( blade->axis[0], half / 4.6f, 0, 0 ); VectorSet( blade->axis[2], 0, 0, 3 );
+	place( 0 ); Frame(); place( 3 );
+	Check( Changed( Frame(), bladeSharp, bx + 1, by, bx + 5, by + 40 ) == 0, "and for the black blade" );
 	bladeDrawn = false;
 
 	// who is the player's own model

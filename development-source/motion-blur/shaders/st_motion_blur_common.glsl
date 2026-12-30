@@ -17,4 +17,4 @@ struct vkMotionBlur_t {
 #define MB_MODELS \
 	vec4 sphere[MB_MAX_SPHERES];	/* centre, radius */ \
 	vec4 move[MB_MAX_SPHERES];		/* motion, w: 1 = the player's own model */ \
-	vec4 blade[MB_MAX_BLADES * 2];	/* start, radius; end */
+	vec4 blade[MB_MAX_BLADES * 3];	/* start, radius; end; the part of the screen it covers */
