@@ -1,4 +1,4 @@
-// Diffuse one-bounce transport for the Tatooine benchmark. All light origins are
+// Diffuse one-bounce transport on any map. All light origins are
 // actual points on map triangles. The same sources illuminate world and model pixels.
 namespace bounce {
 using namespace stRay;

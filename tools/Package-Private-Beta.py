@@ -25,7 +25,7 @@ WINDOWS_CLIENT_README = f"""Saber Trials | Windows x64 multiplayer client | {bet
 To host a dedicated server, double-click SaberTrialsDed.x86_64.exe in GameData.
 It starts Free For All on mp/ffa3. Edit SaberTrials/server/sabertrials-host.cfg to customize it.
 
-On Tatooine (mp/ffa3), choose Setup > Graphics > Lighting > Light sources to
+Choose Setup > Graphics > Lighting > Light sources to
 adjust reflected light in Vulkan. See SaberTrials/docs/Vulkan-Renderer.md.
 
 To follow a friend's weather, join the same server and open Setup > Network >
