@@ -81,6 +81,8 @@ def prepare():
     live.game(OUT / "game/codemp")
     import_module("observed_scores").stage(OUT / "cgame")
     import_module("player_ignore").cgame(OUT / "cgame/codemp/cgame")
+    import_module("renderer_surfaces").stage_surface_cgame(OUT / "cgame")
+    import_module("character_effects").stage_cgame(OUT / "cgame")
     duel_privacy.stage_server(OUT / "game")
     layout.menus(ROOT, OUT / "menus")
     package_entries = {prefix + name: (OUT / "menus" / name).read_bytes()

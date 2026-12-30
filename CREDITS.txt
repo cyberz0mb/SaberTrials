@@ -88,6 +88,63 @@ The OpenJK Vulkan renderer draws on work from the JKSunny, EternalJK, Quake3e,
 vkQuake3 and Kenny Edition contributors.
 https://github.com/JACoders/OpenJK/pull/1330
 
+Sun JK Solar Renderer and chat lettering
+---------------------------------------
+Sol (Sol-Vulpes) and the Sun JK contributors developed the Solar Renderer.
+Its colored light from lamps and sabers and its soft sunlight shadows inspired
+Saber Trials' lighting work. Sun JK also inspired the chat lettering.
+Sun JK grew out of JKR by Bishop (Bishop-R) and the JKR contributors.
+The retired Saber Trials Solar preview adapted their sun_visibility.wgsl
+shadow filter to Jedi Academy maps and animated characters. The adapted
+code retains the original copyright notice and GNU GPL version 2 license.
+https://github.com/Sol-Vulpes/SJK/blob/98822803cd7aba5ac2f5caebed3770d885e7e24d/crates/sjk-viewer/src/sun_visibility.wgsl
+https://github.com/Sol-Vulpes/SJK
+https://github.com/Sol-Vulpes/SJK/blob/sjk-v2026.1204.1/docs/rendering.md
+https://github.com/Sol-Vulpes/SJK/blob/main/CREDITS.md
+
+Vulkan indirect lighting
+------------------------
+Devoted (Dadunito) developed DevoJK and DevoQ3Map2. Their work on baking
+ray-traced light for existing Jedi Academy maps and Sun JK's work on colored
+indirect lighting inspired the Tatooine benchmark. Saber Trials implemented
+its own ray tracer, diffuse surface response and Vulkan integration.
+Khronos' Vulkan ray-query sample and NVIDIA's RTXGI documentation provided
+technical background on hardware queries and diffuse light transport.
+https://github.com/Dadunito/DevoJK
+https://github.com/Dadunito/DevoQ3Map2
+https://github.com/Sol-Vulpes/SJK
+https://github.com/KhronosGroup/Vulkan-Samples/tree/main/samples/extensions/ray_queries
+https://github.com/NVIDIAGameWorks/RTXGI-DDGI
+
+Classic Jedi Academy title screen
+---------------------------------
+The original title artwork is from Star Wars Jedi Knight: Jedi Academy.
+The higher-resolution 4:3 and 16:9 versions are distributed with TaystJK
+in japro-assets.pk3. Both images retain the original on-screen credits.
+https://github.com/taysta/TaystJK
+
+Player status artwork
+---------------------
+Flikd Design created the Jedi Holocron and Sith Holocron New models.
+Saber Trials adapted their animations and materials into the pause indicators.
+Both originals are licensed under Creative Commons Attribution 4.0.
+https://sketchfab.com/3d-models/jedi-holocron-4843940458cb48e18fa2cc79760c0114
+https://sketchfab.com/3d-models/sith-holocron-new-792564eb2edd47cb8210e6133d908a47
+https://creativecommons.org/licenses/by/4.0/
+
+Player identity
+---------------
+The flag-icons project by Panayiotis Lipiridis and contributors supplies the
+country and region flags under the MIT license. Saber Trials created the
+nameplate emblems and saber preference icons.
+https://github.com/lipis/flag-icons
+
+Chat emoji
+----------
+Noto Emoji contributors. The artwork and license notice are in
+development-source/community/artwork.
+https://github.com/googlefonts/noto-emoji
+
 ASSET POLICY
 ------------
 

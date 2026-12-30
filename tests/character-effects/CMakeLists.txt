@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.18)
+project(character_effects_tests LANGUAGES CXX)
+add_executable(actor_fx actor_fx.cpp)
+target_compile_features(actor_fx PRIVATE cxx_std_17)
+target_include_directories(actor_fx PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../development-source/character-effects")
+enable_testing()
+add_test(NAME native_actor_fx COMMAND actor_fx)

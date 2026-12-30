@@ -133,7 +133,7 @@ def stage_chat_burst(conn):
     anchor = '\tint\t\t\t\tlastReliableTime;'
     inject(conn.parent/'server.h', anchor, '\tlong long       nextChatCredit; // Per-connection chat burst budget, in server milliseconds.\n' + anchor)
     anchor = '\t\tif ( svs.time < (cl->lastReliableTime + floodTime) ) {'
-    inject(conn, anchor, '''\t\tCmd_TokenizeString(s);
+    block = '''\t\tCmd_TokenizeString(s);
 \t\tconst char *verb = Cmd_Argv(0);
 \t\tconst bool textChat = !Q_stricmp(verb, "say") || !Q_stricmp(verb, "say_team") || !Q_stricmp(verb, "tell");
 \t\tif (textChat) {
@@ -146,7 +146,10 @@ def stage_chat_burst(conn):
 \t\t\t\tcl->nextChatCredit = (cl->nextChatCredit > now ? cl->nextChatCredit : now) + interval;
 \t\t\t}
 \t\t}
-\t\telse if ( svs.time < (cl->lastReliableTime + floodTime) ) {''')
+\t\telse if ( svs.time < (cl->lastReliableTime + floodTime) ) {'''
+    # A later client compatibility layer also treats clan messages as text chat.
+    if block.replace('!Q_stricmp(verb, "tell");','!Q_stricmp(verb, "tell") || !Q_stricmp(verb, "say_clan");') not in conn.read_text():
+        inject(conn, anchor, block)
     inject(conn, 'if ( sv_floodProtectSlow->integer ) {', 'if ( !textChat && sv_floodProtectSlow->integer ) {')
 
 

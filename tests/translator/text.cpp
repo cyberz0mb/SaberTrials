@@ -42,7 +42,35 @@ int wmain(int argc,wchar_t **argv) {
         assert(bitmap.lines>0 && bitmap.lines<=16 && bitmap.rgba.size()==bitmap.width*bitmap.height*4);
         unsigned visible=0;for(size_t i=3;i<bitmap.rgba.size();i+=4)visible+=bitmap.rgba[i]>0;
         assert(visible>100);
+        stchat::Bitmap shaped,measured;
+        assert(raster.render(text,1510,33,54,0,shaped,false,false,true));
+        assert(raster.render(text,1510,33,54,0,measured,false,true,true));
+        assert(shaped.lines==measured.lines && shaped.inkWidth==measured.inkWidth);
+        assert(shaped.contentWidth>0 && shaped.contentHeight>0 && measured.rgba.empty());
     }
+    // Large displays can draw a line across multiple strips of a single texture.
+    std::string longLine;
+    for(int i=0;i<24;++i)longLine+="^5Outpost ^3seven ";
+    stchat::Bitmap wide;
+    assert(raster.render(longLine.c_str(),2540,42,58,0,wide,false,false,true));
+    assert(wide.contentWidth>2*stchat::ChatStripWidth && wide.width==1024 && wide.height<=1024);
+    // Each pair of adjoining strips has the neighboring source color in its gutter.
+    const int pitch=wide.contentHeight+2;
+    for(int y=0;y<wide.contentHeight;++y) {
+        const auto *first=&wide.rgba[((size_t)(y+1)*wide.width)*4];
+        const auto *next=&wide.rgba[((size_t)(y+1+pitch)*wide.width)*4];
+        assert(!memcmp(first+4*stchat::ChatStripWidth,next,8));
+    }
+    // Pure black retains its unoutlined edge; an opaque red core keeps its RGB.
+    stchat::Bitmap edge;edge.contentWidth=12;edge.contentHeight=5;
+    std::vector<BYTE> source(12*5*4,0);
+    source[(2*12+2)*4+3]=255;
+    source[(2*12+8)*4+2]=source[(2*12+8)*4+3]=255;
+    stchat::packChatInk(source.data(),12*4,18,edge);
+    auto pixel=[&](int x,int y){return &edge.rgba[((size_t)(y+1)*edge.width+x+1)*4];};
+    assert(pixel(2,2)[3]==255 && pixel(1,2)[3]==0 && pixel(3,2)[3]==0);
+    assert(pixel(8,2)[0]==255 && pixel(8,2)[1]==0 && pixel(8,2)[2]==0 && pixel(8,2)[3]==255);
+    assert(pixel(7,2)[3]>0 && pixel(7,2)[3]<255 && pixel(7,2)[0]==0);
     stchat::Bitmap bitmap;assert(!raster.render("x",4096,22,36,0,bitmap));
     puts("UTF-8 boundaries, editing, paste, byte limits and bundled-script rasterization passed.");
 }

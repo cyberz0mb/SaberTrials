@@ -1,6 +1,6 @@
 /* Draw the same custom blade in the Workbench and in a match. */
 static qboolean ST_DrawBlackCrystalBlade(const vec3_t origin, const vec3_t direction,
-	float length, float radius, int renderFlags, qboolean whiteCore)
+	float length, float radius, int renderFlags, int glowPercent)
 {
 	const qhandle_t model = trap->R_RegisterModel("models/st_crystals/black_blade.md3");
 	const qhandle_t material = trap->R_RegisterShaderNoMip("gfx/st_crystals/blackVolume");
@@ -15,7 +15,8 @@ static qboolean ST_DrawBlackCrystalBlade(const vec3_t origin, const vec3_t direc
 
 	// A real round cross-section replaces the oversized camera-facing strip.
 	// The mesh is one unit in radius and 40 units long, with a rounded tip.
-	const float width = radius * .32f;
+	// Match the visible core of the textured blades, before the white rim.
+	const float width = radius * .16f;
 	const float bladeLength = length + .3f;
 	refEntity_t body = {0};
 	body.reType = RT_MODEL;
@@ -32,22 +33,26 @@ static qboolean ST_DrawBlackCrystalBlade(const vec3_t origin, const vec3_t direc
 	VectorScale(forward, bladeLength / 40.f, body.axis[2]);
 	trap->R_AddRefEntityToScene(&body);
 
-	// Off means only the opaque RGB 0/0/0 volume: no white geometry or glow.
-	if (!whiteCore)
+	// Only draw the far faces of concentric shells. Camera-facing glow
+	// sprites intersect the cylinder at oblique angles, leaving bright dots.
+	if (glowPercent <= 0)
 		return qtrue;
 	const qhandle_t edge = trap->R_RegisterShaderNoMip("gfx/st_crystals/blackEdge");
 	if (!edge)
 		return qtrue;
-	// Back-facing shells sit behind the depth-writing body. Only a narrow
-	// silhouette remains visible; the white cannot wash over the black center.
-	const float scales[] = {1.36f, 1.10f};
-	const byte opacity[] = {36, 230};
-	for (int layer = 0; layer < 2; ++layer) {
+	// Bounded falloff. Keep the inner rim crisp and let the halo decay
+	// in world space without introducing any additive discs at the hilt.
+	const float scales[] = {4.6f, 3.8f, 3.10f, 2.50f, 1.97f, 1.51f, 1.24f};
+	const int opacity[] = {5, 9, 16, 29, 49, 86, 225};
+	const int level = glowPercent > 100 ? 100 : glowPercent;
+	for (int layer = 0; layer < (int)(sizeof(scales)/sizeof(scales[0])); ++layer) {
+		const int alpha = (opacity[layer]*level + 50)/100;
+		if (!alpha) continue;
 		refEntity_t halo = body;
 		const float extension = width * (scales[layer] - 1.f);
 		halo.customShader = edge;
 		halo.shaderRGBA[0] = halo.shaderRGBA[1] = halo.shaderRGBA[2] = 255;
-		halo.shaderRGBA[3] = opacity[layer];
+		halo.shaderRGBA[3] = (byte)alpha;
 		VectorMA(body.origin, -extension, forward, halo.origin);
 		VectorCopy(halo.origin, halo.oldorigin);
 		VectorScale(right, width * scales[layer], halo.axis[0]);
@@ -59,13 +64,14 @@ static qboolean ST_DrawBlackCrystalBlade(const vec3_t origin, const vec3_t direc
 }
 
 static qboolean ST_DrawCrystalBlade(const vec3_t origin, const vec3_t direction, float length,
-	float maxLength, float radius, int rgb, int renderFlags, qboolean addLight, qboolean whiteCore)
+	float maxLength, float radius, int rgb, int renderFlags, qboolean addLight, qboolean whiteCore, int glowPercent)
 {
 	if (length < .5f || radius <= 0)
 		return qtrue;
 
+	glowPercent = glowPercent < 0 ? 0 : glowPercent > 100 ? 100 : glowPercent;
 	if (rgb == 0)
-		return ST_DrawBlackCrystalBlade(origin, direction, length, radius, renderFlags, whiteCore);
+		return ST_DrawBlackCrystalBlade(origin, direction, length, radius, renderFlags, glowPercent);
 	const char *coreShader = whiteCore ? "gfx/st_crystals/rgbWhiteCore" : "gfx/st_crystals/rgbCore";
 	const qhandle_t core = trap->R_RegisterShaderNoMip(coreShader);
 	const qhandle_t glow = trap->R_RegisterShaderNoMip("gfx/st_crystals/rgbGlow");
@@ -85,8 +91,12 @@ static qboolean ST_DrawCrystalBlade(const vec3_t origin, const vec3_t direction,
 		VectorCopy(origin, beam.origin);
 		VectorCopy(direction, beam.axis[0]);
 		for (int i = 0; i < 3; ++i)
+			beam.shaderRGBA[i] = (byte)(ST_CrystalChannel(rgb, i) * glowPercent / 100);
+		if (glowPercent > 0)
+			trap->R_AddRefEntityToScene(&beam);
+		// The core tint and the existing scene light are independent of the halo.
+		for (int i = 0; i < 3; ++i)
 			beam.shaderRGBA[i] = ST_CrystalChannel(rgb, i);
-		trap->R_AddRefEntityToScene(&beam);
 
 		if (addLight) {
 			vec3_t midpoint;

@@ -1,6 +1,8 @@
 #include "social_api.h"
+#include "weather_social_api.h"
 #include "../accounts/account.h"
 #include "../accounts/vendor/json.hpp"
+#include "discord_session_cache.h"
 #include <future>
 #include <map>
 #include "sys/sys_public.h"
@@ -18,6 +20,10 @@ static unsigned generation, exchangeGeneration;
 static bool ready, connecting, showing, dirty;
 static std::string status="Connect Discord", owner, sentText;
 static const STSocialApi *api;
+static const STWeatherSocialApi *weatherApi;
+static bool adapterChecked;
+static std::string attemptedSession;
+static bool connectAfterSignIn;
 static std::future<staccount::Response> exchangeRequest;
 
 static std::string literal(const char *value,size_t limit) {
@@ -107,10 +113,8 @@ static void disconnect(){
     focusChat::channels[focusChat::Discord]={};
     if(focusChat::active==focusChat::Discord)Field_Clear(&chatField);
 }
-static void connect(){
-    if(connecting || exchangeRequest.valid())return;
-    auto session=CL_SocialGameSession();
-    if(session.empty()){status="Sign in through Profile, then connect Discord.";return;}
+static void loadAdapter(){
+    adapterChecked=true;
 #ifdef _WIN32
     if(!api){
         wchar_t exe[32768];DWORD n=GetModuleFileNameW(nullptr,exe,ARRAY_LEN(exe));
@@ -121,11 +125,20 @@ static void connect(){
             if(module){
                 auto get=reinterpret_cast<const STSocialApi *(*)()>(GetProcAddress(module,"STDiscordV1"));
                 if(get)api=get();
-                if(!api)FreeLibrary(module);
+                if(api){
+                    auto weather=reinterpret_cast<const STWeatherSocialApi *(*)()>(GetProcAddress(module,"STDiscordWeatherV1"));
+                    if(weather)weatherApi=weather();
+                } else FreeLibrary(module);
             }
         }
     }
 #endif
+}
+static void connect(){
+    if(connecting || exchangeRequest.valid())return;
+    auto session=CL_SocialGameSession();
+    if(session.empty()){status="Sign in through Profile, then connect Discord.";return;}
+    loadAdapter();
     if(!api){status="Discord messaging component unavailable.";return;}
     disconnect();owner=session;connecting=true;status="Connecting to Discord...";
     api->start(&events);api->authorize();
@@ -174,6 +187,22 @@ static void sync(){
 }
 void STChat_SocialFrame(){
     using namespace socialDm;
+#if defined(_WIN32) && !defined(ST_PRIVATE_WEATHER_TESTING)
+    const auto signedIn=CL_SocialGameSession();
+    if (!owner.empty() && signedIn!=owner) { stDiscordSession::read(owner,true); disconnect(); }
+    if (signedIn.empty()) attemptedSession.clear();
+    if (!signedIn.empty() && Cvar_VariableIntegerValue("st_weatherDiscoverable")) {
+        if (attemptedSession!=signedIn && !ready && !connecting) {
+            attemptedSession=signedIn;
+            const auto previous=stDiscordSession::read(signedIn);
+            if (!previous.empty()) {
+                loadAdapter();
+                if (api) { owner=signedIn; connecting=true; api->start(&events); api->token(previous.c_str()); }
+            }
+        }
+        if (connectAfterSignIn) { connectAfterSignIn=false; if (!ready && !connecting) connect(); }
+    }
+#endif
     if(!api)return;
     if(!owner.empty() && CL_SocialGameSession()!=owner)disconnect();
     if(exchangeRequest.valid() && exchangeRequest.wait_for(std::chrono::seconds(0))==std::future_status::ready){
@@ -181,7 +210,11 @@ void STChat_SocialFrame(){
         if(exchangeGeneration==generation){
             auto j=nlohmann::json::parse(response.body,nullptr,false);
             if(response.status==200 && j.is_object() && j.contains("access_token") && j["access_token"].is_string()){
-                auto token=j["access_token"].get<std::string>();api->token(token.c_str());
+                auto token=j["access_token"].get<std::string>();
+#if defined(_WIN32) && !defined(ST_PRIVATE_WEATHER_TESTING)
+                if (Cvar_VariableIntegerValue("st_weatherDiscoverable")) stDiscordSession::save(owner,token);
+#endif
+                api->token(token.c_str());
             }else updateStatus("Discord sign-in failed. Select Connect to retry.",false);
         }
     }
@@ -192,3 +225,18 @@ void STChat_SocialFrame(){
     if(visible)sync();
 }
 void STChat_SocialShutdown(){socialDm::disconnect();}
+void STChat_WeatherLogin() {
+    socialDm::connectAfterSignIn=Cvar_VariableIntegerValue("st_weatherDiscoverable")!=0;
+}
+void STChat_WeatherNotice(const char *message) { focusChat::append(focusChat::Private,message,true); }
+const STWeatherSocialApi *STChat_WeatherSocial(bool find) {
+    if (!socialDm::adapterChecked) socialDm::loadAdapter();
+    if (find) {
+        socialDm::loadAdapter();
+        if (socialDm::weatherApi && !socialDm::weatherApi->identity() &&
+            !socialDm::ready && !socialDm::connecting && !CL_SocialGameSession().empty())
+            socialDm::connect();
+    }
+    return socialDm::weatherApi;
+}
+

@@ -15,6 +15,7 @@ static inline int ST_WearableName(const char *name) {
 static inline const char *ST_WearableSuffix(const char *color) {
     const char *s=color;
     while (*s>='0' && *s<='9') ++s;
+    if (s!=color && *s=='~' && s[1] && strchr("tjsa",s[1])) s+=2;
     return s!=color && ST_WearableName(s) ? s : "";
 }
 static inline void ST_OutfitKey(const char *model, char *key, int capacity) {

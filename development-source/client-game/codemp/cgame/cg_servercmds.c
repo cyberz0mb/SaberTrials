@@ -911,7 +911,7 @@ static void CG_ConfigStringModified( void ) {
 	}
 	else if ( num >= CS_PLAYERS && num < CS_PLAYERS+MAX_CLIENTS )
 	{
-		CG_NewClientInfo( num - CS_PLAYERS, qtrue);
+		if (!ST_UpdatePlayerActivity(num - CS_PLAYERS, str)) CG_NewClientInfo( num - CS_PLAYERS, qtrue);
 		CG_BuildSpectatorString();
 	} else if ( num == CS_FLAGSTATUS ) {
 		if( cgs.gametype == GT_CTF || cgs.gametype == GT_CTY ) {

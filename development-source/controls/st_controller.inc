@@ -67,7 +67,8 @@ static bool STPadFrame(bool focused) {
  }
  STPadMenuStick(menu?values[2]:0,menu?values[3]:0);
  if((menu||consoleKeyboard)&&focused){
-  const bool keyboard=consoleKeyboard||Cvar_VariableIntegerValue("st_uiNameKeyboard")!=0;
+  const bool keyboard=consoleKeyboard||Cvar_VariableIntegerValue("st_uiNameKeyboard")!=0||
+                      Cvar_VariableIntegerValue("st_uiSetupNavigation")!=0;
   const int horizontal=keyboard?0:SDL_GameControllerGetButton(stPad,SDL_CONTROLLER_BUTTON_DPAD_RIGHT)-SDL_GameControllerGetButton(stPad,SDL_CONTROLLER_BUTTON_DPAD_LEFT);
   const int vertical=keyboard?0:SDL_GameControllerGetButton(stPad,SDL_CONTROLLER_BUTTON_DPAD_DOWN)-SDL_GameControllerGetButton(stPad,SDL_CONTROLLER_BUTTON_DPAD_UP);
   STPadPointer(horizontal?horizontal*22000:values[0],vertical?vertical*22000:values[1],

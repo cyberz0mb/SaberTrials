@@ -132,6 +132,8 @@ def appearance(s):
 
 
 def game(tree):
+    import npc_loader
+    npc_loader.stage(tree/'game')
     edit(tree/'game/g_client.c', appearance)
     edit(tree/'game/g_staff.c', game_staff)
     edit(tree/'staff/st_staff_game_api.h', header)

@@ -2,6 +2,48 @@
 from pathlib import Path
 
 
+def stage_round_resets(tree):
+    """Upgrade trees that already have the obituary and scoreboard hooks."""
+    cg = tree / "codemp/cgame"
+    header = Path(__file__).resolve().parents[1] / "development-source/compatibility/st_observed_scores.h"
+    (cg / header.name).write_bytes(header.read_bytes())
+    changes = [
+        ("cg_event.c", "int stObservedKills[MAX_CLIENTS], stObservedDeaths[MAX_CLIENTS];",
+         "int stObservedKills[MAX_CLIENTS], stObservedDeaths[MAX_CLIENTS];\n"
+         "stObservedClock_t stObservedClocks[MAX_CLIENTS];"),
+        ("cg_servercmds.c", "static void CG_MapRestart( void ) {\n\tST_ResetObservedScores();",
+         "static void CG_MapRestart( void ) {\n\tST_ResetRoundScoreboard();"),
+        ("cg_servercmds.c", "cgs.levelStartTime = atoi( str );",
+         "const int newStartTime = atoi( str );\n"
+         "\t\tif (newStartTime != cgs.levelStartTime) ST_ResetRoundScoreboard();\n"
+         "\t\tcgs.levelStartTime = newStartTime;"),
+        ("cg_servercmds.c", "stObservedKills[num-CS_PLAYERS] = stObservedDeaths[num-CS_PLAYERS] = 0;",
+         "ST_ResetObservedClient(num - CS_PLAYERS);"),
+        ("cg_servercmds.c", "if (!*str || !cgs.clientinfo[num-CS_PLAYERS].infoValid) {",
+         "if (!*str || !cgs.clientinfo[num-CS_PLAYERS].infoValid ||\n"
+         "            (cgs.gametype == GT_TEAM && cgs.clientinfo[num-CS_PLAYERS].team != "
+         "(team_t)atoi(Info_ValueForKey(str, \"t\")))) {"),
+        ("cg_snapshot.c", '#include "cg_local.h"', '#include "cg_local.h"\n#include "st_observed_scores.h"'),
+        ("cg_snapshot.c", "CG_ExecuteNewServerCommands( cg.nextSnap->serverCommandSequence );",
+         "if ((cg.snap->snapFlags ^ cg.nextSnap->snapFlags) & SNAPFLAG_SERVERCOUNT)\n"
+         "\t\tST_ResetRoundScoreboard();\n"
+         "\tCG_ExecuteNewServerCommands( cg.nextSnap->serverCommandSequence );"),
+    ]
+    # The native server's score command may span several pages and already
+    # supplies its own match counters. The in-place fallback is for Base rows.
+    if (cg / "st_classic_scoreboard.inc").is_file():
+        changes.append(("cg_servercmds.c", "CG_SetScoreSelection( NULL );",
+                        "ST_CheckObservedRound();\n\tCG_SetScoreSelection( NULL );"))
+    for filename, old, new in changes:
+        path = cg / filename
+        source = path.read_text()
+        if new in source:
+            continue
+        if source.count(old) != 1:
+            raise ValueError(f"Unexpected {filename} round reset hook: {old}")
+        path.write_text(source.replace(old, new))
+
+
 def stage(tree):
     cg = tree / "codemp/cgame"
     source = Path(__file__).resolve().parents[1] / "development-source/compatibility"
@@ -23,6 +65,14 @@ def stage(tree):
         path = cg / name
         text = path.read_text()
         if replacement in text:
+            continue
+        if (name == "cg_event.c" and "CG_Obituary" in anchor
+                and "stObservedClock_t stObservedClocks[MAX_CLIENTS];" in text):
+            continue
+        if name == "cg_servercmds.c" and (
+            ("CG_MapRestart" in anchor and "ST_ResetRoundScoreboard();" in text)
+            or ("CG_NewClientInfo" in anchor and "ST_ResetObservedClient(num - CS_PLAYERS);" in text)
+        ):
             continue
         if text.count(anchor) != 1:
             raise ValueError(f"Unexpected {name} score hook: {anchor}")
@@ -88,3 +138,5 @@ def stage(tree):
         if text.count(anchor) != 1:
             raise ValueError(f"Unexpected board layout in {path}")
         path.write_text('#include "st_observed_scores.h"\n' + text.replace(anchor,fallback+anchor))
+
+    stage_round_resets(tree)

@@ -12,14 +12,15 @@ static void SPUI_Tooltip(){
  for(size_t i=0;i<lines.size();++i)SCUI_Fit(x+7,y+6+14*i,width-14,.47f,lines[i].c_str(),scuText);
 }
 static void SPUI_Draw(){
+ if(ST_ProfileStageCharacterEditor())return;
  if(!SPUI_IsMenu())return;if(!spui.active)SPUI_Start();
  spui.hits.clear();
- if(outfits.open){ST_OutfitPage();return;}
- if(emui.editing){EM_DrawEditor();return;}
+ if(outfits.open){ST_OutfitPage();ST_ProfileStagePanel(386,92,232,251,spui.draft.value.model.c_str());return;}
+ if(emui.editing){ST_ProfileStageEmotes();return;}
  RUI_Shell();
  if(!spui.wide){
   SPUI_Button(211,17,64,26,"Play",520);SPUI_Button(278,17,64,26,"Profile",0,0,true,false);SPUI_Button(345,17,64,26,"Controls",522);SPUI_Button(412,17,64,26,"Setup",523);
-  if(!themeClassic)SCUI_Text(33,57,.95f,"Profile",scuText);
+  if(!themeClassic)SCUI_Text(33,57,.95f,"Appearance",scuText);
  }
  float identityY=spui.wide?58.f:85.f,toolbarY=spui.wide?92.f:116.f;
  SCUI_Text(22,identityY+5,.56f,"Name",scuMuted);SPUI_Field(66,identityY,202,101,spui.draft.value.name);
@@ -94,10 +95,11 @@ static void SPUI_Draw(){
  UI_FillRect(scrollX+4,spui.gridY+21,2,spui.gridH-43,scuLine);
  if(total>spui.visibleRows){float track=spui.gridH-43,h=std::max(15.f,track*spui.visibleRows/total),pos=(track-h)*spui.scroll/(total-spui.visibleRows);UI_FillRect(scrollX+2,spui.gridY+21+pos,6,h,scuCyan);}
  UI_FillRect(455,150,1,278,scuLine);
- RUI_Control(466,150,152,194,"panel",false,false);
+ ST_ProfileStagePanel(462,147,156,201,spui.draft.value.model.c_str());
  std::string title=spui.selected>=0?spui.catalog.models[spui.selected].name:"Current custom character";
  if(spui.selected>=0){STML_Raw raw;SCUI_Fit(466,354,152,.61f,title.c_str(),scuText);}else SCUI_Fit(466,354,152,.61f,title.c_str(),scuText);
- if(SPUI_Var("ui_stProfilePreviewAvailable")=="0")SCUI_Fit(470,250,144,.51f,"Preview unavailable",scuMuted);
+ if(profileStage::camera.controlsOpen)profileStage::controls(466,376,152);
+ else {
  if(spui.selected>=0&&spui.variant>=0){
   const auto& model=spui.catalog.models[spui.selected];const auto& skin=model.skins[spui.variant];
   auto variants=spui.catalog.variants(spui.selected,skin.appearance);
@@ -125,11 +127,13 @@ static void SPUI_Draw(){
   }
   SPUI_Button(466,400,152,20,label.c_str(),412,0,false,enabled);
  }
+ }
+ SPUI_Button(246,447,73,18,"Camera",743,0,profileStage::camera.controlsOpen);
  SPUI_Button(325,447,94,18,"Cosmetics",718);
  SPUI_Button(22,447,68,18,"Back",500);
  if(spui.wide)SPUI_Button(97,447,52,18,"Join",512);
- if(!spui.status.empty())SCUI_Fit(spui.wide?157:99,451,162,.45f,spui.status.c_str(),scuGold);
- else if(spui.draft.dirty())SCUI_Fit(spui.wide?157:99,451,162,.46f,"Pending changes",scuMuted);
+ if(!spui.status.empty())SCUI_Fit(spui.wide?157:99,451,spui.wide?85:144,.45f,spui.status.c_str(),scuGold);
+ else if(spui.draft.dirty())SCUI_Fit(spui.wide?157:99,451,spui.wide?85:144,.46f,"Pending changes",scuMuted);
  SPUI_Button(426,447,104,18,"Cancel changes",501,0,false,spui.draft.dirty());
  SPUI_Button(538,447,80,18,"Apply",502,0,spui.draft.dirty(),spui.draft.dirty());
  if(spName.active){spui.hits.clear();SPN_Draw();}

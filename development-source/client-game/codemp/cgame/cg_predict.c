@@ -701,7 +701,7 @@ CG_TouchTriggerPrediction
 Predict push triggers and items
 =========================
 */
-static void CG_TouchTriggerPrediction( void ) {
+static void CG_TouchTriggerPrediction( qboolean teleportsOnly ) {
 	int			i;
 	trace_t		trace;
 	entityState_t	*ent;
@@ -723,6 +723,10 @@ static void CG_TouchTriggerPrediction( void ) {
 	for ( i = 0 ; i < cg_numTriggerEntities ; i++ ) {
 		cent = cg_triggerEntities[ i ];
 		ent = &cent->currentState;
+
+		if ( teleportsOnly && ent->eType != ET_TELEPORT_TRIGGER ) {
+			continue;
+		}
 
 		if ( ent->eType == ET_ITEM && !spectator ) {
 			CG_TouchItem( cent );
@@ -752,7 +756,7 @@ static void CG_TouchTriggerPrediction( void ) {
 	}
 
 	// if we didn't touch a jump pad this pmove frame
-	if ( cg.predictedPlayerState.jumppad_frame != cg.predictedPlayerState.pmove_framecount ) {
+	if ( !teleportsOnly && cg.predictedPlayerState.jumppad_frame != cg.predictedPlayerState.pmove_framecount ) {
 		cg.predictedPlayerState.jumppad_frame = 0;
 		cg.predictedPlayerState.jumppad_ent = 0;
 	}
@@ -1047,6 +1051,7 @@ void CG_PredictPlayerState( void ) {
 		if ( cg_showMiss.integer ) {
 			trap->Print ("exceeded PACKET_BACKUP on commands\n");
 		}
+		CG_TouchTriggerPrediction( qtrue );
 		return;
 	}
 
@@ -1407,7 +1412,7 @@ void CG_PredictPlayerState( void ) {
 		moved = qtrue;
 
 		// add push trigger movement effects
-		CG_TouchTriggerPrediction();
+		CG_TouchTriggerPrediction( qfalse );
 
 		// check for predictable events that changed from previous predictions
 		//CG_CheckChangedPredictableEvents(&cg.predictedPlayerState);
@@ -1418,6 +1423,8 @@ void CG_PredictPlayerState( void ) {
 	}
 
 	if ( !moved ) {
+		// The renderer can draw between input commands while the player is still inside the trigger.
+		CG_TouchTriggerPrediction( qtrue );
 		if ( cg_showMiss.integer ) {
 			trap->Print( "not moved\n" );
 		}

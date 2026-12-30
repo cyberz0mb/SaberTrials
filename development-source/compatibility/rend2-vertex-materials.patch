@@ -1,0 +1,179 @@
+--- a/codemp/rd-rend2/tr_shader.cpp
++++ b/codemp/rd-rend2/tr_shader.cpp
+@@ -3762,92 +3762,49 @@
+ 	return newShader;
+ }
+ 
+-/*
+-=================
+-VertexLightingCollapse
+-
+-If vertex lighting is enabled, only render a single
+-pass, trying to guess which is the correct one to best aproximate
+-what it is supposed to look like.
+-=================
+-*/
+-static void VertexLightingCollapse( void ) {
+-	int		stage;
+-	shaderStage_t	*bestStage;
+-	int		bestImageRank;
+-	int		rank;
+-
+-	// if we aren't opaque, just use the first pass
+-	if ( shader.sort == SS_OPAQUE ) {
+-
+-		// pick the best texture for the single pass
+-		bestStage = &stages[0];
+-		bestImageRank = -999999;
+-
+-		for ( stage = 0; stage < MAX_SHADER_STAGES; stage++ ) {
+-			shaderStage_t *pStage = &stages[stage];
+-
+-			if ( !pStage->active ) {
+-				break;
+-			}
+-			rank = 0;
+-
+-			if ( pStage->bundle[0].isLightmap ) {
+-				rank -= 100;
+-			}
+-			if ( pStage->bundle[0].tcGen != TCGEN_TEXTURE ) {
+-				rank -= 5;
+-			}
+-			if ( pStage->bundle[0].numTexMods ) {
+-				rank -= 5;
+-			}
+-			if ( pStage->rgbGen != CGEN_IDENTITY && pStage->rgbGen != CGEN_IDENTITY_LIGHTING ) {
+-				rank -= 3;
+-			}
+-
+-			if ( rank > bestImageRank  ) {
+-				bestImageRank = rank;
+-				bestStage = pStage;
+-			}
+-		}
+-
+-		stages[0].bundle[0] = bestStage->bundle[0];
+-		stages[0].stateBits &= ~( GLS_DSTBLEND_BITS | GLS_SRCBLEND_BITS );
+-		stages[0].stateBits |= GLS_DEPTHMASK_TRUE;
+-		if ( shader.lightmapIndex[0] == LIGHTMAP_NONE ) {
+-			stages[0].rgbGen = CGEN_LIGHTING_DIFFUSE;
+-		} else {
++static bool IsPlainVertexLightStage(const shaderStage_t &stage)
++{
++	return stage.type == ST_COLORMAP && !stage.glow && !stage.ss &&
++		stage.alphaTestType == ALPHA_TEST_NONE &&
++		(stage.rgbGen == CGEN_IDENTITY || stage.rgbGen == CGEN_IDENTITY_LIGHTING) &&
++		(stage.alphaGen == AGEN_SKIP || stage.alphaGen == AGEN_IDENTITY);
++}
++
++// A vertex-lit surface already contains baked lighting in its vertex colors.
++// Keep the artist's diffuse, glow, cutout and animated passes in their original order.
++static void UseVertexLightmap(int firstLightmap)
++{
++	// The usual opaque texture multiplied by a lightmap can still use one pass.
++	if (firstLightmap < 2 && stages[1].active && !stages[2].active &&
++		stages[0].stateBits == GLS_DEFAULT &&
++		(stages[1].stateBits == (GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO) ||
++		 stages[1].stateBits == (GLS_SRCBLEND_ZERO | GLS_DSTBLEND_SRC_COLOR)))
++	{
++		const int colorStage = 1 - firstLightmap;
++		const shaderStage_t &color = stages[colorStage];
++		if (!color.bundle[0].isLightmap && IsPlainVertexLightStage(color) &&
++			IsPlainVertexLightStage(stages[firstLightmap]))
++		{
++			if (colorStage == 1)
++				stages[0] = color;
++			stages[0].stateBits = GLS_DEFAULT;
+ 			stages[0].rgbGen = CGEN_EXACT_VERTEX;
+-		}
+-		stages[0].alphaGen = AGEN_SKIP;
+-	} else {
+-		// don't use a lightmap (tesla coils)
+-		if ( stages[0].bundle[0].isLightmap ) {
+-			stages[0] = stages[1];
+-		}
+-
+-		// if we were in a cross-fade cgen, hack it to normal
+-		if ( stages[0].rgbGen == CGEN_ONE_MINUS_ENTITY || stages[1].rgbGen == CGEN_ONE_MINUS_ENTITY ) {
+-			stages[0].rgbGen = CGEN_IDENTITY_LIGHTING;
+-		}
+-		if ( ( stages[0].rgbGen == CGEN_WAVEFORM && stages[0].rgbWave.func == GF_SAWTOOTH )
+-			&& ( stages[1].rgbGen == CGEN_WAVEFORM && stages[1].rgbWave.func == GF_INVERSE_SAWTOOTH ) ) {
+-			stages[0].rgbGen = CGEN_IDENTITY_LIGHTING;
+-		}
+-		if ( ( stages[0].rgbGen == CGEN_WAVEFORM && stages[0].rgbWave.func == GF_INVERSE_SAWTOOTH )
+-			&& ( stages[1].rgbGen == CGEN_WAVEFORM && stages[1].rgbWave.func == GF_SAWTOOTH ) ) {
+-			stages[0].rgbGen = CGEN_IDENTITY_LIGHTING;
+-		}
+-	}
+-
+-	for ( stage = 1; stage < MAX_SHADER_STAGES; stage++ ) {
+-		shaderStage_t *pStage = &stages[stage];
+-
+-		if ( !pStage->active ) {
+-			break;
+-		}
+-
+-		Com_Memset( pStage, 0, sizeof( *pStage ) );
++			stages[0].alphaGen = AGEN_SKIP;
++			memset(&stages[1], 0, sizeof(stages[1]));
++			return;
++		}
++	}
++
++	// A white texture times the baked vertex color replaces just the lightmap.
++	for (int i = firstLightmap; i < MAX_SHADER_STAGES && stages[i].active; ++i)
++	{
++		shaderStage_t &stage = stages[i];
++		if (!stage.bundle[0].isLightmap)
++			continue;
++		stage.bundle[0].image[0] = tr.whiteImage;
++		stage.bundle[0].isLightmap = qfalse;
++		stage.bundle[0].tcGen = TCGEN_TEXTURE;
++		stage.rgbGen = CGEN_EXACT_VERTEX;
+ 	}
+ }
+ 
+@@ -3918,22 +3875,10 @@
+ 		}
+ 	}
+ 
+-	if (lmStage < MAX_SHADER_STAGES)
+-	{
+-		if (shader.lightmapIndex[0] == LIGHTMAP_BY_VERTEX)
+-		{
+-			if (lmStage == 0)	//< MAX_SHADER_STAGES-1)
+-			{//copy the rest down over the lightmap slot
+-				memmove(&stages[lmStage], &stages[lmStage+1], sizeof(shaderStage_t) * (MAX_SHADER_STAGES-lmStage-1));
+-				memset(&stages[MAX_SHADER_STAGES-1], 0, sizeof(shaderStage_t));
+-				//change blending on the moved down stage
+-				stages[lmStage].stateBits = GLS_DEFAULT;
+-			}
+-			//change anything that was moved down (or the *white if LM is first) to use vertex color
+-			stages[lmStage].rgbGen = CGEN_EXACT_VERTEX;
+-			stages[lmStage].alphaGen = AGEN_SKIP;
+-			lmStage = MAX_SHADER_STAGES;	//skip the style checking below
+-		}
++	if (lmStage < MAX_SHADER_STAGES && shader.lightmapIndex[0] == LIGHTMAP_BY_VERTEX)
++	{
++		UseVertexLightmap(lmStage);
++		lmStage = MAX_SHADER_STAGES;
+ 	}
+ 
+ 	// if 2+ stages and first stage is lightmap, switch them
+@@ -4139,14 +4084,6 @@
+ 	// opaque alpha tested shaders that have later blend passes
+ 	if ( !shader.sort ) {
+ 		shader.sort = SS_OPAQUE;
+-	}
+-
+-	//
+-	// if we are in r_vertexLight mode, never use a lightmap texture
+-	//
+-	if ( stage > 1 && (r_vertexLight->integer && !r_uiFullScreen->integer) ) {
+-		VertexLightingCollapse();
+-		hasLightmapStage = qfalse;
+ 	}
+ 
+ 	//

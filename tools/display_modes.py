@@ -1,11 +1,89 @@
 """Stage display-mode support on the Windows engine and frontend checkpoints."""
 from pathlib import Path
 import shutil
+import re
 
 SOURCE = Path(__file__).resolve().parents[1] / "development-source/setup/ui_st_resolutions.inc"
 
 
 def stage_engine(tree):
+    _enumeration(tree)
+    sdl = tree / "shared/sdl"
+    for name in ("st_display_policy.h", "st_display_window.inc"):
+        shutil.copyfile(SOURCE.with_name(name), sdl / name)
+    path = sdl / "sdl_window.cpp"
+    src = path.read_text()
+    if '#include "st_display_window.inc"' not in src:
+        start = src.index("// If a window exists, note its display index")
+        end = src.index("// Destroy existing state", start)
+        src = src[:start] + r'''display = stDisplay::displayIndex();
+    const auto desktop = stDisplay::bounds(display, false);
+    displayAspect = float(desktop.w)/desktop.h;
+    if (mode != -2 && (!R_GetModeInfo(&glConfig->vidWidth, &glConfig->vidHeight, mode) ||
+        !stDisplay::fits(glConfig->vidWidth, glConfig->vidHeight, desktop))) {
+        Com_Printf("Requested mode %d does not fit this display. Using Desktop.\n", mode);
+        mode = -2;
+        Cvar_Set("r_mode", "-2");
+    }
+    if (mode == -2) {
+        glConfig->vidWidth = desktop.w;
+        glConfig->vidHeight = desktop.h;
+    }
+    stDisplay::begin(desktop, mode == -2, fullscreen != 0);
+    SDL_DisplayMode activeMode{};
+    if (SDL_GetDesktopDisplayMode(display, &activeMode)==0 && (!fullscreen || mode == -2))
+        glConfig->displayFrequency = activeMode.refresh_rate;
+    const auto work = stDisplay::bounds(display, true);
+    const int width = glConfig->vidWidth, height = glConfig->vidHeight;
+    int frameW = 16, frameH = 40;
+#ifdef _WIN32
+    RECT frame = {0,0,width,height};
+    if (AdjustWindowRect(&frame, WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, FALSE)) {
+        frameW = frame.right-frame.left-width;
+        frameH = frame.bottom-frame.top-height;
+    }
+#endif
+    // A window the size of the desktop must not gain a title bar outside it.
+    if (!fullscreen && (mode == -2 || width+frameW > work.w || height+frameH > work.h)) noborder = qtrue;
+    const auto area = (fullscreen || noborder) ? desktop : work;
+    if (fullscreen || noborder || r_centerWindow->integer) {
+        x = area.x+(area.w-width)/2;
+        y = area.y+(area.h-height)/2;
+    } else {
+        x = y = SDL_WINDOWPOS_UNDEFINED_DISPLAY(display);
+    }
+    Com_Printf("Display %d: %d x %d at (%d,%d)\n...setting mode %d: %d %d\n",
+        display,desktop.w,desktop.h,desktop.x,desktop.y,mode,width,height);
+
+    ''' + src[end:]
+        src = src.replace("SDL_DisplayMode desktopMode;", "")
+        src = re.sub(r'(\br_mode\s*=\s*Cvar_Get\(\s*"r_mode",\s*)"4"', r'\1"-2"', src)
+        src = src.replace("void WIN_Present(", '#include "st_display_window.inc"\n\nvoid WIN_Present(')
+        src = src.replace('SDL_SetWindowFullscreen( screen, r_fullscreen->integer ) >= 0;',
+                          '''SDL_SetWindowFullscreen(screen, !r_fullscreen->integer ? 0 :
+                (stDisplay::desktopMode ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_FULLSCREEN)) >= 0;
+            if (sdlToggled) stDisplay::exclusive = r_fullscreen->integer && !stDisplay::desktopMode;''')
+        src = src.replace('flags |= SDL_WINDOW_FULLSCREEN;', 'flags |= mode == -2 ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_FULLSCREEN;')
+        src = re.sub(r'SDL_GetWindowPosition\( screen, &x, &y \);\s*Com_DPrintf\( "Existing window.*?;', '', src)
+        src = src.replace('if( fullscreen )\n\t\t\t{', 'if( fullscreen && mode != -2 )\n\t\t\t{')
+        src = src.replace('int testColorBits, testDepthBits, testStencilBits;',
+                          'int testColorBits, testDepthBits, testStencilBits;\n\t\t\tif (screen) { SDL_DestroyWindow(screen); screen = NULL; }')
+        src = src.replace('if ( opengl_context == NULL ) {\n\t\t\t\tSDL_FreeSurface',
+                          'if ( opengl_context == NULL ) {\n\t\t\t\tSDL_DestroyWindow(screen); screen = NULL;\n\t\t\t\tSDL_FreeSurface')
+        start = src.index("void WIN_Shutdown(")
+        src = src[:start] + src[start:].replace('SDL_DestroyWindow( screen );',
+            'if (!stDisplay::exclusive && !stDisplay::monitor.queued) stDisplay::last = stDisplay::liveBounds();\n\t\tSDL_DestroyWindow( screen );', 1)
+        path.write_text(src)
+    path = sdl / "sdl_input.cpp"
+    src = path.read_text()
+    if "ST_CheckWindowDisplay" not in src:
+        anchor = "IN_ProcessEvents( );"
+        if src.count(anchor) != 1:
+            raise ValueError("Unexpected SDL input frame")
+        path.write_text(src.replace(anchor, anchor + "\n\textern void ST_CheckWindowDisplay();\n\tif (!loading) ST_CheckWindowDisplay();"))
+
+
+def _enumeration(tree):
     path = tree / "shared/sdl/sdl_window.cpp"
     source = path.read_text()
     if "// A windowed surface can be larger than any fullscreen mode." in source:

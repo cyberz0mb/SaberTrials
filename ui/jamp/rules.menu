@@ -1032,7 +1032,6 @@ itemDef
 
 			text "Back"
 
-			descText			@MENUS_BACKTOMAIN
 
 			type				ITEM_TYPE_BUTTON
 
@@ -1084,9 +1083,9 @@ itemDef
 
 				play			"sound/interface/esc.wav" ; 
 
-				close			all ; 
+				close			rulesMenu ; 
 
-				open			mainMenu
+				open			multiplayermenu ;
 
 			}
 

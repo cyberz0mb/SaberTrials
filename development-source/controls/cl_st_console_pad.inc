@@ -2,6 +2,8 @@
 #include "cl_st_console_pad.h"
 #include "qcommon/st_keyboard_layout.h"
 #include "qcommon/st_utf8.h"
+#include "qcommon/st_emoji.h"
+extern void ST_ChatInsertEmoji(int);
 extern void Console_Key(int key);
 extern void Message_Key(int key);
 extern qboolean STCT_DrawInput(const char*,int,float,float);
@@ -9,7 +11,8 @@ extern float STML_MenuText(const char*,float,float,float,const float*);
 extern const char *STML_Translate(const char*);
 
 namespace {
-enum PadConsoleAction { Shift=0x110000, Symbols, CaretLeft, CaretRight, Erase, Clear, Complete, Execute, Language };
+enum PadConsoleAction { Shift=0x110000, Symbols, CaretLeft, CaretRight, Erase, Clear, Complete, Execute, Language,
+                        Emojis, PrevEmoji, NextEmoji, EmojiTile };
 struct PadConsoleKey { int x,y,width,action; const char* label; };
 constexpr int keyHeight=26;
 constexpr int gridSize=stkeys::count;
@@ -17,12 +20,14 @@ constexpr PadConsoleKey actions[]={
  {56,415,50,Shift,"Shift"}, {112,415,64,Symbols,"Symbols"}, {182,415,34,CaretLeft,"<"},
  {222,415,100,' ',"Space"}, {328,415,34,CaretRight,">"}, {368,415,77,Erase,"Backspace"},
  {451,415,50,Clear,"Clear"}, {507,415,71,Complete,"Complete"}, {446,450,132,Execute,"Run command"},
- {56,450,128,Language,"Language"}
+ {56,450,128,Language,"Language"}, {192,450,84,Emojis,"Emoji"},
+ {284,450,40,PrevEmoji,"<"}, {397,450,40,NextEmoji,">"}
 };
 constexpr int keyCount=gridSize+ARRAY_LEN(actions);
 struct PadConsoleState {
  int catcher=0;
- bool shift=false,symbols=false,pointer=false;
+ bool shift=false,symbols=false,pointer=false,emojis=false;
+ int emojiPage=0;
  int x=81,y=314,focus=0;
 } padConsole;
 
@@ -30,7 +35,17 @@ int Con_PadLayout() {
  return stkeys::index(Cvar_VariableIntegerValue("st_keyboardLanguage"),Cvar_VariableIntegerValue("st_menuLanguage"));
 }
 PadConsoleKey Con_PadKey(int i) {
- if(i>=gridSize)return actions[i-gridSize];
+ if(i>=gridSize){
+  auto key=actions[i-gridSize];
+  if(key.action==Emojis && padConsole.catcher!=KEYCATCH_MESSAGE)key.width=0;
+  if(key.action==PrevEmoji && (!padConsole.emojis || !padConsole.emojiPage))key.width=0;
+  if(key.action==NextEmoji && (!padConsole.emojis || (padConsole.emojiPage+1)*gridSize>=stemoji::count))key.width=0;
+  return key;
+ }
+ if(padConsole.emojis){
+  int index=padConsole.emojiPage*gridSize+i;
+  return {56+48*(i%stkeys::columns),287+32*(i/stkeys::columns),index<stemoji::count?43:0,EmojiTile+index,nullptr};
+ }
  const int action=stkeys::character(Con_PadLayout(),i,padConsole.shift,padConsole.symbols);
  return {56+48*(i%stkeys::columns),287+32*(i/stkeys::columns),43,action,nullptr};
 }
@@ -41,6 +56,7 @@ void Con_PadMoveFocus(int dx,int dy) {
  padConsole.pointer=false;
  for(int i=0;i<keyCount;++i){
   const auto to=Con_PadKey(i);
+  if(!to.width)continue;
   const int x=to.x+to.width/2-from.x-from.width/2,y=to.y-from.y;
   if(dx?(x*dx<=0||y!=0):y*dy<=0)continue;
   const int distance=dx?abs(x):abs(y)*16+abs(x);
@@ -51,10 +67,15 @@ void Con_PadMoveFocus(int dx,int dy) {
 void Con_PadPress(int action) {
  const bool chat=padConsole.catcher==KEYCATCH_MESSAGE;
  field_t& field=chat?chatField:g_consoleField;
+ if(chat && action>=EmojiTile){ST_ChatInsertEmoji(action-EmojiTile);return;}
  switch(action){
-  case Language:Cvar_SetValue("st_keyboardLanguage",stkeys::next(Cvar_VariableIntegerValue("st_keyboardLanguage")));padConsole.symbols=false;break;
-  case Shift:padConsole.shift=!padConsole.shift;break;
-  case Symbols:padConsole.symbols=!padConsole.symbols;break;
+  case Emojis:if(chat){padConsole.emojis=!padConsole.emojis;padConsole.focus=0;}break;
+  case PrevEmoji:case NextEmoji:
+   padConsole.emojiPage=Com_Clampi(0,(stemoji::count-1)/gridSize,padConsole.emojiPage+(action==PrevEmoji?-1:1));
+   padConsole.focus=0;break;
+  case Language:Cvar_SetValue("st_keyboardLanguage",stkeys::next(Cvar_VariableIntegerValue("st_keyboardLanguage")));padConsole.symbols=false;padConsole.emojis=false;break;
+  case Shift:padConsole.shift=!padConsole.shift;padConsole.emojis=false;break;
+  case Symbols:padConsole.symbols=!padConsole.symbols;padConsole.emojis=false;break;
   case CaretLeft:Field_KeyDownEvent(&field,A_CURSOR_LEFT);break;
   case CaretRight:Field_KeyDownEvent(&field,A_CURSOR_RIGHT);break;
   case Erase:Field_CharEvent(&field,8);break;
@@ -104,8 +125,9 @@ void Con_PadKeyboardMove(int dx,int dy) {
 void Con_PadKeyboardButton(int button,int confirm) {
  const bool chat=padConsole.catcher==KEYCATCH_MESSAGE;
  if(button==confirm){
+  if(padConsole.pointer)Con_PadKeyboardMove(0,0);
   const auto k=Con_PadKey(padConsole.focus);
-  if(!padConsole.pointer||(padConsole.x>=k.x&&padConsole.x<k.x+k.width&&padConsole.y>=k.y&&padConsole.y<k.y+keyHeight))Con_PadPress(k.action);
+  if(k.width && (!padConsole.pointer||(padConsole.x>=k.x&&padConsole.x<k.x+k.width&&padConsole.y>=k.y&&padConsole.y<k.y+keyHeight)))Con_PadPress(k.action);
  }else if(button==1-confirm||button==6){if(chat)Message_Key(A_ESCAPE);else Con_ToggleConsole_f();}
  else if(button==2)Con_PadPress(Erase);
  else if(button==3)Con_PadPress(Shift);
@@ -149,20 +171,28 @@ void Con_DrawPadKeyboard() {
  }
  for(int i=0;i<keyCount;++i){
   const auto k=Con_PadKey(i);
-  const bool selected=(k.action==Shift&&padConsole.shift)||(k.action==Symbols&&padConsole.symbols);
+  if(!k.width)continue;
+  const bool selected=(k.action==Shift&&!padConsole.emojis&&padConsole.shift)||(k.action==Symbols&&!padConsole.emojis&&padConsole.symbols)||(k.action==Emojis&&padConsole.emojis);
   const bool highlighted=i==padConsole.focus;
   SCR_FillRect(k.x,k.y,k.width,keyHeight,highlighted||selected?edge:idle);
   SCR_FillRect(k.x+1,k.y+1,k.width-2,keyHeight-2,highlighted||selected?focus:panel);
+  if(k.action>=EmojiTile){
+   Con_PadText(stemoji::value(k.action-EmojiTile).c_str(),k.x,k.y,k.width,keyHeight,1.1f,text,true);
+   continue;
+  }
   char glyph[5]={};
   if(!k.label)ST_UTF8Write(k.action,glyph);
   const char* layoutName=stkeys::layouts[Con_PadLayout()].name;
   const char* label=k.action==Language?(Cvar_VariableIntegerValue("st_keyboardLanguage")?layoutName:va("Auto (%s)",layoutName)):
    chat&&k.action==Execute?"Send message":chat&&k.action==Complete?"Cancel":
+   k.action==Emojis&&padConsole.emojis?"ABC":
    k.action==Symbols?(padConsole.symbols?"ABC":"123 / #"):k.label?k.label:glyph;
   if(k.label && k.action!=Language)label=STML_Translate(label);
   Con_PadText(label,k.x,k.y,k.width,keyHeight,k.label?.65f:.85f,text,true);
  }
- Con_PadText(STML_Translate(chat?"Bumpers move the caret":"Bumpers: history"),192,450,246,26,.55f,muted,false);
+ if(padConsole.emojis)
+  Con_PadText(va("%d / %d",padConsole.emojiPage+1,(stemoji::count+gridSize-1)/gridSize),327,450,67,26,.65f,muted,true);
+ else Con_PadText(STML_Translate(chat?"Bumpers move the caret":"Bumpers: history"),chat?283:192,450,chat?153:246,26,.55f,muted,false);
  if(padConsole.pointer){
   SCR_FillRect(padConsole.x-2,padConsole.y-2,5,5,edge);
   SCR_FillRect(padConsole.x-1,padConsole.y-1,3,3,text);

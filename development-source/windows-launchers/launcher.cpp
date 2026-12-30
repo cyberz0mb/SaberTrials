@@ -31,6 +31,22 @@ static BOOL WINAPI controlEvent(DWORD event) {
     // The dedicated engine receives console interrupts directly.
     return event == CTRL_C_EVENT || event == CTRL_BREAK_EVENT;
 }
+#else
+static bool updateHandedOff(const std::wstring& gameData) {
+    const auto updater = gameData + L"\\SaberTrials\\client\\SaberTrialsUpdate.exe";
+    std::wstring command = L"\"" + updater + L"\" " + std::to_wstring(GetCurrentProcessId());
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION worker{};
+    if (!CreateProcessW(updater.c_str(), command.data(), nullptr, nullptr, FALSE, 0,
+                        nullptr, gameData.c_str(), &startup, &worker)) return false;
+    CloseHandle(worker.hThread);
+    WaitForSingleObject(worker.hProcess, INFINITE);
+    DWORD status = 0;
+    GetExitCodeProcess(worker.hProcess, &status);
+    CloseHandle(worker.hProcess);
+    return status == 42;
+}
 #endif
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR arguments, int) {
@@ -44,6 +60,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR arguments, int) {
         return fail(L"Extract the beta ZIP into Jedi Academy's GameData folder, beside the base folder.");
     if (GetFileAttributesW(payload.c_str()) == INVALID_FILE_ATTRIBUTES)
         return fail(L"Extract the complete beta ZIP into GameData. The installation is missing:\n" + payload);
+
+#ifndef ST_HOST_LAUNCHER
+    // Command-line launches are also used by unattended tools and local servers.
+    if ((!arguments || !*arguments) && updateHandedOff(gameData)) return 0;
+#endif
 
     std::wstring command = L"\"" + payload + L"\" +set fs_basepath \"" + gameData + L"\"";
 #ifndef ST_HOST_LAUNCHER

@@ -30,9 +30,11 @@ STARTUP = r'''
 '''
 
 
-def build():
-    stage_server(BASE / "engine")
-    path = BASE / "engine/shared/sys/sys_main.cpp"
+def stage(tree):
+    from stage_weather_efx import server as stage_weather
+    stage_weather(tree)
+    stage_server(tree)
+    path = tree / "shared/sys/sys_main.cpp"
     source = path.read_text()
     if STARTUP not in source:
         anchor = "Sys_SetDefaultInstallPath( DEFAULT_BASEDIR );"
@@ -46,7 +48,7 @@ def build():
 #endif
     Com_Init (commandLine);''')
         path.write_text(source)
-    console = BASE / "engine/shared/sys/con_win32.cpp"
+    console = tree / "shared/sys/con_win32.cpp"
     text = console.read_text()
     old_title = 'SetConsoleTitle(CLIENT_WINDOW_TITLE " Dedicated Server Console");'
     new_title = 'SetConsoleTitle("Saber Trials Dedicated Server");'
@@ -54,6 +56,10 @@ def build():
         if text.count(old_title) != 1:
             raise ValueError("Dedicated console title changed")
         console.write_text(text.replace(old_title, new_title))
+
+
+def build():
+    stage(BASE / "engine")
     subprocess.run(["cmake", "--build", BASE / "build-engine", "--config", "Release",
                     "--target", "openjkded.x86_64", "--parallel", "1", "--", "/nr:false"], check=True)
     shutil.copyfile(BASE / "build-engine/Release/openjkded.x86_64.exe", ROOT / "SaberTrialsDed.x86_64.exe")

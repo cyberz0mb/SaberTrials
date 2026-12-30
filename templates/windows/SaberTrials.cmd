@@ -2,6 +2,10 @@
 setlocal
 for %%I in ("%~dp0.") do set "STROOT=%%~fI"
 for %%I in ("%STROOT%\..") do set "GAMEDATA=%%~fI"
+if exist "%GAMEDATA%\SaberTrials.x86_64.exe" (
+    start "Saber Trials" /D "%GAMEDATA%" "%GAMEDATA%\SaberTrials.x86_64.exe" %*
+    exit /b
+)
 set "STCLIENT=%STROOT%\client\SaberTrials.x86_64.exe"
 if not exist "%STCLIENT%" (
     echo The Saber Trials client is missing. Extract the complete client ZIP.

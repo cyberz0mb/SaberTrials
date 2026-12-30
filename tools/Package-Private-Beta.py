@@ -19,9 +19,17 @@ WINDOWS_CLIENT_README = f"""Saber Trials | Windows x64 multiplayer client | {bet
    In Steam, right-click Jedi Academy and choose Manage > Browse local files.
 2. Extract the ZIP into GameData. The SaberTrials folder should be next to base.
 3. In GameData, double-click SaberTrials.x86_64.exe to play.
+   At a normal startup, the launcher checks for compatible Windows updates.
+   Choose Yes to install the update. After restarting, the launcher shows the release notes.
 
 To host a dedicated server, double-click SaberTrialsDed.x86_64.exe in GameData.
 It starts Free For All on mp/ffa3. Edit SaberTrials/server/sabertrials-host.cfg to customize it.
+
+On Tatooine (mp/ffa3), choose Setup > Graphics > Lighting > Light sources to
+adjust reflected light in Vulkan. See SaberTrials/docs/Vulkan-Renderer.md.
+
+To follow a friend's weather, join the same server and open Setup > Network >
+Shared weather > Find players. On Base JKA or JA+, connect Discord in-game.
 
 For tournament play, choose Play > Tournament and join the host. See
 SaberTrials/docs/Tournament-Playtest.md for registration and ready checks.
@@ -44,6 +52,10 @@ Simple HUD and Jedi Outcast come from Raven Software's games. Elegance is by
 DarthNormaN. The Quake-style layout builds on their menu and comes through
 TaystJK. See CREDITS.txt for sources.
 
+When FFA or TFFA servers omit kill totals, the scoreboard estimates kills from
+the score and observed kills. The client counts deaths it sees in the current
+round from the time you join.
+
 Settings and logs are saved under %LOCALAPPDATA%\\SaberTrials.
 In-game screenshots are saved in the active game's screenshots folder under
 GameData (base, japlus, or SaberTrials). The first capture creates the folder.
@@ -62,7 +74,7 @@ def package(platform, linux, vc_crt=None):
     client_only = platform == "windows-client"
     def add_mod(path):
         files["SaberTrials/" + path.relative_to(ROOT).as_posix()] = path
-    for name in ("LICENSE.txt", "CREDITS.txt"):
+    for name in ("LICENSE.txt", "CREDITS.txt", "docs/Weather-and-Effects.md", "docs/ADMIN_COMMANDS.md"):
         add_mod(ROOT/name)
     if not client_only:
         add_mod(ROOT/"description.txt")
@@ -101,7 +113,14 @@ def package(platform, linux, vc_crt=None):
         else:
             add_mod(ROOT/"docs/Client-Compatibility.md")
         add_mod(ROOT/"docs/Music-Player.md")
+        add_mod(ROOT/"docs/DLC-Library.md")
         add_mod(ROOT/"docs/Match-chat.txt")
+        add_mod(ROOT/"docs/Character-Motion.md")
+        add_mod(ROOT/"README.md")
+        add_mod(ROOT/"docs/Vulkan-Renderer.md")
+        add_mod(ROOT/"docs/Vulkan-Validation.md")
+        add_mod(ROOT/"docs/Enhanced-Graphics-Study.md")
+        add_mod(ROOT/"docs/SaberTrials-Windows-source.zip")
         add_mod(ROOT/"docs/Discord-SDK-Notices.txt")
         for name in ("SaberTrials.x86_64.exe", "SaberTrials Music.exe", "SaberTrialsUI.x86_64.dll", "SDL2.dll", "OpenAL32.dll",
                      "SaberTrialsDiscord.dll", "discord_partner_sdk.dll",
@@ -179,7 +198,7 @@ set sv_stAntiScript 1 at the server console. See SaberTrials/docs/Anti-Script.md
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("platform", choices=("windows", "windows-client", "linux"))
-    parser.add_argument("--linux", type=Path, default=ROOT/"dist/linux-server-release")
+    parser.add_argument("--linux", type=Path, default=beta_release.LINUX_BUILD)
     parser.add_argument("--vc-crt", type=Path, help="Path to the app-local x64 Microsoft VC CRT redistributable directory")
     options = parser.parse_args()
     package(options.platform, options.linux, options.vc_crt)

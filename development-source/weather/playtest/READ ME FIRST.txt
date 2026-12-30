@@ -1,0 +1,40 @@
+Saber Trials 1.21 private weather playtest for Windows
+
+Both players need a licensed Jedi Academy installation and an installed Windows
+Full or Lite copy of Saber Trials. Extract the complete SaberTrials-Weather-Preview
+folder to a writable location. Open Launch Weather Preview.cmd. If the launcher
+asks for the game folder, drag your Jedi Academy GameData folder onto it.
+The preview saves its settings in its own Windows user folder. Open your usual
+Saber Trials shortcut when you want to return to your regular install.
+
+Start on an outdoor map with Vulkan or Rend2. The person controlling the
+weather opens Setup > Graphics > Dynamic weather, chooses Client weather,
+selects Snow and applies the change.
+
+On an updated Saber Trials host, both players open Setup > Network > Shared
+weather. Choose your friend's name and Invite to my weather. Your friend
+selects Accept. Request their weather works the other way around. Change
+Snow to Rain and allow time for the transition. Your friend can choose lower
+particle detail or disable camera droplets and still follow the same weather.
+
+On an unmodified Base JKA or JA+ host, one of you starts a private session
+using Start-PrivateWeatherPair.cmd in the separate Weather Pair kit. For a
+test from different homes, use an existing private VPN or the SSH connection
+described in the kit's guide. Players on the same LAN can use it directly.
+Keep that window open. Give your friend only their own invitation file.
+
+Each of you opens Import-PrivateWeatherPlayer.exe in the extracted preview,
+selects your own invitation, then opens Launch Weather Preview.cmd and joins
+the same server and map. Go to Setup > Network > Shared weather and select
+Find players. Pick your friend's in-game name and check the account shown.
+Choose Invite to my weather or Request their weather. The other player
+chooses Accept. Everyone else continues seeing their own weather.
+
+For the final check, select Leave sharing, then try again and have the
+controller disconnect. The follower's previous weather should return in both
+cases. Return to the normal shortcut at any time.
+
+Saber Trials builds on OpenJK and Raven Software's Jedi Academy. Sol
+(Sol-Vulpes) and the Sun JK contributors inspired the lighting, shadow and
+chat presentation work. The weather preview uses native Saber Trials effects.
+Project credits are available at https://github.com/cyberz0mb/SaberTrials.

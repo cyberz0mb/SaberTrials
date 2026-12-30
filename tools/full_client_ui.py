@@ -294,8 +294,10 @@ bool UI_BlockedPersonalMenu(const char *name) {
     '''+mark)
     change(draw,'if(group!="Advanced video"||ssui.advanced)',
            'if((group!="Advanced video"||ssui.advanced) && SSUI_VisibleSetting(ssSettings[i].name))')
-    change(ui/"ui_st_chat_preview.inc","if(SSUI_ChatSetting(i))values[next++]",
-           'if(SSUI_ChatSetting(i) && ssSettings[i].kind==3)values[next++]')
+    chat_preview=ui/"ui_st_chat_preview.inc"
+    if "if(SSUI_ChatSetting(i))values[next++]" in chat_preview.read_text():
+        change(chat_preview,"if(SSUI_ChatSetting(i))values[next++]",
+               'if(SSUI_ChatSetting(i) && ssSettings[i].kind==3)values[next++]')
     change(ui/"ui_st_setup_draw.inc",'auto& s=ssSettings[i];if(SSUI_Lower(std::string(STML_Translate(s.label))',
            'auto& s=ssSettings[i];if(!SSUI_VisibleSetting(s.name))continue;if(SSUI_Lower(std::string(STML_Translate(s.label))')
     legacy=ui/"ui_st_legacy.inc"
@@ -316,6 +318,7 @@ bool UI_BlockedPersonalMenu(const char *name) {
     bench=ui/"ui_st_workbench.inc"
     mark="static void SWB_Button("
     change(bench,mark,"""static bool SWB_Locked(SWB_Action action,int value) {
+    if(action==SWB_Channel && value==3)return false;
     return ST_IsPersonalFrontend() && (action==SWB_Hand || action==SWB_Stances || action==SWB_Combat ||
         action==SWB_Channel || action==SWB_Hex || action==SWB_ResetRgb || action==SWB_WhiteCore ||
         action==SWB_Blade || (action==SWB_Color && value>=6));
@@ -329,5 +332,5 @@ bool UI_BlockedPersonalMenu(const char *name) {
     mark="trap->Cvar_Set(ST_WHITE_CORE_CVAR, UI_Cvar_VariableString(ST_WHITE_CORE_DRAFT));"
     change(bench,mark,mark+"\n        }")
     crystal=ui/"ui_st_crystal_controls.inc"
-    mark="static void SWB_SetChannel(int channel, int value)\n{"
-    change(crystal,mark,mark+"\n    if(ST_IsPersonalFrontend()){UI_RequiresTrials();return;}")
+    mark="const int shift = (2 - channel) * 8;"
+    change(crystal,mark,"if(ST_IsPersonalFrontend()){UI_RequiresTrials();return;}\n\t"+mark)

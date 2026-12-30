@@ -93,6 +93,88 @@ class AccountHTTPTests(unittest.TestCase):
         self.assertEqual(self.request('POST', '/v1/logout', auth=login['session_token'])['status'], 200)
         self.assertEqual(self.request('GET', '/v1/me', auth=login['session_token'])['status'], 403)
 
+    def test_ranked_directory_only_lists_recent_enrolled_hosts_with_addresses(self):
+        from contextlib import closing
+        with closing(AccountStore(self.path, clock=lambda: self.now)) as store:
+            token = store.enroll_server('arena', 'Arena')
+            store.set_server_endpoint('arena', '192.0.2.7:29070')
+            duel = store.enroll_server('duel', 'Duel Hall')
+            store.set_server_endpoint('duel', '192.0.2.8:29070')
+            no_address = store.enroll_server('private', 'Private')
+        path = '/v1/ranked/heartbeat'
+        body = {'route':'tffa','map':'mp/ffa3','players':3,'capacity':8}
+        directory = lambda: json.loads(self.request('GET','/v1/ranked/servers')['body'])['servers']
+        self.assertEqual(directory(), [])
+        self.assertEqual(self.request('POST', path, body, auth='bad')['status'],403)
+        self.assertEqual(self.request('POST', path, dict(body,route='ffa'), auth=token)['status'],400)
+        self.assertEqual(self.request('POST', path, body, auth=token)['status'],200)
+        self.assertEqual(self.request('POST', path, dict(body, route='duel'), auth=duel)['status'], 200)
+        self.assertEqual(self.request('POST', path, body, auth=no_address)['status'], 200)
+        self.assertEqual([(s['route'], s['endpoint']) for s in directory()],
+                         [('tffa', '192.0.2.7:29070'), ('duel', '192.0.2.8:29070')])
+        self.now += 91
+        self.assertEqual(directory(), [])
+
+    def test_lounge_owner_links_once_and_only_the_official_channel_allows_members(self):
+        from unittest.mock import patch
+        from services.accounts import lounge
+        user = '123456789012345678'
+        app = '1562891535312355419'
+        room = {'id':'1580000000000000001','application_id':app}
+        calls = []
+        def discord(method, path, body=None):
+            calls.append((method,path,body))
+            return {'id':app,'owner':{'id':user}} if path=='/oauth2/applications/@me' else room
+        self.app.provider.client_id = app
+        login = self.sign_in()
+        post = lambda: self.request('POST','/v1/social/lounge',{},auth=login['session_token'])
+        self.assertEqual(self.request('POST','/v1/social/lounge',{})['status'],403)
+        with patch.dict('os.environ', {'DISCORD_BOT_TOKEN':''}):
+            self.assertEqual(post()['status'],503)
+        with patch.object(lounge,'request',return_value={'id':app,'owner':{'id':'999'}}) as remote:
+            self.assertEqual(post()['status'],409)
+            self.assertTrue(all(call.args[0]=='GET' for call in remote.call_args_list))
+        with patch.object(lounge,'request',side_effect=discord):
+            self.assertFalse(json.loads(post()['body'])['linked'])
+            self.assertEqual(calls[-1][-1],{'flags':1})
+            room['linked_channel']={'id':'123'}
+            self.assertEqual(post()['status'],409)
+            room['linked_channel']={'id':lounge.CHANNEL}
+            self.assertTrue(json.loads(post()['body'])['linked'])
+            self.assertEqual(calls[-1][-1],{'flags':0})
+            self.assertEqual(sum(m=='POST' for m,p,b in calls),1)
+
+    def test_lounge_media_is_scoped_to_current_member_and_linked_channel(self):
+        from contextlib import closing
+        from unittest.mock import patch
+        from services.accounts import lounge
+        login = self.sign_in()
+        message = '1580000000000000002'
+        self.app.provider.client_id = '1562891535312355419'
+        room = {'id': '1580000000000000001', 'application_id': self.app.provider.client_id,
+                'linked_channel': {'id': lounge.CHANNEL}, 'members': [{'id': '123456789012345678'}]}
+        gif = 'https://media.klipy.com/example.mp4'
+        record = {'id': message, 'channel_id': lounge.CHANNEL, 'embeds': [{'video': {'url': gif}}]}
+        def post(auth=login['session_token']):
+            return self.request('POST', '/v1/social/lounge/media', {'message': message}, auth=auth)
+        self.assertEqual(post('invalid')['status'], 403)
+        with closing(AccountStore(self.path, clock=lambda: self.now)) as store:
+            store.db.execute('CREATE TABLE discord_lounges(channel TEXT PRIMARY KEY, lobby TEXT NOT NULL)')
+            store.db.execute('INSERT INTO discord_lounges VALUES(?,?)', (lounge.CHANNEL, room['id']))
+            store.db.commit()
+        def discord(method, path):
+            self.assertEqual(method, 'GET')
+            if path == '/lobbies/' + room['id']:
+                return room
+            self.assertEqual(path, '/channels/' + lounge.CHANNEL + '/messages/' + message)
+            return record
+        with patch.object(lounge, 'request', side_effect=discord):
+            self.assertEqual(json.loads(post()['body']), {'url': gif})
+            record['embeds'][0]['video']['url'] = 'https://media.klipy.com.example.org/file.gif'
+            self.assertEqual(json.loads(post()['body']), {'url': ''})
+            room['members'].clear()
+            self.assertEqual(post()['status'], 403)
+
     def test_no_auth_secrets_in_browser_url(self):
         link = self.begin()
         self.assertNotIn(link['poll_token'], link['browser_url'])
@@ -247,6 +329,38 @@ class AccountHTTPTests(unittest.TestCase):
         self.assertIn(429, statuses)
         self.now += 61
         self.assertEqual(self.request('POST', '/v1/login/start')['status'], 200)
+
+    def edge_app(self):
+        from services.accounts.http import AccountApplication
+        self.app = AccountApplication(self.path, 'https://login.example.test', DiscordFixture(),
+                                      clock=lambda: self.now, railway_edge=True)
+
+    def test_refused_client_cannot_exhaust_shared_login_quota(self):
+        self.edge_app()
+        statuses = [self.request('POST', '/v1/login/start', real_ip='192.0.2.1')['status'] for _ in range(200)]
+        self.assertEqual(statuses.count(200), 10)
+        self.assertEqual(self.request('POST', '/v1/login/start', real_ip='192.0.2.2')['status'], 200)
+
+    def test_refused_client_cannot_exhaust_shared_request_quota(self):
+        self.edge_app()
+        for _ in range(6100):
+            refused = self.request('GET', '/', real_ip='192.0.2.1')['status']
+        self.assertEqual(refused, 429)
+        self.assertEqual(self.request('GET', '/', real_ip='192.0.2.2')['status'], 200)
+
+    def test_shared_login_quota_still_applies_to_distinct_clients(self):
+        self.edge_app()
+        statuses = [self.request('POST', '/v1/login/start', real_ip=f'192.0.2.{i}')['status'] for i in range(1, 122)]
+        self.assertEqual(statuses.count(200), 120)
+        self.assertEqual(statuses[-1], 429)
+
+    def test_ipv6_clients_are_limited_by_network(self):
+        self.edge_app()
+        statuses = [self.request('POST', '/v1/login/start', real_ip=f'2001:db8::{i:x}')['status'] for i in range(1, 20)]
+        self.assertEqual(statuses.count(200), 10)
+        self.assertEqual(self.request('POST', '/v1/login/start', real_ip='2001:db8:0:1::1')['status'], 200)
+        mapped = [self.request('POST', '/v1/login/start', real_ip=f'::ffff:192.0.2.{i}')['status'] for i in range(1, 20)]
+        self.assertEqual(set(mapped), {200}, 'IPv4-mapped addresses are separate clients')
 
     def test_spoofed_host_is_rejected_and_health_has_no_secrets(self):
         self.assertEqual(self.request('POST', '/v1/login/start', host='evil.test')['status'], 400)

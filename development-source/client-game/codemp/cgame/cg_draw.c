@@ -2948,7 +2948,7 @@ CG_DrawEnemyInfo
 */
 #include "cg_sabertrials_portrait.inc"
 
-static float CG_DrawEnemyInfo(float y) { return ST_DrawPortrait(y, qfalse); }
+static float CG_DrawEnemyInfo(float y) { return ST_DrawPortrait(y, qfalse, qtrue); }
 
 /*
 ==================
@@ -5924,7 +5924,7 @@ CG_`Entity
 static void CG_TraceCrosshairTarget( trace_t *result ) {
 	trace_t		trace;
 	vec3_t		start, end;
-
+	
 	int			ignore;
 	qboolean	bVehCheckTraceFromCamPos = qfalse;
 

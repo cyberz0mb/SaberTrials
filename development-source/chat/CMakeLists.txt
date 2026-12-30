@@ -5,5 +5,6 @@ find_path(DISCORD_SDK_HEADERS discordpp.h HINTS "${DISCORD_SOCIAL_SDK}/include" 
 find_library(DISCORD_SDK_IMPORT NAMES discord_partner_sdk HINTS "${DISCORD_SOCIAL_SDK}/lib" REQUIRED NO_DEFAULT_PATH)
 add_library(SaberTrialsDiscord SHARED discord_adapter.cpp)
 target_compile_features(SaberTrialsDiscord PRIVATE cxx_std_20)
-target_include_directories(SaberTrialsDiscord PRIVATE "${DISCORD_SDK_HEADERS}")
+target_include_directories(SaberTrialsDiscord PRIVATE "${DISCORD_SDK_HEADERS}" "${CMAKE_CURRENT_LIST_DIR}/../community")
 target_link_libraries(SaberTrialsDiscord PRIVATE "${DISCORD_SDK_IMPORT}")
+

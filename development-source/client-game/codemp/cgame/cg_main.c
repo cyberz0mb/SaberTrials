@@ -2595,6 +2595,7 @@ Ghoul2 Insert End
 //	CG_LoadingString( "graphics" );
 
 	CG_RegisterGraphics();
+	{ extern void ST_RegisterPlayerStatus(void); ST_RegisterPlayerStatus(); }
 	ST_HudRegister();
 
 //	CG_LoadingString( "clients" );

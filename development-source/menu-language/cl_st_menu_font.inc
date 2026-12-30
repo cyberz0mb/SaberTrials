@@ -21,7 +21,8 @@ const char *STML_MenuCatalog(int language, int *size) {
     return nullptr;
 }
 
-static constexpr int ST_MenuTextureCount = 192;
+// Slots 152..159 hold visible lounge animations.
+static constexpr int ST_MenuTextureCount = 120;
 static unsigned stMenuFontClock;
 #ifdef _WIN32
 struct stMenuFontEntry {
@@ -90,7 +91,7 @@ float STML_MenuText(const char *text,float scale,float x,float y,const float *co
             return 0;
         const float span = std::min(1024.f,entry.pixels+4);
         re->SetColor(color);
-        re->DrawStretchPic(x-2*scale*aspect*pixelScale,y-3*scale,span*scale*aspect*pixelScale,
+        re->DrawStretchPic(x-2*scale*aspect*pixelScale,y-3*scale,(entry.pixels+4)*scale*aspect*pixelScale,
             (rowHeight+4)*scale*pixelScale,0,0,span/entry.textureWidth,(rowHeight+4)/entry.textureHeight,entry.shader);
         re->SetColor(nullptr);
     }

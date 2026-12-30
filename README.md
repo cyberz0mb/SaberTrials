@@ -25,6 +25,24 @@ Both Windows editions include Polish, Dutch, Swedish and Finnish menus and keybo
 Use a legal Jedi Academy installation and keep Saber Trials separate from
 `GameData/base`. Online play requires compatible client and server builds.
 
+## Beta 1.21 (in development)
+
+`mp/ffa3` (Tatooine) is the graphics benchmark for 1.21. Try a blizzard from the courtyard, look across at an exposed roof, then move under cover. The same stock map works with the classic client. [Weather and effects guide](docs/Weather-and-Effects.md#try-the-tatooine-benchmark)
+
+New Windows profiles start with **Vulkan**. **Setup → Graphics** shows the settings for your selected renderer. Vulkan and Rend2 offer local time of day, adjustable sun shadows, weather, dust, and motion for rigged hair, tails and clothing. [Development changelog](docs/CHANGELOG.md) · [Renderer guide](docs/Vulkan-Renderer.md)
+
+In **Setup → Graphics → Lighting**, adjust how far light from map fixtures travels and how strongly it lights nearby walls and characters. Under **Shadows**, you can set whether lamps, world geometry and characters cast shadows and adjust sun shadow softness.
+
+The 1.21 preview includes outdoor rain and snow, surface and lens effects, and a private test of opt-in weather sharing. Players can follow a friend's weather while keeping their own graphics quality. [Weather and effects guide](docs/Weather-and-Effects.md)
+
+The **Solar Renderer** in Sun JK, developed by Sol (Sol-Vulpes) and contributors, inspired how colored lamps light characters and how shadows soften away from their casters. Sun JK also inspired our chat lettering. Saber Trials 1.21 implements these effects in Vulkan, Rend2 and its own chat system. [Solar Renderer](https://github.com/Sol-Vulpes/SJK/blob/sjk-v2026.1204.1/docs/rendering.md) · [Sun JK contributor credits](https://github.com/Sol-Vulpes/SJK/blob/sjk-v2026.1204.1/CREDITS.md)
+
+On Tatooine, **Setup → Graphics → Lighting → Light sources → Ray-traced bounce** adds a second source of light to a room. For example, a blue fixture can light a plaster wall, which in turn casts a softer blue tint onto nearby surfaces and characters. Choose **Manual** to adjust the indirect light strength. Compatible Vulkan GPUs trace the rays in hardware. Other Vulkan GPUs use the same calculation on the CPU. A profile saved with the retired Solar preview opens in Vulkan.
+
+Devoted (Dadunito)'s work on ray-traced lighting for Jedi Academy and the Sun JK team's work on indirect light inspired this feature. Saber Trials implements the ray queries, material response and integration with animated models in its own Vulkan renderer. The retired preview's adapted shadow filter retains its original credits. [DevoJK](https://github.com/Dadunito/DevoJK) · [DevoQ3Map2](https://github.com/Dadunito/DevoQ3Map2) · [Sun JK](https://github.com/Sol-Vulpes/SJK) · [Archived preview credits](development-source/solar/README.md)
+
+## Where to start
+
 | What you need | Where to start |
 | --- | --- |
 | Play in a tournament | [Host and player instructions](docs/Tournament-Playtest.md) |

@@ -264,7 +264,7 @@ def install():
         for name,source in configs.items():
             with (ROOT/name).open('xb') as f:f.write(source.read_bytes())
             created.append(ROOT/name)
-        record=installer.transaction(ROOT,menus,backup)
+        record=installer.transaction(ROOT,menus,backup,rotate=False)
     except Exception:
         for path in created:
             assert path.resolve().parent==ROOT.resolve()

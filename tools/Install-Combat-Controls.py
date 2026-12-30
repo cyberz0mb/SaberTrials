@@ -33,7 +33,7 @@ def install(profile):
         'changed':['MOUSE4 = +feint','MOUSE5 = +block'],'backup':str(backup/'profile/openjk.cfg')}
     assert profile.read_bytes()==original,'Profile changed while staging'
     import_module('Install-Handedness').install_transaction(ROOT,sources,record['before'],after,
-        record['protected'],backup,ROOT/'dist/combat-controls-install.json',payload)
+        record['protected'],backup,ROOT/'dist/combat-controls-install.json',payload,rotate=False)
     saved=backup/'profile/openjk.cfg';saved.parent.mkdir();saved.write_bytes(original)
     assert profile.read_bytes()==original,'Profile changed; main installed but bindings not changed'
     pending=profile.with_name('openjk.cfg.combat-controls.pending')
@@ -47,6 +47,7 @@ def install(profile):
         if pending.exists():pending.unlink()
     # Do not retain an additional settings copy in the build folder.
     staged.unlink()
+    import_module('rolling_backup').after_install(ROOT,backup)
     print('Installed approved combat controls in the main mod. Verified backup:',backup,flush=True)
     print('Mouse 4 = Feint; Mouse 5 = Block. Existing launcher preserved.',flush=True)
 

@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.20)
+project(weather_fixture LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(ENGINE "${CMAKE_CURRENT_SOURCE_DIR}/../../../dist/compat/engine")
+add_executable(weather_fixture fixture.cpp "${ENGINE}/shared/qcommon/q_math.c")
+target_include_directories(weather_fixture PRIVATE "${ENGINE}/codemp" "${ENGINE}/shared"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../development-source/compatibility"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../development-source/setup"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../development-source/weather")
+enable_testing()
+add_executable(weather_policy_test controller.cpp)
+target_include_directories(weather_policy_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../../development-source/weather")
+add_test(NAME weather_policy COMMAND weather_policy_test)
+add_executable(weather_peers_test peers.cpp)
+target_include_directories(weather_peers_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../../development-source/weather")
+add_test(NAME weather_peers COMMAND weather_peers_test)
+add_executable(weather_presence_test presence.cpp)
+target_include_directories(weather_presence_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../../development-source/weather")
+add_test(NAME weather_presence COMMAND weather_presence_test)
+if(WIN32)
+    add_library(weather_discord_fixture SHARED EXCLUDE_FROM_ALL discord_fixture.cpp)
+    target_include_directories(weather_discord_fixture PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../../development-source/chat")
+endif()

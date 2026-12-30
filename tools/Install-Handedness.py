@@ -105,7 +105,7 @@ def atomic_record(path,payload,replace=os.replace):
         if temporary.exists():temporary.unlink()
 
 
-def install_transaction(root,sources,before,after,protected,backup,state,payload,replace=os.replace,copy=shutil.copy2):
+def install_transaction(root,sources,before,after,protected,backup,state,payload,replace=os.replace,copy=shutil.copy2,*,rotate=True):
     """Stage all bytes before replacing targets; restore every changed target on error."""
     root=Path(root).resolve()
     targets={name:child(root,name) for name in sources}
@@ -160,6 +160,7 @@ def install_transaction(root,sources,before,after,protected,backup,state,payload
         if rollback_errors:
             raise RuntimeError('Install failed: '+str(failure)+'; rollback errors: '+'; '.join(rollback_errors)+
                                '; verified backup: '+str(backup)) from failure
+        load('rolling_backup', Path(__file__).with_name('rolling_backup.py')).discard_restored(root,backup)
         raise
     finally:
         for temporary in pending:
@@ -168,6 +169,8 @@ def install_transaction(root,sources,before,after,protected,backup,state,payload
                 try:temporary.unlink()
                 except OSError as cleanup_failure:
                     print('Retained transaction temporary file:',temporary,cleanup_failure,file=sys.stderr)
+    if rotate:
+        load('rolling_backup', Path(__file__).with_name('rolling_backup.py')).after_install(root,backup)
 
 
 def main():

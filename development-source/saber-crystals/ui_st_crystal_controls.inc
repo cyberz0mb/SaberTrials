@@ -1,7 +1,7 @@
 /* Crystal tab for the saber workbench. */
 extern int UI_SaberNumBladesForSaber(const char *saberName);
 static const rectDef_t swbRgbTracks[] = {
-	{441, 193, 168, 12}, {441, 233, 168, 12}, {441, 273, 168, 12}
+	{441, 181, 168, 12}, {441, 213, 168, 12}, {441, 245, 168, 12}, {441, 277, 168, 12}
 };
 static const char *const swbChannels[] = {"Red", "Green", "Blue"};
 static const vec4_t swbChannelTint[] = {{1,.22f,.28f,1}, {.27f,1,.49f,1}, {.28f,.61f,1,1}};
@@ -91,8 +91,19 @@ static void SWB_SetPreset(int index)
 	}
 }
 
+static int SWB_ChannelValue(int channel)
+{
+	if (channel == 3)
+		return (int)Com_Clamp(0, 100, trap->Cvar_VariableValue("ui_st_bladeGlow"));
+	return ST_CrystalChannel(SWB_CurrentRgb(), channel);
+}
+
 static void SWB_SetChannel(int channel, int value)
 {
+	if (channel == 3) {
+		trap->Cvar_Set("ui_st_bladeGlow", va("%d", (int)Com_Clamp(0, 100, value)));
+		return;
+	}
 	const int shift = (2 - channel) * 8;
 	const int rgb = (SWB_CurrentRgb() & ~(255 << shift)) | ((int)Com_Clamp(0, 255, value) << shift);
 	SWB_StoreRgb(rgb, true);
@@ -102,7 +113,7 @@ static void SWB_DragChannel(int channel)
 {
 	const rectDef_t &track = swbRgbTracks[channel];
 	const float fraction = Com_Clamp(0, 1, (uiInfo.uiDC.cursorx - track.x) / track.w);
-	SWB_SetChannel(channel, (int)(255 * fraction + .5f));
+	SWB_SetChannel(channel, (int)((channel == 3 ? 100 : 255) * fraction + .5f));
 }
 
 static void SWB_TintedArt(const char *path, float x, float y, float w, float h, const vec4_t tint)
@@ -158,13 +169,14 @@ static void SWB_DrawCrystals()
 		SWB_Text({470, 134, 112, 21}, va("Blade %d / %d", swb.blade + 1, count), .64f, ruWhite, true);
 		SWB_Button({586, 134, 28, 21}, ">", SWB_Blade, 1);
 	}
-	for (int i = 0; i < 3; ++i) {
+	for (int i = 0; i < 4; ++i) {
 		const rectDef_t &track = swbRgbTracks[i];
-		const int value = ST_CrystalChannel(rgb, i);
+		const int value = SWB_ChannelValue(i);
 		const bool focus = SWB_Track({track.x - 3, track.y - 4, track.w + 6, track.h + 8}, SWB_Channel, i);
-		SWB_Text({436, track.y - 24, 124, 21}, swbChannels[i], .67f, ruWhite);
-		SWB_Text({574, track.y - 24, 39, 21}, va("%d", value), .65f, ruWhite, true);
-		SWB_DrawSlider(track.x, track.y + 6, track.w, value / 255.f, swbChannelTint[i], focus);
+		const char *label = i == 3 ? (rgb == 0 ? "Rim glow" : "Blade glow") : swbChannels[i];
+		SWB_Text({436, track.y - 20, 124, 19}, label, .60f, ruWhite);
+		SWB_Text({563, track.y - 20, 51, 19}, va(i == 3 ? "%d%%" : "%d", value), .60f, ruWhite, true);
+		SWB_DrawSlider(track.x, track.y + 6, track.w, value / (i == 3 ? 100.f : 255.f), i == 3 ? ruCyan : swbChannelTint[i], focus);
 	}
 	const rectDef_t hex = {464, 296, 88, 25};
 	SWB_DrawCrystalSample(439, 300, 18, 18, rgb, true);
@@ -182,7 +194,8 @@ static void SWB_DrawCrystals()
 		SWB_Text({r.x, r.y + 8, r.w, 17}, swbColors[i].name, .54f, active || focus ? ruCyan : ruWhite, true);
 	}
 	const bool whiteCore = trap->Cvar_VariableValue(ST_WHITE_CORE_DRAFT) != 0;
-	SWB_Button({437, 391, 104, 23}, whiteCore ? "White core: On" : "White core: Off", SWB_WhiteCore, 0, whiteCore);
+	if (rgb != 0)
+		SWB_Button({437, 391, 104, 23}, whiteCore ? "White core: On" : "White core: Off", SWB_WhiteCore, 0, whiteCore);
 }
 
 static bool SWB_HexKey(int key)

@@ -8,6 +8,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include "../../development-source/character-effects/st_trail_owner.h"
 
 static void require(bool value, const char* message) {
     if (!value) { std::fprintf(stderr, "%s\n", message); std::exit(1); }
@@ -67,6 +68,13 @@ namespace updated {
 
 static bool close(float a,float b) { return std::fabs(a-b)<.0001f; }
 int main() {
+    require(ST_TrailOwnerFlag(1,7,7,0,0)==ST_FX_LOCAL_SABER_TRAIL,"Local trail unavailable");
+    require(!ST_TrailOwnerFlag(1,2,7,0,0) && !ST_TrailOwnerFlag(0,7,7,0,0) &&
+        !ST_TrailOwnerFlag(1,7,7,0,1) && !ST_TrailOwnerFlag(1,7,7,1,0),"Custom trail ownership leaked");
+    for (int global=0;global<=2;++global) for (int personal=-1;personal<=2;++personal) {
+        require(ST_TrailMode(0,personal,global)==global,"Personal trail mode affected another player");
+        require(ST_TrailMode(ST_FX_LOCAL_SABER_TRAIL,personal,global)==(personal<0?global:personal),"Personal mode failed");
+    }
     const vec3_t origin={10,20,30}, direction={.6f,.8f,0};
     // Reproduce the legacy fault: White Core off still submits the baked-rim strip.
     scene={}; randomSeed=7;
@@ -74,22 +82,42 @@ int main() {
     require(scene.entities.size()==1 && scene.entities[0].reType==RT_LINE &&
         scene.entities[0].customShader==resources.at("gfx/st_crystals/blackCore"),"Legacy fault not reproduced");
 
-    for (int core=0;core<2;++core) {
-        scene={}; randomSeed=7;
-        const int flags=RF_FORCEPOST|RF_THIRD_PERSON|RF_DEPTHHACK;
-        require(updated::ST_DrawCrystalBlade(origin,direction,40,40,3,0,flags,qtrue,core?qtrue:qfalse),"Black draw failed");
-        require(scene.entities.size()==(core?3:1) && scene.lights.empty(),"Black edge toggle or lighting failed");
-        const auto& body=scene.entities[0];
-        require(body.reType==RT_MODEL && body.hModel && body.nonNormalizedAxes &&
-            body.customShader==resources.at("gfx/st_crystals/blackVolume"),"Opaque black volume missing");
-        require(body.renderfx==((flags & ~RF_FORCEPOST)|RF_NOSHADOW),"Black depth/camera flags failed");
-        require(close(std::sqrt(DotProduct(body.axis[0],body.axis[0])),.96f),"Black radius changed");
-        for (int i=0;i<3;++i)
-            require(close(body.origin[i]+40*body.axis[2][i],origin[i]+40*direction[i]),"Black blade tip length failed");
-        for (size_t i=1;i<scene.entities.size();++i)
-            require(scene.entities[i].customShader==resources.at("gfx/st_crystals/blackEdge") &&
-                scene.entities[i].shaderRGBA[3]>0,"Conditional edge missing");
+    for (int axis=0;axis<3;++axis) {
+        vec3_t dir={.6f,.8f,0};
+        if (axis==1) {dir[0]=0;dir[1]=0;dir[2]=1;}
+        if (axis==2) {dir[0]=.003f;dir[1]=-.9999955f;dir[2]=0;}
+        refEntity_t reference{};
+        int previousAlpha=0;
+        for (int percent=-1;percent<=101;++percent) {
+            scene={}; randomSeed=7;
+            const int flags=RF_FORCEPOST|RF_THIRD_PERSON|RF_DEPTHHACK;
+            require(updated::ST_DrawCrystalBlade(origin,dir,40,40,3,0,flags,qtrue,percent%2?qtrue:qfalse,percent),"Black draw failed");
+            require(!scene.entities.empty() && scene.entities.size()<=8 && scene.lights.empty(),"Black geometry/light budget");
+            const auto& body=scene.entities[0];
+            require(body.reType==RT_MODEL && body.hModel && body.nonNormalizedAxes &&
+                body.customShader==resources.at("gfx/st_crystals/blackVolume"),"Opaque black volume missing");
+            require(body.renderfx==((flags & ~RF_FORCEPOST)|RF_NOSHADOW),"Black depth/camera flags failed");
+            require(close(std::sqrt(DotProduct(body.axis[0],body.axis[0])),.48f),"Black radius changed");
+            for (int i=0;i<3;++i)
+                require(close(body.origin[i]+40*body.axis[2][i],origin[i]+40*dir[i]),"Black blade tip length failed");
+            if (percent==-1) reference=body;
+            require(!std::memcmp(&body,&reference,sizeof(body)),"Core changed with brightness");
+            require((scene.entities.size()==1)==(percent<=0),"Rim off failed");
+            int alpha=0;
+            for (size_t i=1;i<scene.entities.size();++i) {
+                const auto& edge=scene.entities[i];
+                require(edge.reType==RT_MODEL && edge.hModel==body.hModel && edge.renderfx==body.renderfx &&
+                    edge.customShader==resources.at("gfx/st_crystals/blackEdge") &&
+                    edge.shaderRGBA[3]>0,"Unexpected sprite or rim");
+                alpha+=edge.shaderRGBA[3];
+            }
+            require(percent>0 && percent<=100 ? alpha>previousAlpha : alpha==previousAlpha,"Rim range failed");
+            previousAlpha=alpha;
+        }
     }
+    scene={};
+    require(updated::ST_DrawCrystalBlade(origin,direction,40,40,3,0x9944ff,0,qtrue,qtrue,0)
+        && scene.entities.size()==1 && scene.entities[0].reType==RT_LINE && scene.lights.size()==1,"Colored glow off");
     // Replay identical inputs and jitter through both versions. Colored blades
     // must submit byte-identical scene entities and light values, including dark RGB.
     int comparisons=0;
@@ -99,13 +127,13 @@ int main() {
             require(previous::ST_DrawCrystalBlade(origin,direction,length,40,3,rgb,RF_THIRD_PERSON,qtrue,core?qtrue:qfalse),"Legacy color failed");
             const Scene expected=scene;
             scene={}; randomSeed=42;
-            require(updated::ST_DrawCrystalBlade(origin,direction,length,40,3,rgb,RF_THIRD_PERSON,qtrue,core?qtrue:qfalse),"Updated color failed");
+            require(updated::ST_DrawCrystalBlade(origin,direction,length,40,3,rgb,RF_THIRD_PERSON,qtrue,core?qtrue:qfalse,100),"Updated color failed");
             require(scene.entities.size()==expected.entities.size() && scene.lights==expected.lights,"Colored glow/light changed");
             for (size_t i=0;i<scene.entities.size();++i)
                 require(!std::memcmp(&scene.entities[i],&expected.entities[i],sizeof(refEntity_t)),"Colored entity changed");
             ++comparisons;
         }
     scene={}; missingModel=true;
-    require(!updated::ST_DrawCrystalBlade(origin,direction,40,40,3,0,0,qtrue,qfalse) && scene.entities.empty(),"Missing-asset fallback failed");
-    std::printf("PASS: legacy border reproduced; black toggle, depth, size, tip and fallback checked; %d colored replays identical. No game launched.\n",comparisons);
+    require(!updated::ST_DrawCrystalBlade(origin,direction,40,40,3,0,0,qtrue,qfalse,70) && scene.entities.empty(),"Missing-asset fallback failed");
+    std::printf("PASS: legacy border reproduced; 309 rim levels/directions, depth, size, tip and fallback checked; %d colored replays identical. No game launched.\n",comparisons);
 }

@@ -4,6 +4,39 @@ import runpy
 import shutil
 
 from full_client_ui import change
+from renderer_weather import stage_local_weather
+from rend2_lighting_fix import stage_rend2_lighting
+from rend2_character_memory import stage_character_memory
+from vulkan_vertex_fix import stage_vulkan_vertex_fix
+from vulkan_hdr import stage_vulkan_hdr
+
+
+def stage_character_lighting(tree):
+    folder = tree / "codemp/rd-vulkan"
+    source = Path(__file__).resolve().parents[1] / "development-source/vulkan/st_character_light.h"
+    shutil.copyfile(source, folder / source.name)
+    path = folder / "tr_light.cpp"
+    text = path.read_text()
+    if '"st_character_light.h"' in text:
+        return
+    header = '#include "tr_local.h"'
+    copied = "\t\tVectorCopy(lightDir, shadowLightDir);\n\t\tif (r_shadows->integer == 2)"
+    if text.count(header) != 1 or text.count(copied) != 1:
+        raise ValueError("Unexpected Vulkan character lighting path")
+    text = text.replace(header, header+'\n#include "game/surfaceflags.h"\n#include "st_character_light.h"')
+    text = text.replace(copied, '''        const bool character = ent->e.ghoul2 && tr.world && !(refdef->rdflags & RDF_NOWORLDMODEL);
+        if (character) {
+            ST_LightCharacter(refdef->dlights, refdef->num_dlights, lightOrigin, r_dlightScale->value,
+                ent->ambientLight, ent->directedLight, lightDir, [](const float *a, const float *b) {
+                    const vec3_t zero = {};
+                    trace_t hit;
+                    ri.CM_BoxTrace(&hit, a, b, zero, zero, 0, CONTENTS_SOLID | CONTENTS_TERRAIN, 0);
+                    return !hit.startsolid && !hit.allsolid && hit.fraction == 1.f;
+                });
+        }
+        VectorCopy(lightDir, shadowLightDir);
+        if (!character && r_shadows->integer == 2)''')
+    path.write_text(text)
 
 
 def stage_texture_decoding(tree):
@@ -45,7 +78,8 @@ def stage_material_overrides(tree):
 def patch(tree):
     stage_texture_decoding(tree)
     overlays=Path(__file__).resolve().parents[1]/"development-source"
-    runpy.run_path(str(overlays / "vulkan/enhanced_content.py"))["apply"](tree)
+    runpy.run_path(str(overlays / "vulkan/enhanced_content.py"))["apply"](tree, per_model_skinning=True)
+    stage_character_lighting(tree)
     source=overlays/"compatibility/st_grid_ambient.h"
     shutil.copyfile(overlays/"vulkan/tr_st_chat.inc",tree/"codemp/rd-vulkan/tr_st_chat.inc")
     for backend in ("rd-rend2","rd-vulkan"):
@@ -87,3 +121,9 @@ def patch(tree):
         frac[i] = v-pos[i];""")
         mark="gridPos += gridStep[j];"
         change(lighting,mark,"if (frac[j] > 0.f) "+mark)
+    stage_rend2_lighting(tree)
+    stage_vulkan_vertex_fix(tree)
+    stage_vulkan_hdr(tree)
+    # Weather and daylight extend the final HDR image loader and scene shaders.
+    stage_local_weather(tree)
+    stage_character_memory(tree)

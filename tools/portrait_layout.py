@@ -13,6 +13,7 @@ def catalog(tree):
 
 def stage(tree):
     path = tree / 'codemp/cgame'
+    shutil.copyfile(ROOT/'development-source/compatibility/st_hud_layout.h',tree/'codemp/qcommon/st_hud_layout.h')
     for name in ('cg_sabertrials_portrait.inc', 'cg_st_portrait_fit.inc', 'cg_st_team_overlay.inc'):
         shutil.copyfile(SOURCE/name, path/name)
     def cvars(s):
@@ -25,12 +26,17 @@ def stage(tree):
     def draw(s):
         if 'static float CG_DrawEnemyInfo(float y) { return ST_DrawPortrait(' in s:
             guard = 'ST_LadderHudActive() ? qtrue : qfalse' if 'ST_LadderHudActive()' in s else 'qfalse'
-            return s.replace('return ST_DrawPortrait(y);','return ST_DrawPortrait(y, '+guard+');')
+            start = s.index('return ST_DrawPortrait(',s.index('static float CG_DrawEnemyInfo(float y) {'))
+            end = s.index(';',start)
+            return s[:start] + 'return ST_DrawPortrait(y, '+guard+', qtrue)' + s[end:]
         marker='static float CG_DrawEnemyInfo ( float y )\n{'
-        if 'return ST_DrawPortrait(y,qfalse)' not in s:
+        # Base and JA+ share one flood limit for chat and scoreboard commands.
+        # Use the scores already received from the ordinary scoreboard there.
+        s=s.replace('return ST_DrawPortrait(y,qfalse);','return ST_DrawPortrait(y,qfalse,qfalse);')
+        if 'return ST_DrawPortrait(y,qfalse,qfalse)' not in s:
             if marker not in s: raise ValueError('Missing base HUD portrait')
             s=s.replace(marker,'#include "cg_sabertrials_portrait.inc"\n\n'+marker+
-                        '\n    if (stCommunityHudStyle.integer == 1) return ST_DrawPortrait(y,qfalse);')
+                        '\n    if (stCommunityHudStyle.integer == 1) return ST_DrawPortrait(y,qfalse,qfalse);')
         return s
     edit(path/'cg_draw.c',draw)
     def add(pathname, anchor, addition):

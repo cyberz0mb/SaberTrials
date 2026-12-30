@@ -9,6 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import beta_fixes as fixes
 import beta_release
 
+BASELINE = "beta-1.16"
+INTERNAL = "beta-1.18"
+TARGET = "beta-1.20"
 
 class BetaFixTests(unittest.TestCase):
     def archives(self, directory, version, game):
@@ -20,21 +23,22 @@ class BetaFixTests(unittest.TestCase):
                 z.writestr(fixes.ENGINE, f"Saber Trials Windows {version}\n")
                 z.writestr("SaberTrials/content.pk3", game)
                 z.writestr("SaberTrials/server/host.cfg", "default")
-                if version != "beta-1.11":
+                if version != BASELINE:
                     z.writestr("SaberTrials/tournament-test.cfg", "public tournament preset")
-                if version == "beta-1.12":
+                if version == INTERNAL:
                     z.writestr("SaberTrials/menu.txt", "intermediate")
                 else:
                     z.writestr("SaberTrials/menu.txt", "current")
                 if edition == "Full":
                     z.writestr("SaberTrials/client/translator/models/optional", "language")
 
+    @patch.multiple(fixes, FIRST_BETA=BASELINE, RELEASED_BASELINES=(BASELINE,))
     def test_fix_uses_released_revisions_and_skips_internal_builds(self):
         with tempfile.TemporaryDirectory() as tmp:
             release = Path(tmp) / "release"
             stage = Path(tmp) / "stage"
-            for version, content in (("beta-1.11", "old"), ("beta-1.11", "new"),
-                                     ("beta-1.12", "new"), ("beta-1.13", "new"), ("beta-1.14", "new")):
+            for version, content in ((BASELINE, "old"), (BASELINE, "new"),
+                                     (INTERNAL, "new"), (TARGET, "new")):
                 full = f"SaberTrials-Full-{version}.zip"
                 lite = f"SaberTrials-Lite-{version}.zip"
                 self.archives(release, version, content)
@@ -50,8 +54,10 @@ class BetaFixTests(unittest.TestCase):
                 self.assertEqual(set(z.namelist()), {fixes.ENGINE, "SaberTrials/content.pk3", fixes.NOTE,
                                                      "SaberTrials/tournament-test.cfg"})
                 self.assertEqual(z.read("SaberTrials/content.pk3"), b"new")
-                self.assertIn("beta-1.11", z.read(fixes.NOTE).decode())
-            with patch.object(fixes, "RELEASED_BASELINES", ("beta-1.11", "beta-1.12")):
+                note = z.read(fixes.NOTE).decode()
+                self.assertIn(TARGET, note)
+                self.assertIn("previous Windows release", note)
+            with patch.object(fixes, "RELEASED_BASELINES", (BASELINE, INTERNAL)):
                 copies = fixes.cumulative_baselines(release)
                 self.assertTrue(any("SaberTrials/menu.txt" in fixes.changed_files(old, current["Full"])
                                     for old in copies["Full"]))
@@ -63,8 +69,8 @@ class BetaFixTests(unittest.TestCase):
     def test_new_offline_models_use_verified_packs_and_stay_out_of_the_shared_fix(self):
         with tempfile.TemporaryDirectory() as tmp:
             release = Path(tmp)
-            self.archives(release, "beta-1.11", "old")
-            previous = {e: [fixes.read_index(release / f"SaberTrials-{e}-beta-1.11.zip")[2]]
+            self.archives(release, BASELINE, "old")
+            previous = {e: [fixes.read_index(release / f"SaberTrials-{e}-{BASELINE}.zip")[2]]
                         for e in fixes.EDITIONS}
             self.archives(release, beta_release.VERSION, "new")
             model = "SaberTrials/client/translator/models/en-nl/model/model.bin"

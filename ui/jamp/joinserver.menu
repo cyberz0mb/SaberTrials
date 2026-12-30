@@ -205,36 +205,7 @@ itemDef
 		}
 
 		                
-		itemDef
-		{
-			name				quickMatch_button
-			text				"Quick Match"
-			descText			"Find a joinable server using your preferences"
-			textscale			1
-			style				WINDOW_STYLE_FILLED
-			type				ITEM_TYPE_BUTTON
-			rect				15 54 180 26
-			textalign			ITEM_ALIGN_LEFT
-			textalignx			0
-			textaligny			0
-			forecolor .30 .78 1 1
-			visible				1
-			action
-			{
-				play			"sound/interface/button1.wav"
-			                           
-				open st_quickmatch
-			}
-			mouseEnter
-			{
-				show			button_glow2
-				setitemrect		button_glow2	10 55 220 26
-			}
-			mouseExit
-			{
-				hide			button_glow2
-			}
-		}
+		
 
 
 		itemDef
@@ -1077,7 +1048,7 @@ itemDef
         border 1 bordersize .5 bordercolor .30 .64 .82 .9 focusColor .33 .84 1 1
         onOpen { uiScript QuickOpen }
         onClose { uiScript ServerRefilter }
-        onEsc { close st_quickmatch }
+        onEsc { close st_quickmatch ; open multiplayermenu ; }
         descX 320 descY 383 descScale .65 descColor .55 .72 .83 1 descAlignment ITEM_ALIGN_CENTER
         itemDef { name title rect 18 11 356 23 text "Quick Match" font 2 textscale .95 forecolor .30 .78 1 1 visible 1 decoration }
         itemDef {
@@ -1131,7 +1102,7 @@ itemDef
         }
         itemDef {
             name cancel rect 18 268 68 23 text "Back" type ITEM_TYPE_BUTTON
-            font 4 textscale .82 forecolor .76 .86 .93 1 visible 1 action { close st_quickmatch }
+            font 4 textscale .82 forecolor .76 .86 .93 1 visible 1 action { close st_quickmatch ; open multiplayermenu ; }
         }
         itemDef {
             name find rect 95 268 72 23 text "Find" type ITEM_TYPE_BUTTON

@@ -22,6 +22,12 @@ itemDef { name "joinserver_button" rect 20 180 192 32 type 1 style 0 text "Find 
  onFocus { show focus_glow ; setitemrect focus_glow 20 180 192 32 ; }
  leaveFocus { hide focus_glow ; }
  action { play "sound/interface/button1.wav" ; close multiplayermenu ; open joinserver ; }  }
+itemDef { name "matchmaking_button" rect 242 265 192 32 type 1 style 0 text "Quick Match"
+ font 2 textscale .85 textalignx 48 textaligny 6.0
+ forecolor .76 .86 .93 1 visible 1
+ onFocus { show focus_glow ; setitemrect focus_glow 242 265 192 32 ; }
+ leaveFocus { hide focus_glow ; }
+ action { play "sound/interface/button1.wav" ; close multiplayermenu ; open st_quickmatch ; }  }
 itemDef { name "startserver_button_line" rect 20.0 245 192.0 0.5 style 3 background "ui/assets/sabertrials/pause_line" forecolor 1 1 1 1 visible 1 decoration  }
 itemDef { name "startserver_button_icon" rect 32 220 20 20 style 3 background "ui/assets/sabertrials/settings" forecolor 1 1 1 1 visible 1 decoration  }
 itemDef { name "startserver_button" rect 20 214 192 32 type 1 style 0 text "Host a match"
@@ -53,7 +59,7 @@ itemDef { name "ranked" rect 20 316 192 32 type 1 style 0 text "Ranked Play"
  forecolor .76 .86 .93 1 visible 1
  onFocus { show focus_glow ; setitemrect focus_glow 20 316 192 32 ; }
  leaveFocus { hide focus_glow ; }
- action { play "sound/interface/button1.wav" ; close multiplayermenu ; open st_main_ranked ; }  }
+ action { play "sound/interface/button1.wav" ; close joinserver ; close multiplayermenu ; open st_main_ranked ; }  }
 itemDef { name "tournament_line" rect 20.0 381 192.0 0.5 style 3 background "ui/assets/sabertrials/pause_line" forecolor 1 1 1 1 visible 1 decoration  }
 itemDef { name "tournament_icon" rect 32 356 20 20 style 3 background "ui/assets/sabertrials/trophy" forecolor 1 1 1 1 visible 1 decoration  }
 itemDef { name "tournament" rect 20 350 192 32 type 1 style 0 text "Tournament"

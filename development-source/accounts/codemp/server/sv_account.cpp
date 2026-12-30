@@ -2,6 +2,7 @@
 #include "sv_account.h"
 #include "sv_staff.h"
 #include "bridge.h"
+#include "../accounts/vendor/json.hpp"
 #include "server_storage.h"
 #include "st_staff_types.h"
 #include <array>
@@ -30,6 +31,7 @@ bool Ready(){
  if(!staccount::LoadServerCredential(staccount::ServerCredentialPath(Cvar_VariableIntegerValue("net_port")),c)||!st::Random(boot,16))return false;
  bridge.reset(new staccount::ServerBridge(c.id,c.token,st::Hex(boot,16)));return true;
 }
+#include "sv_ranked_directory.inc"
 void Sync(double now){
  for(int i=0;i<MAX_CLIENTS;i++){
   unsigned char generation[16];std::string current;
@@ -76,6 +78,7 @@ void SV_AccountFrame(bool (*allowGamePublish)(int)){
   if(bridge&&w.epoch==epoch)bridge->Complete(w.job,r,wall,now);w.job={};
  }
  if(!NeedsBridge()||!Ready())return;
+ RankedHeartbeat(now);
  Sync(now);bridge->Tick(now);Publish(allowGamePublish);
  for(int i=0;i<MAX_CLIENTS;i++)if(!generations[i].empty()){
   const auto challenge=bridge->Challenge(i);

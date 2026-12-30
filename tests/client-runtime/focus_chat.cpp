@@ -5,6 +5,7 @@
 #endif
 #include <cassert>
 #include <cstdarg>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -85,6 +86,7 @@ void SCR_FillRect(float,float,float,float,const float*){}
 void CL_PersonalPic(const char*,float,float,float,float){}
 const char *STML_Translate(const char *s){return s;}
 struct Renderer {int RegisterFont(const char*){return 1;} float Font_StrLenPixels(const char*s,int,float scale){return strlen(s)*8*scale;} void Font_DrawString(float,float,const char *s,const float*,int,float,float){texts.emplace_back(s);}} renderer,*re=&renderer;
+namespace interfacePreview {float chatBottom(float requested,bool){return requested;}}
 #define ST_CHAT_TEST
 namespace socialDm {int notifyUntil;bool hasUnread(){return false;}bool ready=false,dirty=false;int selected=0;std::string status;void sync(){}void activate(int){}void submit(){}std::string heading(){return "Discord";}}
 #include "../../development-source/chat/cl_focus_chat.inc"

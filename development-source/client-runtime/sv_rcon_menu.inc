@@ -15,7 +15,7 @@ void SV_AdminNewConnection(int slot) {
 
 bool SV_AdminChatBlocked(int slot, const char *cmd) {
     if (!adminClients[slot].silent) return false;
-    for (const char *chat : {"say", "say_team", "tell", "voice_cmd", "gc"}) {
+    for (const char *chat : {"say", "say_team", "say_clan", "tell", "voice_cmd", "gc"}) {
         if (!Q_stricmp(cmd, chat)) {
             SV_SendServerCommand(&svs.clients[slot], "print \"The server has silenced you.\n\"");
             return true;
