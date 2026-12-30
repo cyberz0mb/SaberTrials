@@ -68,6 +68,9 @@ TaystJK
   https://github.com/taysta/TaystJK
   GPLv2 reference reviewed at commit 5802c999168db2f9759a48f1ef3a3d672fa99722.
   Informed the kill feed, spectator camera and team overlay.
+  The cl_pureBaseBypass setting is ported from commit
+  d376304c07aeb5d324354f8a78c7f44f83237b25 and the earlier commits
+  1e79929c, 08208878 and 493d31ea by tayst and eternalcodes.
 
 Blender Jedi Academy Plugin Suite
   Willi "mrwonko" Schinmeyer, Cagelight and contributors.
