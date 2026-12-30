@@ -27,7 +27,7 @@ Bukowski, Osman, I3D 2012). Saber Trials made it a self-contained module: it own
 passes and pipelines, creates them the first time blur is switched on, and touches nothing
 while it is off. It lives wholly in the client's renderer, so the server's mod doesn't matter.
 
-0. depth     - the distance of each pixel from the eye
+0. depth     - the distance of each pixel from the eye; lightsaber blades are marked to stay sharp
 1. velocity  - each pixel's motion on screen since the previous frame
 2. tile      - the longest motion in each tile
 3. neighbour - the longest of each tile and its eight neighbours
@@ -43,6 +43,7 @@ the same at any frame rate.
 
 #define MB_MAX_ENTS		64
 #define MB_MAX_SPHERES	64		// also in st_motion_blur_common.glsl
+#define MB_MAX_BLADES	64		// the same
 
 typedef struct {
 	float prev_x[4], prev_y[4], prev_w[4];
@@ -87,8 +88,8 @@ static struct {
 	int				numEnts;
 	const void		*entKey[MB_MAX_ENTS];
 	vec3_t			entOrigin[MB_MAX_ENTS];
-	float			entDist[MB_MAX_ENTS];		// from the camera
-	const void		*ownKey;					// the player's own model last frame
+	const void		*ownKey;					// perhaps the player's own model, and since when
+	int				ownSince;
 } mbPrev;
 
 static struct {
@@ -325,7 +326,7 @@ static VkPipelineLayout MB_CreateLayout( const VkDescriptorSetLayout *sets, uint
 
 static void MB_CreateModelsBuffer( void )
 {
-	const VkDeviceSize size = MB_MAX_SPHERES * 2 * 4 * sizeof( float );
+	const VkDeviceSize size = ( MB_MAX_SPHERES + MB_MAX_BLADES ) * 2 * 4 * sizeof( float );
 	VkPhysicalDeviceProperties props;
 	VkBufferCreateInfo buffer = {};
 	VkMemoryRequirements reqs;
@@ -402,8 +403,8 @@ static void MB_Create( void )
 
 	const VkSampleCountFlagBits one = VK_SAMPLE_COUNT_1_BIT;
 	mb.depthPipe = vk.msaaActive
-		? MB_CreatePipeline( stMotionBlurDepthMSCode, sizeof( stMotionBlurDepthMSCode ), mb.imageLayout, mb.depthPass, width, height, one )
-		: MB_CreatePipeline( stMotionBlurDepthCode, sizeof( stMotionBlurDepthCode ), mb.imageLayout, mb.depthPass, width, height, one );
+		? MB_CreatePipeline( stMotionBlurDepthMSCode, sizeof( stMotionBlurDepthMSCode ), mb.velocityLayout, mb.depthPass, width, height, one )
+		: MB_CreatePipeline( stMotionBlurDepthCode, sizeof( stMotionBlurDepthCode ), mb.velocityLayout, mb.depthPass, width, height, one );
 	mb.velocityPipe = MB_CreatePipeline( stMotionBlurVelocityCode, sizeof( stMotionBlurVelocityCode ), mb.velocityLayout, mb.velocityPass, width, height, one );
 	mb.tilePipe = MB_CreatePipeline( stMotionBlurTileCode, sizeof( stMotionBlurTileCode ), mb.imageLayout, mb.velocityPass, tilesX, tilesY, one );
 	mb.neighborPipe = MB_CreatePipeline( stMotionBlurNeighborCode, sizeof( stMotionBlurNeighborCode ), mb.imageLayout, mb.velocityPass, tilesX, tilesY, one );
@@ -524,25 +525,76 @@ static void MB_AddSphere( float *data, int *count, const float *mv, const vec3_t
 }
 
 /*
+How far the middle of the view passes from a standing model, or -1 when the model isn't
+close in front of the camera.
+*/
+static float MB_OffCentre( const refEntity_t *e )
+{
+	const float *axis = backEnd.viewParms.ori.axis[0];
+	vec3_t dir;
+	VectorSubtract( e->origin, backEnd.viewParms.ori.origin, dir );
+	const float dist = VectorLength( dir ), ahead = DotProduct( dir, axis );
+	if ( dist >= 256.0f || dist <= 1.0f || ahead <= 0.25f * dist )
+		return -1.0f;
+
+	// the nearest height above the model's origin, from its middle to well over its head
+	const float level = axis[0] * axis[0] + axis[1] * axis[1];
+	const float up = Com_Clamp( 0.0f, 80.0f, level > 0.01f ? ( axis[0] * dir[0] + axis[1] * dir[1] ) * axis[2] / level - dir[2] : 0.0f );
+	dir[2] += up;
+	VectorMA( dir, -DotProduct( dir, axis ), axis, dir );
+	return VectorLength( dir );
+}
+
+/*
+The player's own model in third person. The game's camera looks straight at a spot above it,
+so it is the nearest model that stays in the middle of the view for a while. Someone who
+only runs through the middle isn't it, and in first person nothing is: there the own model
+is in the scene for mirrors only.
+*/
+static const void *MB_FindOwn( void )
+{
+	const refEntity_t *found = NULL;
+	float foundDist = 0.0f;
+
+	for ( int i = 0; i < backEnd.refdef.num_entities; i++ ) {
+		const refEntity_t *e = &backEnd.refdef.entities[i].e;
+		if ( e->reType == RT_MODEL && e->ghoul2 && ( e->renderfx & RF_THIRD_PERSON ) ) {
+			found = NULL;
+			break;
+		}
+		if ( !MB_IsMover( e ) )
+			continue;
+		const float off = MB_OffCentre( e ), dist = Distance( e->origin, backEnd.viewParms.ori.origin );
+		if ( off < 0.0f )
+			continue;
+		if ( e->ghoul2 == mbPrev.ownKey && off < 48.0f ) {
+			found = e;
+			foundDist = -1.0f;		// kept
+		} else if ( off < 32.0f && ( !found || dist < foundDist ) ) {
+			found = e;
+			foundDist = dist;
+		}
+	}
+
+	const void *key = found ? found->ghoul2 : NULL;
+	if ( key != mbPrev.ownKey || backEnd.refdef.time < mbPrev.ownSince ) {
+		mbPrev.ownKey = key;
+		mbPrev.ownSince = backEnd.refdef.time;
+	}
+	return backEnd.refdef.time - mbPrev.ownSince >= 400 ? key : NULL;
+}
+
+/*
 The moving models of this frame, matched to the previous frame by their model instance,
 nearest first, each as two spheres (body and legs) with its own motion. The player's own
-model in third person is the model close in front of the camera that moved along with it,
-or kept its distance to it (the camera swinging around it), or was the own model last
-frame; it is kept even when standing still, so turning the camera around it, however
-fast, doesn't blur it either.
+model is kept even when standing still, so turning the camera around it, however fast,
+doesn't blur it either.
 */
 static int MB_SetMovers( float *data, const float *mv )
 {
 	static mbMover_t movers[MB_MAX_ENTS];
+	const void *own = MB_FindOwn();
 	int numMovers = 0;
-
-	vec3_t camMove;
-	VectorSubtract( backEnd.viewParms.ori.origin, mbPrev.origin, camMove );
-	const float camLen = VectorLength( camMove );
-
-	int own = -1;
-	float ownDist = 256.0f;
-	qboolean ownKept = qfalse;
 
 	for ( int i = 0; i < backEnd.refdef.num_entities && numMovers < MB_MAX_ENTS; i++ ) {
 		const refEntity_t *e = &backEnd.refdef.entities[i].e;
@@ -554,46 +606,20 @@ static int MB_SetMovers( float *data, const float *mv )
 			mbMover_t *m = &movers[numMovers];
 			VectorSubtract( e->origin, mbPrev.entOrigin[j], m->move );
 			const float len = VectorLength( m->move );
-			if ( len > 256.0f )
-				break;		// a respawn or teleport
 			m->e = e;
-			m->own = qfalse;
+			m->own = e->ghoul2 == own ? qtrue : qfalse;
 			m->dist = Distance( e->origin, backEnd.viewParms.ori.origin );
-
-			// the player's own model: close, in front, moving with the camera
-			vec3_t dir, diff;
-			VectorSubtract( e->origin, backEnd.viewParms.ori.origin, dir );
-			VectorSubtract( m->move, camMove, diff );
-			const qboolean kept = e->ghoul2 == mbPrev.ownKey ? qtrue : qfalse;
-			if ( m->dist < 256.0f && m->dist > 1.0f
-				&& DotProduct( dir, backEnd.viewParms.ori.axis[0] ) > 0.5f * m->dist
-				&& ( kept
-					|| VectorLength( diff ) <= 0.5f * Q_max( len, camLen ) + 4.0f
-					|| fabsf( m->dist - mbPrev.entDist[j] ) < 8.0f )
-				&& ( kept || ( !ownKept && m->dist < ownDist ) ) ) {
-				ownDist = m->dist;
-				ownKept = kept;
-				own = numMovers;
-			}
-
-			if ( len >= 0.25f || own == numMovers )
+			// a longer step is a respawn or teleport
+			if ( len <= 256.0f && ( len >= 0.25f || m->own ) )
 				numMovers++;
 			break;
 		}
-	}
-
-	mbPrev.ownKey = NULL;
-	if ( own >= 0 ) {
-		movers[own].own = qtrue;
-		mbPrev.ownKey = movers[own].e->ghoul2;
 	}
 	qsort( movers, numMovers, sizeof( movers[0] ), MB_CompareMovers );
 
 	int count = 0;
 	for ( int i = 0; i < numMovers && count + 2 <= MB_MAX_SPHERES; i++ ) {
 		const mbMover_t *m = &movers[i];
-		if ( !m->own && VectorLength( m->move ) < 0.25f )
-			continue;
 		const float scale = m->e->modelScale[2] > 0.0f ? m->e->modelScale[2] : 1.0f;
 		vec3_t moveEye, body, legs;
 		MB_TransformDir( mv, m->move, moveEye );
@@ -603,6 +629,33 @@ static int MB_SetMovers( float *data, const float *mv )
 		legs[2] -= 12.0f * scale;
 		MB_AddSphere( data, &count, mv, body, 30.0f * scale, moveEye, m->own );
 		MB_AddSphere( data, &count, mv, legs, 18.0f * scale, moveEye, m->own );
+	}
+	return count;
+}
+
+// Lightsaber blades and other beams: a glow along its axis, or a line.
+static int MB_SetBlades( float *data, const float *mv )
+{
+	int count = 0;
+	for ( int i = 0; i < backEnd.refdef.num_entities && count < MB_MAX_BLADES; i++ ) {
+		const refEntity_t *e = &backEnd.refdef.entities[i].e;
+		vec3_t end, eye;
+		if ( e->renderfx & RF_THIRD_PERSON )
+			continue;
+		if ( e->reType == RT_SABER_GLOW )
+			VectorMA( e->origin, e->saberLength, e->axis[0], end );
+		else if ( e->reType == RT_LINE )
+			VectorCopy( e->oldorigin, end );
+		else
+			continue;
+		float *blade = data + count * 8;
+		MB_TransformPoint( mv, e->origin, eye );
+		VectorCopy( eye, blade );
+		blade[3] = Com_Clamp( 0.5f, 8.0f, e->radius );
+		MB_TransformPoint( mv, end, eye );
+		VectorCopy( eye, blade + 4 );
+		blade[7] = 0.0f;
+		count++;
 	}
 	return count;
 }
@@ -622,7 +675,6 @@ static void MB_RememberFrame( const float *clip )
 			continue;
 		mbPrev.entKey[mbPrev.numEnts] = e->ghoul2;
 		VectorCopy( e->origin, mbPrev.entOrigin[mbPrev.numEnts] );
-		mbPrev.entDist[mbPrev.numEnts] = Distance( e->origin, backEnd.viewParms.ori.origin );
 		mbPrev.numEnts++;
 	}
 }
@@ -747,26 +799,28 @@ void ST_MotionBlur( void )
 	// the motion during the shutter time, whatever the frame rate
 	push.params[1] = Com_Clamp( 0.0f, 1.5f, mbCvar.shutter->value / (float)dt );
 
-	// this frame's moving models, in its own slice of the buffer
+	// this frame's moving models and blades, in its own slice of the buffer
 	const uint32_t modelsOffset = vk.cmd_index * mb.modelsStride;
-	push.eye[3] = (float)MB_SetMovers( (float *)( mb.modelsPtr + modelsOffset ), mv );
+	float *models = (float *)( mb.modelsPtr + modelsOffset );
+	push.eye[3] = (float)MB_SetMovers( models, mv );
+	push.params[0] = (float)MB_SetBlades( models + MB_MAX_SPHERES * 2 * 4, mv );
 	MB_RememberFrame( clip );
 
 	VkDescriptorSet sets[4];
 	vk_end_render_pass();
 
-	// 0. eye depth
+	// 0. eye depth. This and the next pass read the models.
+	qvkCmdBindDescriptorSets( vk.cmd->command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mb.velocityLayout, 1, 1, &mb.modelsSet, 1, &modelsOffset );
 	MB_DepthBarrier( qtrue );
 	push.params[2] = p[10];
 	push.params[3] = p[14];
-	MB_Pass( mb.depthPass, &mb.eyeDepth, mb.depthPipe, mb.imageLayout, &mb.sceneDepthSet, 1, &push );
+	MB_Pass( mb.depthPass, &mb.eyeDepth, mb.depthPipe, mb.velocityLayout, &mb.sceneDepthSet, 1, &push );
 	MB_DepthBarrier( qfalse );
 
 	push.params[2] = (float)mb.tileSize;
 	push.params[3] = (float)Com_Clampi( 4, 32, mbCvar.samples->integer );
 
 	// 1. velocity
-	qvkCmdBindDescriptorSets( vk.cmd->command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mb.velocityLayout, 1, 1, &mb.modelsSet, 1, &modelsOffset );
 	MB_Pass( mb.velocityPass, &mb.velocity, mb.velocityPipe, mb.velocityLayout, &mb.eyeDepth.descriptor, 1, &push );
 
 	// 2. tiles, 3. neighbours

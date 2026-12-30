@@ -130,6 +130,7 @@ static void SetView( float yaw ) {
 	m[15] = 1.0f;
 	VectorCopy( fwd, backEnd.viewParms.ori.axis[0] );
 }
+static bool bladeDrawn;
 // p[14] is negative there, so the depth is -p[10] + p[14] / dist
 static Picture Frame() {
 	VkCommandBuffer cb = vk.cmd->command_buffer;
@@ -138,6 +139,7 @@ static Picture Frame() {
 	vk_begin_render_pass( vk.render_pass.main.handle, vk.framebuffers.main[0], qtrue, W, H );
 	for ( int x = 0; x < W; x += 16 ) Clear( VK_IMAGE_ASPECT_COLOR_BIT, 1.0f, x, 0, 8, H );
 	Clear( VK_IMAGE_ASPECT_DEPTH_BIT, DepthOf( WALL ), 0, 0, W, H );
+	if ( bladeDrawn ) Clear( VK_IMAGE_ASPECT_COLOR_BIT, 1.0f, W / 2 + 25, H / 2 - 30, 6, 60 );	// no depth, as the game draws it
 	Clear( VK_IMAGE_ASPECT_DEPTH_BIT, DepthOf( BOX ), W / 2 - 8, H / 2 - 12, 16, 24 );
 	ST_MotionBlur();
 	vk_end_render_pass();
@@ -205,6 +207,58 @@ static void Run( int samples ) {
 	Check( Changed( Frame(), sharp, 0, 0, W, H ) == 0, "switched off again: sharp" );
 	mbCvar.enable->integer = 1; Frame(); SetView( 0 );
 	Check( Changed( Frame(), sharp, 0, 0, W, H ) > W * H / 4, "switched on again: blurs" );
+
+	// a blade in front of the wall, drawn without depth: columns W/2+25 to W/2+30 at 100 units
+	static trRefEntity_t pair[2];
+	Com_Memset( pair, 0, sizeof( pair ) );
+	refEntity_t *blade = &pair[1].e;
+	const float across = 27.5f * 2 / W * 100, half = 3.0f * 2 / W * 100;
+	const auto place = [&]( float yaw ) {	// it turns with the camera, as your own does
+		SetView( yaw );
+		const float a = DEG2RAD( yaw ), x = across - 1.0f;	// the test camera's eye is a unit off
+		VectorSet( blade->origin, 100 * cosf( a ) + x * sinf( a ), 100 * sinf( a ) - x * cosf( a ), -60 );
+		VectorCopy( blade->origin, blade->oldorigin );
+		blade->oldorigin[2] = 60;
+	};
+	backEnd.refdef.entities = pair; backEnd.refdef.num_entities = 2; bladeDrawn = true;
+	blade->radius = half;
+	place( 0 ); Frame(); const Picture bladeSharp = Frame();
+	const int bx = W / 2 + 25, by = H / 2 - 20;
+	place( 3 );
+	Check( Changed( Frame(), bladeSharp, bx + 1, by, bx + 5, by + 40 ) > 40, "a blade nobody marks smears (the test can see it)" );
+	blade->reType = RT_LINE;
+	place( 0 ); Frame(); place( 3 );
+	const Picture bladeTurned = Frame();
+	Check( Changed( bladeTurned, bladeSharp, bx + 1, by, bx + 5, by + 40 ) == 0, "turning keeps a blade sharp" );
+	Check( Changed( bladeTurned, bladeSharp, 0, 0, W / 4, H ) > W * H / 16, "and still blurs the view behind it" );
+	blade->reType = RT_SABER_GLOW; VectorSet( blade->axis[0], 0, 0, 1 ); blade->saberLength = 120;
+	place( 0 ); Frame(); place( 3 );
+	Check( Changed( Frame(), bladeSharp, bx + 1, by, bx + 5, by + 40 ) == 0, "the same for its glow" );
+	bladeDrawn = false;
+
+	// who is the player's own model
+	refEntity_t *man = &pair[0].e;
+	const auto watch = [&]( float x, float y, float step, int frames ) {
+		const void *own = NULL;
+		mbPrev.ownKey = NULL;
+		for ( int i = 0; i < frames; i++ ) {
+			VectorSet( man->origin, x, y + i * step, -50 );
+			backEnd.refdef.time += 8;
+			own = MB_FindOwn();
+		}
+		return own;
+	};
+	SetView( 0 );
+	VectorClear( backEnd.viewParms.ori.origin );
+	man->reType = RT_MODEL; man->ghoul2 = &model;
+	Check( watch( 80, 0, 0, 60 ) == &model, "third person: the model the camera follows is the player's own" );
+	Check( watch( 150, 100, 0, 60 ) == NULL, "a character to the side isn't" );
+	bool never = true;
+	for ( int i = 1; i <= 60; i++ ) never = never && watch( 150, -60, 2, i ) == NULL;
+	Check( never, "nor is one running past" );
+	static int body;
+	blade->reType = RT_MODEL; blade->ghoul2 = &body; blade->renderfx = RF_THIRD_PERSON;
+	Check( watch( 80, 0, 0, 60 ) == NULL, "first person: nobody is" );
 	vkDeviceWaitIdle( vk.device );
 	ST_MotionBlurShutdown();
 	Check( mb.pool == VK_NULL_HANDLE, "shutdown clears everything" );

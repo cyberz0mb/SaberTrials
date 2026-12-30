@@ -13,11 +13,10 @@ models' spheres is also moved back by that model's own motion, which is the mode
 Both shares have their own strength, and the player's own model has a third one.
 */
 
-layout(set = 0, binding = 0) uniform sampler2D depth_texture;	// eye depth, 0 = sky
+layout(set = 0, binding = 0) uniform sampler2D depth_texture;	// eye depth, 0 = sky, negative = a blade
 
 layout(set = 1, binding = 0) readonly buffer MotionBlurModels {
-	vec4 sphere[MB_MAX_SPHERES];	// eye-space centre, radius
-	vec4 move[MB_MAX_SPHERES];		// eye-space motion, w: 1 = the player's own model
+	MB_MODELS
 } models;
 
 layout(location = 0) in vec2 frag_tex_coord;
@@ -47,7 +46,12 @@ void main()
 
 	vec4 eye;
 	int hit = -1;
-	if ( d <= 0.0 ) {
+	if ( d < 0.0 ) {
+		// lightsaber blades stay sharp
+		out_velocity = vec2( 0.0 );
+		return;
+	}
+	if ( d == 0.0 ) {
 		// the sky: a direction, it moves only with the camera's turning
 		eye = vec4( ax * ndc.x, ay * ndc.y, -1.0, 0.0 );
 	} else {

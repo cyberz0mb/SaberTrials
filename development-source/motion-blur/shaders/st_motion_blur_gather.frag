@@ -15,7 +15,7 @@ pixel's motion reaches it (this pixel is in front), and where both blur into eac
 layout(set = 0, binding = 0) uniform sampler2D color_texture;
 layout(set = 1, binding = 0) uniform sampler2D velocity_texture;
 layout(set = 2, binding = 0) uniform sampler2D neighbor_texture;
-layout(set = 3, binding = 0) uniform sampler2D depth_texture;	// eye depth, 0 = sky
+layout(set = 3, binding = 0) uniform sampler2D depth_texture;	// eye depth, 0 = sky, negative = a blade
 
 layout(location = 0) in vec2 frag_tex_coord;
 layout(location = 0) out vec4 out_color;
@@ -26,7 +26,7 @@ layout(push_constant) uniform MotionBlurParams {
 
 float eyeDepth( ivec2 p )
 {
-	float d = texelFetch( depth_texture, p, 0 ).r;
+	float d = abs( texelFetch( depth_texture, p, 0 ).r );
 	return d > 0.0 ? d : 1e6;
 }
 
