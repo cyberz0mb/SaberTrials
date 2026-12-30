@@ -123,6 +123,13 @@ void ST_AntiCheatMonitorUsercmd( gentity_t *ent, const usercmd_t *ucmd ) {
 		BUTTON_GESTURE | BUTTON_WALKING | BUTTON_USE | BUTTON_FORCEGRIP |
 		BUTTON_ALT_ATTACK | BUTTON_ANY | BUTTON_FORCEPOWER |
 		BUTTON_FORCE_LIGHTNING | BUTTON_FORCE_DRAIN;
+	// The combat overlays add these inputs to q_shared.h.
+#ifdef BUTTON_FEINT
+	validButtons |= BUTTON_FEINT;
+#endif
+#ifdef BUTTON_BLOCK
+	validButtons |= BUTTON_BLOCK;
+#endif
 	invalidButtons = ucmd->buttons & ~validButtons;
 	if ( invalidButtons ) {
 		Com_sprintf( reason, sizeof( reason ), "unknown usercmd button bits 0x%X", invalidButtons );
