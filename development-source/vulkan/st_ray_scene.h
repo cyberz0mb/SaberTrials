@@ -22,6 +22,19 @@ inline Vec unit(Vec a) {
     const float length = std::sqrt(dot(a,a));
     return length > 0.00001f ? scale(a,1.f/length) : Vec{};
 }
+// Average diffuse reflectance of an RGBA picture in linear light. A single colored
+// texel should never turn an entire patch into a bright light.
+inline void averageDiffuse(const unsigned char *rgba, int width, int height, float *out) {
+    out[0]=out[1]=out[2]=0.f;
+    for (int y=0;y<16;++y) for (int x=0;x<16;++x) {
+        const auto *p=rgba+4*(size_t((2*y+1)*height/32)*width+((2*x+1)*width/32));
+        for (int k=0;k<3;++k) {
+            const float f=p[k]/255.f;
+            out[k]+=f*f/256.f;
+        }
+    }
+    for (int k=0;k<3;++k) out[k]=std::min(out[k],.8f);
+}
 struct Triangle {
     Vec a, ab, ac;
     int face, index;

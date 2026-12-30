@@ -455,8 +455,13 @@ void RB_PrepareFixtures() {
     if (!fixtureRequest) return;
     fixtureRequest = false;
     if (bounceView && tr.world) {
+        const bool first=!bounce::ready;
+        const int start=first ? ri.Milliseconds() : 0;
         if (!sunGeometryReady) BuildSunGeometry();
+        const int geometry=first ? ri.Milliseconds() : 0;
         SelectBounceLights();
+        if (first) ri.Printf(PRINT_DEVELOPER,"Ray bounce: ready in %d ms (map geometry %d ms)\n",
+                             ri.Milliseconds()-start,geometry-start);
     }
     fixtureActive = !fixtureChoices.empty() && tr.world;
     for (auto &s : fixtureSlots) s.selected = false;
