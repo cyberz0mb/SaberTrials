@@ -2,6 +2,8 @@
 
 ## Beta 1.21 (in development)
 
+- Added `cl_pureBaseBypass`, ported from TaystJK. It is on by default and lets PK3s in your `base` folder load on `sv_pure 1` base servers. [Details](Client-Compatibility.md#replacement-files-on-pure-servers)
+
 - Vulkan is the Windows default and replaces the experimental Solar selection. Tatooine's new **Ray-traced bounce** setting lets light from a fixture or the moving sun pick up a surface's color and illuminate nearby geometry and characters. The renderer supports hardware ray queries and a CPU fallback. [Renderer guide](Vulkan-Renderer.md#ray-traced-bounce-on-tatooine)
 
 - Tatooine (`mp/ffa3`) is the first graphics benchmark. Vulkan and Rend2 apply snow and rain to exposed map geometry, including distant rooftops. Sandstorms lift sand near the ground, dust storms fill the air with finer particles, and thunderstorms briefly light the courtyard before thunder arrives.

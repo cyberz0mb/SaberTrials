@@ -36,6 +36,22 @@ Selecting a JA+ emote loops a preview on the profile character. It reads the act
 
 Hold your wheel binding and change pages with the mouse wheel, Left/Right arrows, or controller bumpers. Select with the pointer or keys 1–8 and release to confirm. Each opening starts on page one. Base JKA keeps its single page of five gestures. If the external mod has its own bindings, assign a free key to `+st_emotewheel`. On disconnect the client returns to the Saber Trials game directory when the session started there.
 
+## Replacement files on pure servers
+
+`cl_pureBaseBypass 1` is the default. The client ignores a pure server's list of
+approved PK3s and reports only the retail files, so replacement textures and
+other files in `GameData/base` load on `sv_pure 1` base servers. It needs the
+original `assets0.pk3` to `assets3.pk3`.
+
+The setting applies to every pure server, as in TaystJK. A server that ships its
+own client modules in a PK3, such as JA+ with its client plugin, can reject the
+connection with "Unpure client detected". Enter `/cl_pureBaseBypass 0` and
+reconnect to use the normal pure check. The change is saved and takes effect on
+the next connection.
+
+Run `python3 tests/pure-base/check.py` on Linux to test the client's reply
+against the engine's own server check. See the script for its arguments.
+
 ## Validation
 
 Build with `python tools/Build-Mod-Compatibility.py build`. The build uses the combined pickup/ladder source and the pinned OpenJK archive already used by the project. Install with `python tools/Build-Mod-Compatibility.py install`. The installer checks the installed client version and backs up replaced files.
