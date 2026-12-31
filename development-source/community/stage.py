@@ -3,6 +3,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 import re
 import os
+import runpy
 import shutil
 from stage_profile_room import stage as stage_room
 
@@ -110,6 +111,7 @@ def ui(tree):
          'static qboolean LUI_IsFullscreen(){\n if(identityMenu::page==identityMenu::LivePlate)return qfalse;')
     edit(main,'if (trailMenu::liveView()) return;',
          'if (trailMenu::liveView()) return;\n if(identityMenu::page==identityMenu::LivePlate){identityMenu::paint();return;}')
+    runpy.run_path(str(ROOT/"development-source/update-prompt/stage_update_prompt.py"))["ui"](tree)
 
 def cgame(tree):
     stage_team_palette(tree)

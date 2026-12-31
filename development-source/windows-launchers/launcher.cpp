@@ -32,20 +32,20 @@ static BOOL WINAPI controlEvent(DWORD event) {
     return event == CTRL_C_EVENT || event == CTRL_BREAK_EVENT;
 }
 #else
-static bool updateHandedOff(const std::wstring& gameData) {
+// Updates are offered in the main menu. Before the game starts, undo one that a crash
+// or power cut interrupted. The updater keeps this file until every change is complete.
+static void repairInterruptedUpdate(const std::wstring& gameData) {
+    if (GetFileAttributesW((gameData + L"\\SaberTrials\\.update\\journal.json").c_str()) == INVALID_FILE_ATTRIBUTES) return;
     const auto updater = gameData + L"\\SaberTrials\\client\\SaberTrialsUpdate.exe";
     std::wstring command = L"\"" + updater + L"\" " + std::to_wstring(GetCurrentProcessId());
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION worker{};
     if (!CreateProcessW(updater.c_str(), command.data(), nullptr, nullptr, FALSE, 0,
-                        nullptr, gameData.c_str(), &startup, &worker)) return false;
+                        nullptr, gameData.c_str(), &startup, &worker)) return;
     CloseHandle(worker.hThread);
     WaitForSingleObject(worker.hProcess, INFINITE);
-    DWORD status = 0;
-    GetExitCodeProcess(worker.hProcess, &status);
     CloseHandle(worker.hProcess);
-    return status == 42;
 }
 #endif
 
@@ -56,15 +56,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR arguments, int) {
     path.resize(length);
     const auto gameData = path.substr(0, path.find_last_of(L"\\/"));
     const auto payload = gameData + program;
+#ifndef ST_HOST_LAUNCHER
+    repairInterruptedUpdate(gameData);
+#endif
     if (GetFileAttributesW((gameData + L"\\base\\assets0.pk3").c_str()) == INVALID_FILE_ATTRIBUTES)
         return fail(L"Extract the beta ZIP into Jedi Academy's GameData folder, beside the base folder.");
     if (GetFileAttributesW(payload.c_str()) == INVALID_FILE_ATTRIBUTES)
         return fail(L"Extract the complete beta ZIP into GameData. The installation is missing:\n" + payload);
-
-#ifndef ST_HOST_LAUNCHER
-    // Command-line launches are also used by unattended tools and local servers.
-    if ((!arguments || !*arguments) && updateHandedOff(gameData)) return 0;
-#endif
 
     std::wstring command = L"\"" + payload + L"\" +set fs_basepath \"" + gameData + L"\"";
 #ifndef ST_HOST_LAUNCHER
