@@ -30,7 +30,7 @@ void R_STRegisterFixtureLighting() {
     ambientFill.bind("r_stAmbientFill","st_setupAmbientFillPreview",".025",0,.2f,qfalse,"Minimum ambient fill for world-lit characters");
     emissionPower.bind("r_stEmissionLight","st_setupEmissionLightPreview","1",0,2,qfalse,"Brightness of light cast by emissive map fixtures");
 #ifndef ST_FIXTURE_REND2
-    rayBounce.bind("r_stRayBounce","st_setupRayBouncePreview","1",0,1,qtrue,"Ray-traced diffuse interreflection");
+    rayBounce.bind("r_stRayBounce","st_setupRayBouncePreview","0",0,1,qtrue,"Ray-traced diffuse interreflection");
     ri.Cvar_Get("r_stRayHardware","1",CVAR_ARCHIVE,"Use hardware ray queries on a compatible Vulkan device");
     ri.Cvar_Get("r_stRayVerify","0",CVAR_TEMP,"Compare hardware ray hit distances with CPU geometry during development");
     shadowDistance.bind("r_stShadowDistance","st_setupShadowDistancePreview","1536",768,3072,qfalse,"Range of detailed sun shadows in world units");

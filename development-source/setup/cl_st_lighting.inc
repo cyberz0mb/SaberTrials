@@ -23,6 +23,12 @@ static void initialize() {
     mode=Cvar_Get("st_lightingMode","1",CVAR_ARCHIVE,"Automatic lighting and shadows, or manual control.");
     Cvar_CheckRange(mode,0,1,qtrue);
     if (existing) Cvar_SetSafe(mode->name,"0");
+    // Ray-traced bounce used to be on by default, and profiles saved that. Turn it off
+    // once; after that the player's own choice stays, in Auto and in Manual.
+    if (!SS_Cvar("st_rayBounceOptIn")) {
+        Cvar_Get("st_rayBounceOptIn","1",CVAR_ARCHIVE,"Ray-traced bounce is the player's own choice.");
+        if (SS_Cvar("r_stRayBounce")) Cvar_SetSafe("r_stRayBounce","0");
+    }
 }
 
 static int hardwareTier(int width,int height) {
