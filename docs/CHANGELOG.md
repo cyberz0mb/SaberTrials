@@ -2,6 +2,7 @@
 
 ## Version 2.0 (in development)
 
+- Added **Custom files on pure servers** under **Setup → Network → Connection**. It turns `cl_pureBaseBypass` on or off, and a change applies the next time you connect. [Details](Client-Compatibility.md#replacement-files-on-pure-servers)
 - Added **Motion blur** for Vulkan, under **Setup → Graphics → Display**. It is off until you turn it on. Fast movement blurs while the HUD and lightsaber blades stay sharp. It runs in your own game, so it works whatever mod the server runs. Based on DevoJK's motion blur by Devoted. [Renderer guide](Vulkan-Renderer.md#motion-blur)
 - **Ray-traced bounce** now runs on every map instead of only Tatooine, and no longer stops the game for seconds when it starts. It is off by default. Profiles that had it saved as on are switched off once. [Renderer guide](Vulkan-Renderer.md#ray-traced-bounce)
 
