@@ -113,11 +113,9 @@ static void navigation() {
     if(!Q_stricmp(scui.menu,"controlsMenu")){
         const char *links[]={"Play","Profile","Controls","Setup"};
         for(int i=0;i<4;++i){
-            const float x=211+i*67;
-            const bool focus=focused(x,17,64,26,1800+i);
-            SCUI_Label(x+4,23,60,.67f,links[i],focus||i==2?scuCyan:scuText);
-            if(i!=2)SCUI_Hit(x,17,64,26,1800+i,i,0);
-            else RUI_Control(x,42,62,2,"tab",true,false);
+            const rectDef_t r=shell::place(i);
+            shell::link(r.x,r.y,r.w,r.h,links[i],i==2,i!=2&&focused(r.x,r.y,r.w,r.h,1800+i),.67f);
+            if(i!=2)SCUI_Hit(r.x,r.y,r.w,r.h,1800+i,i,0);
         }
     }
     SCUI_Text(24,72,1.18f,"Controls",scuText);
@@ -352,11 +350,14 @@ static void draw() {
         scui.tab==4&&scui.cat==99?"Select a button to choose its action.":
         "Select a value to change it.";
     SCUI_Fit(24,418,590,.52f,tip,scui.dirty&&scui.status[0]?scuGold:scuMuted);
-    button(22,441,57,23,"Back",1300,Style::link);
+    {
+        const rectDef_t r={24,446,62,24};
+        shell::button(r,"Back",focused(r.x,r.y,r.w,r.h,1300));SCUI_Hit(r.x,r.y,r.w,r.h,1300,0,0);
+    }
     if(scui.dirty || (scui.field==11 && strcmp(scui.edit,numberOriginal))){
-        SCUI_Text(86,447,.55f,"Unsaved changes",scuGold);
-        button(383,441,107,23,"Cancel changes",1301,Style::link);
-        button(499,441,117,23,"Apply changes",1302,Style::action,true);
+        SCUI_Text(98,451,.55f,"Unsaved changes",scuGold);
+        button(383,446,107,24,"Cancel changes",1301,Style::link);
+        button(499,446,117,24,"Apply changes",1302,Style::action,true);
     }
     if(scui.modal!=dialog||bool(scui.capture)!=wasCapturing){
         if(!dialog&&!wasCapturing)opener=scui.focus;

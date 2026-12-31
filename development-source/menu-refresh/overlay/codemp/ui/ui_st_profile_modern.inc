@@ -1,7 +1,7 @@
 // Character select, cosmetics and emotes in the refreshed look: a quiet panel
 // of choices on the left and the fighter filling the rest of the screen.
 namespace wardrobe {
-static const float left=24, wide=286, stageX=306, stageW=236, infoX=506, infoR=616;
+static const float left=24, wide=226, stageX=254, stageW=372, infoX=506, infoR=616;
 static int lastId;
 
 static bool target(float x,float y,float w,float h,int id,int arg=0) {
@@ -35,8 +35,8 @@ static void chip(float x,float y,float w,float h,const char *text,int id,bool on
     RUI_ButtonLabel(x,y,w,h,.56f,text,color,ITEM_ALIGN_CENTER,2);
 }
 static void stage(const char *model,float x=stageX,float w=stageW) {
-    refresh::image("hologram",x-10,40,w+20,400,refresh::cyan,.20f);
-    ST_ProfileStageOpen(x,34,w,404,model);
+    refresh::image("hologram",x+20,26,w-40,424,refresh::cyan,.20f);
+    ST_ProfileStageOpen(x,20,w,424,model);
 }
 static void right(float y,float scale,const std::string &text,const float *color,bool plain=true) {
     const char *shown=plain?text.c_str():STML_Translate(text.c_str());
@@ -49,7 +49,7 @@ static void search() {
     const bool on=spui.field==100, lit=target(x,y,w,h,100);
     refresh::field(x,y,w,h,refresh::ease(refresh::key(x,y,42),lit||on));
     const std::string &value=on?spui.edit:spui.filter.search;
-    if (value.empty() && !on) RUI_Text(x+9,y+5.5f,.66f,"Search characters or outfits",refresh::muted);
+    if (value.empty() && !on) RUI_Text(x+9,y+5.5f,.66f,"Search characters",refresh::muted);
     else { STML_Raw raw; SCUI_Label(x+9,y+5.5f,w-18,.66f,value.c_str(),refresh::text); }
     if (on && ((uiInfo.uiDC.realTime/400)&1)) {
         const float caret=x+9+RUI_Width(spui.edit.substr(0,spui.caret).c_str(),.66f);
@@ -65,15 +65,8 @@ static void search() {
     RUI_ButtonLabel(x+w+36,y,26,h,.58f,spui.filter.reverse?"Z-A":"A-Z",hot?refresh::text:refresh::muted,ITEM_ALIGN_CENTER,1);
 }
 static void categories() {
-    float width[6], total=0;
-    for (int i=0;i<6;++i) { width[i]=RUI_Width(spThemeNames[i],.56f)+9; total+=width[i]; }
-    const float spare=(wide-5*4-total)/6;
-    float x=left;
-    for (int i=0;i<6;++i) {
-        const float w=width[i]+std::max(0.f,spare);
-        chip(x,144,w,20,spThemeNames[i],130+i,(spui.filter.themes&spThemeBits[i])!=0);
-        x+=w+4;
-    }
+    const float w=(wide-2*4)/3;
+    for (int i=0;i<6;++i) chip(left+i%3*(w+4),143+i/3*22,w,19,spThemeNames[i],130+i,(spui.filter.themes&spThemeBits[i])!=0);
 }
 static const std::string &portrait(const sp::Model &model,int variant) {
     const auto &first=model.skins[variant];
@@ -119,7 +112,7 @@ static void tile(int row,float x,float y,float w,float h,float in) {
 }
 static void grid() {
     const float gap=5;
-    spui.columns=4; spui.visibleRows=3; spui.gridX=left; spui.gridW=wide; spui.gridY=190; spui.rowH=80; spui.gridH=240;
+    spui.columns=3; spui.visibleRows=3; spui.gridX=left; spui.gridW=wide; spui.gridY=208; spui.rowH=77; spui.gridH=231;
     const int count=int(spui.rows.size()), total=(count+spui.columns-1)/spui.columns, over=std::max(0,total-spui.visibleRows);
     spui.scroll=std::max(0,std::min(over,spui.scroll));
     static std::vector<int> shown; static int changed=-1000, seen=-1000;
@@ -127,21 +120,21 @@ static void grid() {
     if (shown!=spui.rows || time-seen>400 || time<seen) { shown=spui.rows; changed=time; }
     seen=time;
     const std::string text=STML_FormatNumbers(count==1?"%d character":"%d characters",{count});
-    RUI_Text(left+1,170,.58f,text.c_str(),refresh::muted);
+    RUI_Text(left+1,190,.58f,text.c_str(),refresh::muted);
     const bool filtered=!spui.filter.search.empty() || spui.filter.themes || spui.filter.favorites;
     if (filtered) {
         const float w=RUI_Width("Clear filters",.58f)+8;
-        const bool lit=target(left+wide-10-w,167,w,18,121);
-        RUI_Text(left+wide-6-w,170,.58f,"Clear filters",lit?refresh::text:refresh::cyan);
+        const bool lit=target(left+wide-10-w,187,w,18,121);
+        RUI_Text(left+wide-6-w,190,.58f,"Clear filters",lit?refresh::text:refresh::cyan);
     }
     if (!count) {
-        RUI_Text(left+1,204,.74f,"Nothing matches here.",refresh::text);
+        RUI_Text(left+1,222,.74f,"Nothing matches here.",refresh::text);
         // The search may well be right and only the shelf wrong.
         sp::Filter other=spui.filter; other.collection=3-other.collection;
         const int there=int(spui.catalog.rows(other).size());
         if (there) {
             const std::string more=STML_FormatNumbers(other.collection==1?"%d found in Base":"%d found in DLC",{there});
-            button(left,226,RUI_Width(more.c_str(),.66f)+30,24,more.c_str(),110+other.collection);
+            button(left,244,RUI_Width(more.c_str(),.66f)+30,24,more.c_str(),110+other.collection);
         }
     }
     const float cell=(wide-10-gap*(spui.columns-1))/spui.columns, high=spui.rowH-gap;
@@ -254,11 +247,11 @@ static void appearance() {
     search(); categories(); grid(); about();
     if (spui.wide && UI_TrueJediEnabled()) button(infoX,232,infoR-infoX,23,uiJediNonJedi==FORCE_NONJEDI?"Role: Non-Jedi":"Role: Jedi",516);
     if (profileStage::camera.controlsOpen) {
-        shell::card(308,374,188,60,.86f);
-        slider(316,381,172,profileStage::Orbit); slider(316,398,172,profileStage::Zoom);
-        const bool lit=target(316,414,172,14,profileStage::Auto);
-        RUI_Text(316,416,.52f,"Auto rotate",lit?refresh::text:refresh::muted);
-        shell::toggle(463,418,profileStage::camera.turning,lit,24,8);
+        shell::card(262,374,188,60,.86f);
+        slider(270,381,172,profileStage::Orbit); slider(270,398,172,profileStage::Zoom);
+        const bool lit=target(270,414,172,14,profileStage::Auto);
+        RUI_Text(270,416,.52f,"Auto rotate",lit?refresh::text:refresh::muted);
+        shell::toggle(417,418,profileStage::camera.turning,lit,24,8);
     }
     float at=24;
     at+=foot(at,"Back",500)+8;

@@ -1521,6 +1521,8 @@ void UI_LoadMenus(const char *menuFile, qboolean reset) {
     ST_AddClassicInterface();
     playMenu::bindReturns();
     ST_AddPauseBrowserButton();
+    extern void ST_AddPanelReturns(bool);
+    if (!themeClassic) ST_AddPanelReturns(uiInfo.inGameLoad);
     ST_MusicLoad();
     ST_LayoutPauseActions();
 }
@@ -5996,7 +5998,6 @@ void UI_UpdateSiegeStatusIcons( void ) {
 #include "ui_sabertrials_menu.inc"
 
 #include "ui_st_controls.inc"
-#include "ui_st_shell.inc"
 #include "ui_st_profile.inc"
 #include "ui_st_main.inc"
 #include "ui_identity.inc"
@@ -8441,7 +8442,13 @@ static const char *UI_FeederItemText(float feederID, int index, int column,
 		}
 	} else if (feederID == FEEDER_MAPS || feederID == FEEDER_ALLMAPS) {
 		int actual;
-		return UI_SelectedMap(index, &actual);
+		const char *name = UI_SelectedMap(index, &actual);
+		if (themeClassic || !name || !strchr(name, '^')) return name;
+		// Some maps color their own names too dark to read on these pages.
+		static char plain[MAX_QPATH];
+		Q_strncpyz(plain, name, sizeof(plain));
+		Q_StripColor(plain);
+		return plain;
 	} else if (feederID == FEEDER_SERVERS) {
 		if (index >= 0 && index < uiInfo.serverStatus.numDisplayServers) {
 			int ping, game;

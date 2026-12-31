@@ -19,6 +19,17 @@ static bool LUI_Full(const menuDef_t* m){
  return m->fullScreen||(m->window.rect.w>=630&&m->window.rect.h>=470&&!(m->window.flags&WINDOW_POPUP));}
 static bool LUI_OwnsScreen(const menuDef_t* m){return !LUI_Menu(m)||LUI_Rail(m)||LUI_Full(m);}
 static bool LUI_MainModal(const menuDef_t* m){return LUI_Name(m->window.name,"st_main_account")||LUI_Name(m->window.name,"st_main_exit");}
+static bool LUI_BesidePause(const char* n){
+ for(const char* name:{"ingame_join","st_join_choices","ingame_addbot","ingame_vote","st_pause_vote","st_pause_about","st_pause_tools",
+  "st_pause_exit","st_pause_respawn","st_pause_disconnect","st_pause_quit"})if(LUI_Name(n,name))return true;
+ return false;
+}
+// The pause list stays in view, dimmed, while one of its panels is open next to it.
+menuDef_t* ST_PauseBeneath(){
+ if(themeClassic||!lui.top||!RUI_Connected()||!LUI_BesidePause(lui.top->window.name))return NULL;
+ menuDef_t* pause=Menus_FindByName("ingame");
+ return pause&&pause!=lui.top&&(pause->window.flags&WINDOW_VISIBLE)?pause:NULL;
+}
 static void LUI_BeginFrame(menuDef_t* forced=NULL){
  if(ST_ClassicLayout()){lui.top=NULL;lui.item=NULL;return;}
  lui.top=forced?forced:Menu_GetFocused();lui.item=NULL;lui.connected=RUI_Connected();lui.bypass=false;
@@ -28,7 +39,7 @@ static void LUI_BeginFrame(menuDef_t* forced=NULL){
  lui.focusArt[2]=trap->R_RegisterShaderNoMip("ui/assets/sabertrials/profile_name_glow");
  if(!themeClassic){
   const menuDef_t* pause=Menus_FindByName("ingame");
-  const bool besidePause=lui.connected&&!LUI_Full(lui.top)&&pause&&(pause->window.flags&WINDOW_VISIBLE)&&!ST_PausePanel(lui.top);
+  const bool besidePause=ST_PauseBeneath()||lui.connected&&!LUI_Full(lui.top)&&pause&&(pause->window.flags&WINDOW_VISIBLE)&&!ST_PausePanel(lui.top);
   if(LUI_Name(lui.top->window.name,"ingame")||besidePause){
    refresh::fill(0,0,640,480,refresh::ink,.50f);
    refresh::image("shade_left",0,0,360,480,refresh::ink,.92f);
@@ -50,6 +61,7 @@ static qboolean LUI_IsFullscreen(){
  return RUI_IsFullscreen();
 }
 qboolean ST_LegacyShouldPaint(menuDef_t* m){
+ if(const menuDef_t* pause=ST_PauseBeneath())return m==pause||m==lui.top?qtrue:qfalse;
  if(!LUI_Menu(lui.top)||m==lui.top||(lui.top->window.flags&WINDOW_POPUP))return qtrue;
  // The focused full page owns the canvas; legacy full pages sometimes leave
  // their parent visible. Keep underlying layers for actual popups.
@@ -101,6 +113,7 @@ qboolean ST_LegacyMenuBegin(menuDef_t* m){
 void ST_LegacyMenuEnd(menuDef_t* m){
  if(!lui.top||!LUI_Menu(m))return;
  if(!themeClassic)LUI_EndMenu(m);
+ if(m==ST_PauseBeneath())refresh::fill(0,0,640,480,refresh::ink,.50f);
 #ifdef ST_CONTROLS_QA
  if(m==lui.top)Q_strncpyz(luiLastTheme,m->window.name,sizeof(luiLastTheme));
 #endif

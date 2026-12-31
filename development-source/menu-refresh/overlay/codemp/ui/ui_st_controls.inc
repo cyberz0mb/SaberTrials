@@ -11,6 +11,7 @@ static const char* scuCats[]={"All","Movement","Combat","Weapons","Force","Commu
 static stcReply_t SCUI_Call(int op,int a,int b,int c,const char* name,const char* text){stcRequest_t q;stcReply_t r;memset(&q,0,sizeof(q));memset(&r,0,sizeof(r));q.op=op;q.a=a;q.b=b;q.c=c;if(name)Q_strncpyz(q.name,name,sizeof(q.name));if(text)Q_strncpyz(q.text,text,sizeof(q.text));trap->Controls(&q,&r);scui.dirty=r.dirty;return r;}
 static void SCUI_Status(stcReply_t r){Q_strncpyz(scui.status,r.text,sizeof(scui.status));}
 #include "ui_st_rich.inc"
+#include "ui_st_shell.inc"
 static void SCUI_Text(float x,float y,float scale,const char* text,const float* color){RUI_Text(x,y,scale,text,color);}
 static void SCUI_Fit(float x,float y,float w,float scale,const char* text,const float* color){char s[512];text=STML_Translate(text);if(STML_UTF8(text)){const float pixels=RUI_Width(text,scale);if(pixels>w&&pixels>0)scale*=w/pixels;SCUI_Text(x,y,scale,text,color);return;}Q_strncpyz(s,text,sizeof(s));if(RUI_Width(s,scale)>w){size_t n=strlen(s);while(n>3&&RUI_Width(s,scale)>w){--n;s[n-3]='.';s[n-2]='.';s[n-1]='.';s[n]=0;}}SCUI_Text(x,y,scale,s,color);}
 static void SCUI_Label(float x,float y,float w,float scale,const char* text,const float* color){float width=RUI_Width(text,scale);if(width>w&&width>0)scale*=w/width;SCUI_Text(x,y,scale,text,color);}

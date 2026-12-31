@@ -97,23 +97,24 @@ static void host(menuDef_t *m) {
         else if (n && !Q_stricmpn(n,"tffaSlot",8)) {
             const int slot=atoi(n+8)-1;LUI_Place(i,266+slot/8*88.f,114+slot%8*22.f,86,21);
         } else if (ST_SelectionSlot(i)) { LUI_Place(i,r.x<400?266:445,114+(r.y-55)*1.1f,171,21);i->textscale=.66f; }
-        else if (r.y>=50 && r.y<243 && r.x<20) LUI_Place(i,24,r.y>=210?266:114+(r.y-55)*.965f,230,i->window.flags&WINDOW_DECORATION?17:19);
+        else if (r.y>=50 && r.y<243 && r.x<20) LUI_Place(i,24,r.y>=210?268:114+(r.y-55)*.93f,230,i->window.flags&WINDOW_DECORATION?17:19);
     }
 }
 static void browser(menuDef_t *m) {
     put(m,"server_search",24,88,322,22);put(m,"clear_server_search",350,88,50,22);
     put(m,"getnewlist_button",432,88,72,22);put(m,"direct_connect",508,88,108,22);
-    for (const char *n:{"netsource","netfilter","gametypefilter"}) if (auto *i=Menu_FindItemByName(m,n)) LUI_Place(i,250,home(i).y-7,176,17);
-    for (const char *n:{"viewEmpty","viewFull","datarate"}) if (auto *i=Menu_FindItemByName(m,n)) LUI_Place(i,440,home(i).y-7,176,17);
+    for (const char *n:{"netsource","netfilter","gametypefilter"}) if (auto *i=Menu_FindItemByName(m,n)) LUI_Place(i,250,14+(home(i).y-29)*1.3f,180,20);
+    for (const char *n:{"viewEmpty","viewFull","datarate"}) if (auto *i=Menu_FindItemByName(m,n)) LUI_Place(i,440,14+(home(i).y-29)*1.3f,176,20);
     for (const char *n:{"region_column","server","map","Players","Type","Ping","serverlist"}) if (auto *i=Menu_FindItemByName(m,n)) {
         const auto r=home(i);LUI_Place(i,r.x+12,r.y+2,r.w,r.h);
     }
     put(m,"refreshdate",24,382,592,16);
     const char *actions[][2]={{"passwordText",0},{"createFavoriteText",0},{"addFavorite","delfavorite"},{"serverinfoText",0},{"findplayerText",0}};
-    for (int k=0;k<5;++k) for (const char *n:actions[k]) if (n) put(m,n,24+k*119.f,402,116,24);
+    for (int k=0;k<5;++k) for (const char *n:actions[k]) if (n) put(m,n,24+k*120.f,403,112,24);
 }
 static void force(menuDef_t *m) {
     whole(m);
+    put(m,"back",24,446,62,24);
     for (int k=0;k<m->itemCount;++k) {
         auto *i=m->items[k];const auto r=home(i);const char *n=i->window.name;
         const auto left=[&](float y,float h){LUI_Place(i,24,y,212,h);say(i,ITEM_ALIGN_LEFT,3,2,.72f);};
@@ -181,6 +182,39 @@ static void photo(menuDef_t *m) {
     put(m,"start",42,366,128,24);put(m,"capture",180,366,128,24);
     put(m,"exit",42,398,128,24);put(m,"back",180,398,128,24);
 }
+// Panels over a match share one place beside the pause list, with the title
+// at the top left and the way back at the bottom left.
+static void panel(menuDef_t *m,const rectDef_t &r) {
+    m->window.rect=r;
+    for (int k=0;k<m->itemCount;++k) { const auto h=home(m->items[k]);LUI_Place(m->items[k],r.x+h.x,r.y+h.y,h.w,h.h); }
+    put(m,"back",r.x+16,r.y+r.h-40,66,26);
+}
+static const rectDef_t beside={236,62,380,275};
+static void join(menuDef_t *m) {
+    int rows=0;
+    const bool teams=trap->Cvar_VariableValue("ui_stJoinCanChoose")!=0;
+    panel(m,{236,62,380,teams?192.f:162.f});
+    for (const char *n:{"choose","auto","spectate"}) if (teams || Q_stricmp(n,"choose")) put(m,n,250,104+rows++*30.f,352,29);
+    put(m,"title",250,77,340,22);
+}
+static void joinTeam(menuDef_t *m) {
+    panel(m,beside);
+    for (int i=0;i<8;++i) put(m,"team%d",i,0,250,102+i*24.f,352,24);
+}
+static void bot(menuDef_t *m) {
+    panel(m,beside);
+    int row=0;
+    for (int k=0;k<m->itemCount;++k) if (LUI_Name(m->items[k]->window.name,"gametypefield")) LUI_Place(m->items[k],250,112+row++*30.f,352,26);
+    put(m,"ok",502,297,98,26);
+}
+static void castVote(menuDef_t *m) {
+    panel(m,beside);
+    put(m,"yes",250,112,352,30);put(m,"no",250,142,352,30);
+}
+static void callVote(menuDef_t *m) {
+    panel(m,{24,62,592,335});
+    for (int k=0;k<m->itemCount;++k) if (LUI_Name(m->items[k]->window.name,"title")) LUI_Place(m->items[k],44,75,530,22),say(m->items[k],ITEM_ALIGN_LEFT,0,2,1.f);
+}
 static void arrange(menuDef_t *m) {
     const char *n=m->window.name;
     if (editor(m)) character(m);
@@ -197,12 +231,25 @@ static void arrange(menuDef_t *m) {
     else if (LUI_Name(n,"quitMenu")) { put(m,"quitgame_cancel",208,252,107,28);put(m,"quitgame_yes",325,252,107,28); }
     else if (LUI_Name(n,"videowarningMenu")) { put(m,"vidwarn_no",208,252,107,28);put(m,"vidwarn_yes",325,252,107,28); }
     else if (LUI_Name(n,"demo")) { put(m,"demolist",24,88,592,344);put(m,"begin",480,446,136,24); }
-    else if (LUI_Name(n,"ingame_addbot")) put(m,"ok",m->window.rect.x+14,m->window.rect.y+152,130,26);
+    else if (LUI_Name(n,"ingame_addbot")) bot(m);
+    else if (LUI_Name(n,"ingame_join")) join(m);
+    else if (LUI_Name(n,"st_join_choices")) joinTeam(m);
+    else if (LUI_Name(n,"ingame_vote")) castVote(m);
+    else if (LUI_Name(n,"ingame_callvote")) callVote(m);
+    else if (LUI_Name(n,"ingame_about")) panel(m,{24,62,592,335});
+    else if (n && !Q_stricmpn(n,"st_pause_",9) && Menu_FindItemByName(m,"panel")) if (const auto *back=Menu_FindItemByName(m,"back")) {
+        const auto &r=m->window.rect;
+        if (r.h<470) put(m,"back",r.x+16,r.y+r.h-40,66,26); else put(m,"back",home(back).x+2,home(back).y,66,26);
+    }
 }
 // Old boxes, rules and captions that a refreshed page draws itself or no longer needs.
 static bool hidden(const itemDef_t *i,const menuDef_t *m) {
     const char *n=i->window.name;
     if (LUI_Name(m->window.name,"videowarningMenu") && !i->action) return true;
+    if (LUI_Name(n,"st_editor_hint") && LUI_AnyName(m->window.name,{"ingame_addbot","ingame_vote"})) return true;
+    if (n && !Q_stricmpn(m->window.name,"st_pause_",9) && LUI_Name(n,"panel")) { const auto &r=i->window.rect;shell::dialog(r.x,r.y,r.w,r.h);return true; }
+    // Beside an open panel only the main column of the pause list stays.
+    if (m!=lui.top && LUI_Name(m->window.name,"ingame") && LUI_AnyName(n,{"st_music","rcon_admin","tournament","pugqueue"})) return true;
     if (!n || !(i->window.flags&WINDOW_DECORATION)) return false;
     if (!Q_stricmpn(n,"st_editor_",10) && !i->text) return true;
     if (LUI_AnyName(n,{"setup_background","character_box","move_titles_box","move_titles_outline","moveslist_title_box","warn_background","frame_pic","background_pic"})) return true;

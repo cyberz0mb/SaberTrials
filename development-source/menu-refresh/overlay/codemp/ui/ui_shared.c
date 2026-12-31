@@ -6929,7 +6929,8 @@ void Menu_Paint(menuDef_t *menu, qboolean forcePaint) {
 
 #ifdef UI_BUILD
  const menuDef_t *focusedPanel = Menu_GetFocused();
- if (menu != focusedPanel && ST_PausePanel(focusedPanel)) return;
+ extern menuDef_t *ST_PauseBeneath();
+ if (menu != focusedPanel && ST_PausePanel(focusedPanel) && menu != ST_PauseBeneath()) return;
  if(!ST_LegacyShouldPaint(menu))return;
  ST_LayoutStaffPicker(menu);
  if(!ST_LegacyMenuBegin(menu)) {
@@ -9613,6 +9614,14 @@ void Menu_PaintAll() {
 		captureFunc(captureData);
 	}
 
+#ifdef UI_BUILD
+	extern menuDef_t *ST_PauseBeneath();
+	if (menuDef_t *pause = ST_PauseBeneath()) {
+		// Files load in any order; the open panel always goes on top.
+		Menu_Paint(pause, qfalse);
+		if (menuDef_t *panel = Menu_GetFocused()) Menu_Paint(panel, qfalse);
+	} else
+#endif
 	for (i = 0; i < Menu_Count(); i++) {
 		Menu_Paint(&Menus[i], qfalse);
 	}

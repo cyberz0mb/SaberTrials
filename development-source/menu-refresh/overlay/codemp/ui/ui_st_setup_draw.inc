@@ -63,7 +63,9 @@ static void SSUI_Draw(){
  if(!ssui.active||Q_stricmp(ssui.menu,Menu_GetFocused()->window.name))SSUI_Start();
  if(display.b)ssui.modal=6;else if(ssui.modal==6)ssui.modal=0;
  scui.hitsCount=0;scui.focus=ssui.focus;ssui.scrollbar.visible=false;RUI_Shell();
- if(!SSUI_Ingame()){const char* nav[]={"Play","Profile","Controls","Setup"};for(int i=0;i<4;++i){float x=211+i*67;vec4_t color;bool focus=SCUI_Over(x,17,64,26)||(!scui.pointerMode&&ssui.focus==3300+i);if(themeClassic)RUI_ClassicControl(x,17,64,26,i==3||focus);MSUI_Color(color,i==3,focus);SCUI_Text(x+4,23,.67f,nav[i],color);if(i!=3)SCUI_Hit(x,17,64,26,3300+i,i,0);else RUI_Control(x,42,62,2,"tab",true,false);}}
+ if(!SSUI_Ingame()){const char* nav[]={"Play","Profile","Controls","Setup"};for(int i=0;i<4;++i){
+  if(!themeClassic){const auto r=shell::place(i);shell::link(r.x,r.y,r.w,r.h,nav[i],i==3,i!=3&&((scui.pointerMode&&SCUI_Over(r.x,r.y,r.w,r.h))||(!scui.pointerMode&&ssui.focus==3300+i)),.67f);if(i!=3)SCUI_Hit(r.x,r.y,r.w,r.h,3300+i,i,0);continue;}
+  float x=211+i*67;vec4_t color;bool focus=SCUI_Over(x,17,64,26)||(!scui.pointerMode&&ssui.focus==3300+i);if(themeClassic)RUI_ClassicControl(x,17,64,26,i==3||focus);MSUI_Color(color,i==3,focus);SCUI_Text(x+4,23,.67f,nav[i],color);if(i!=3)SCUI_Hit(x,17,64,26,3300+i,i,0);else RUI_Control(x,42,62,2,"tab",true,false);}}
  SCUI_Text(25,71,1.12f,ssui.manager?"Saved Configs":"Setup",scuText);
  setupNav::hint[0]=0;
  if(!ssui.manager){

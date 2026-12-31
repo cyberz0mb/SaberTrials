@@ -13,6 +13,9 @@ static void ST_LayoutPauseActions() {
     const float right = themeClassic ? menu->window.rect.w - first.x - width : first.x + width + 18;
     const char *const primary[] = {"about", "join", "player", "vote", "controls", "setup", "photo",
                                    "respawn", "find_server", "exit", "resume", "account_link", "server_menu"};
+    // Resume leads and leaving comes last, as in most games of today.
+    const char *const modern[] = {"resume", "join", "player", "vote", "controls", "setup", "photo",
+                                  "respawn", "find_server", "about", "account_link", "server_menu", "exit"};
     const char *const secondary[] = {"st_music", "rcon_admin", "tournament", "pugqueue"};
     auto placeColumn = [&](const auto &names, float x) {
         int row = 0;
@@ -31,7 +34,7 @@ static void ST_LayoutPauseActions() {
             std::rotate(position, position + 1, end);
         }
     };
-    placeColumn(primary, first.x);
+    placeColumn(themeClassic ? primary : modern, first.x);
     placeColumn(secondary, right);
     Menu_PostParse(menu);
 }

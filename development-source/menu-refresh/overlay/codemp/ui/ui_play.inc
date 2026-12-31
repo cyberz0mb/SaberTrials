@@ -69,21 +69,22 @@ static void refreshMatchMenus(menuDef_t *m){
 }
 // Two rows of large choices. The first is the one most players want.
 static void modern(menuDef_t *m){
-    static const char *const about[]={"Browse live matches and join one","Find a fair match for you",
-        "Set the map, rules and bots","Practice against bots offline","Climb the duel and team ladders",
-        "Enter a bracket with friends","Watch your saved matches","How modes, powers and moves work"};
+    static const char *const about[]={"Browse and join a match","Find a fair match for you",
+        "Set the map, rules and bots","Practice against bots offline","Climb the ladders",
+        "Enter a bracket with friends","Watch your saved matches","Modes, powers and moves"};
     static int opened=-1000,painted=-1000;const int time=refresh::now();
     if(time<painted||time-painted>250)opened=time;painted=time;
     shell::page("Play");
     const float w=139.f,gap=12.f;
     for(int i=0;i<(int)ARRAY_LEN(entries);++i){
         const auto &e=entries[i];auto *item=Menu_FindItemByName(m,e.id);
+        const char *icon=i==3?"player":e.icon;
         const bool back=!*e.icon,focus=(item->window.flags&WINDOW_HASFOCUS)!=0;
         const rectDef_t r=back?rectDef_t{24,446,96,24}:rectDef_t{24+i%4*(w+gap),i<4?92.f:264.f,w,160};
         item->window.rect=item->window.rectClient=r;
         if(back){shell::button(r,e.title,focus);continue;}
         const float in=refresh::arrive(opened,i,260,30);if(in<=0)continue;
-        shell::tile(r.x,r.y+10*(1-in),r.w,r.h,e.title,about[i],e.icon,focus,i?refresh::cyan:refresh::gold);
+        shell::tile(r.x,r.y+10*(1-in),r.w,r.h,e.title,about[i],icon,focus,i?refresh::cyan:refresh::gold);
     }
 }
 static bool paint(){

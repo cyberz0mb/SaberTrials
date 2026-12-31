@@ -302,7 +302,9 @@ static void draw(float x,float y,float w,float h,const char *overrideModel,bool 
     // character materials, skin dyes and the UI outside the aperture alone.
     // The center of this additive mask multiplies the image by about 1 + gain.
     const bool perPixel=trap->Cvar_VariableValue("r_dlightMode")==2;
-    const float gain=camera.rend2 ? .10f : camera.vanilla ? .20f : perPixel ? .04f : .10f;
+    float gain=camera.rend2 ? .10f : camera.vanilla ? .20f : perPixel ? .04f : .10f;
+    // Without a level loaded the renderers light a figure less.
+    if(!themeClassic && !RUI_Connected())gain+=.14f;
     const vec4_t exposure={gain,gain,gain,1};
     if(art.exposure){trap->R_SetColor(exposure);UI_DrawHandlePic(x,y,w,h,art.exposure);trap->R_SetColor(nullptr);}
     if(trap->Cvar_VariableValue("developer") && trap->Cvar_VariableValue("ui_stStageSample")) {
@@ -357,7 +359,7 @@ static bool click(int id) {
 static bool key(int key,qboolean down){
     if(!down && key==A_MOUSE1){camera.drag=0;camera.held=false;}
     if(down && !themeClassic && !spui.modal && !spName.active && spui.mouse && !outfits.open &&
-       SPUI_Over(312,40,310,400) && (key==A_MOUSE1 || key==A_MWHEELUP || key==A_MWHEELDOWN)) {
+       SPUI_Over(256,40,366,400) && (key==A_MOUSE1 || key==A_MWHEELUP || key==A_MWHEELDOWN)) {
         bool free=true;
         for(const auto &hit:spui.hits)if(SPUI_Over(hit.x,hit.y,hit.w,hit.h))free=false;
         if(key!=A_MOUSE1){persist(Zoom,camera.zoom+(key==A_MWHEELUP?.05f:-.05f));return true;}

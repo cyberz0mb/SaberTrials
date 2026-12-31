@@ -417,3 +417,5 @@ static bool keyEvent(int key,qboolean down){
 }
 }
 
+
+#undef listTop

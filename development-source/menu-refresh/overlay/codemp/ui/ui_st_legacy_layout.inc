@@ -134,11 +134,12 @@ static void LUI_BeginMenu(menuDef_t* m){
   if(Q_stricmp(luiDialog.name,name)||time<luiDialog.painted||time-luiDialog.painted>250){Q_strncpyz(luiDialog.name,name,sizeof(luiDialog.name));luiDialog.opened=time;}
   luiDialog.painted=time;
   const float in=refresh::arrive(luiDialog.opened,0,210);
-  if(!lui.connected||ST_PausePanel(m))refresh::fill(0,0,640,480,refresh::ink,.46f*in);
+  if(!lui.connected||(ST_PausePanel(m)&&!ST_PauseBeneath()))refresh::fill(0,0,640,480,refresh::ink,.46f*in);
   setupPaint::place(0,9*(1-in),std::max(.02f,in));
   shell::dialog(r.x,r.y,r.w,r.h,in);
  }else shell::dialog(r.x,r.y,r.w,r.h);
  if(LUI_Name(name,"ingame_about"))LUI_AboutServer(r);
+ if(LUI_Name(name,"st_join_choices"))RUI_Text(r.x+20,r.y+15,1.f,"Choose a team",refresh::text);
  if(LUI_Name(name,"ingame_playerforce"))for(int j=0;j<m->itemCount;++j){
   const auto* i=m->items[j];if(i->window.ownerDraw!=UI_FORCE_RANK_LEVITATION||i->text)continue;
   for(int rank=1;rank<=3;++rank){char label[2]={char('0'+rank),0};const float cx=i->window.rect.x+i->textalignx+8+(rank-1)*20;RUI_Text(cx-RUI_Width(label,.64f)/2,r.y+112,.64f,label,ruCyan);}
@@ -153,6 +154,7 @@ static bool LUI_RowItem(const itemDef_t* i,const menuDef_t* m){
  if(LUI_EndWith(group,"_submenu")||LUI_Name(group,"grpbutton")||LUI_Name(group,"grpTabs")||(name&&!Q_stricmpn(name,"typebut_",8)))return true;
  if(LUI_Name(m->window.name,"ingame_callvote"))return i->window.rect.w>=250;
  if(LUI_Name(m->window.name,"rulesMenu"))return i->window.rect.y>90&&i->window.rect.y<420;
+ if(LUI_AnyName(m->window.name,{"ingame_join","st_join_choices","ingame_vote"}))return !LUI_Name(name,"back");
  if(LUI_AnyName(m->window.name,{"ingame_voicechat","st_staff_mode","st_staff_map"}))return !LUI_Name(name,"cancel");
  if(m->window.name&&!Q_stricmpn(m->window.name,"st_pause_",9))return !LUI_CenterAction(name)&&i->window.rect.w>=150;
  return false;
@@ -166,7 +168,8 @@ static bool LUI_ModernText(itemDef_t* i,menuDef_t* m,float x,float y,float scale
  if(places::section(i,m)){places::sectionText(i,text);return true;}
  if(places::selector(i)){lui.bypass=true;places::selectorText(i,text);lui.bypass=saved;return true;}
  if(LUI_Button(i)&&!i->text2){
-  const std::string caption=shell::calm(text);
+  std::string caption=shell::calm(text);
+  if(caption=="MAP")caption="Map";
   const bool focus=LUI_Focus(i),selected=LUI_Selected(i),primary=LUI_Primary(name)&&!selected;
   bool enabled=color[0]>.4f||color[1]>.4f;
   if(ST_IsPersonalFrontend()&&LUI_AnyName(name,{"photo","account_link","match_rules"}))enabled=false;
@@ -190,6 +193,7 @@ static bool LUI_ModernText(itemDef_t* i,menuDef_t* m,float x,float y,float scale
    if(LUI_CenterAction(name)||LUI_Name(text,"Cancel"))align=ITEM_ALIGN_CENTER;
    if(LUI_Full(m)&&r.y>=440)align=r.x<30?ITEM_ALIGN_LEFT:r.x+r.w>610?ITEM_ALIGN_RIGHT:ITEM_ALIGN_CENTER;
    rectDef_t box=shell::fit(r.x+1,r.y+1,r.w-2,r.h-2,caption.c_str(),size,align,LUI_Full(m)&&r.y>=440?32:24);
+   if(LUI_Name(m->window.name,"joinserver")&&r.y>390&&r.y<430)box=r;
    shell::button(box,caption.c_str(),focus,primary,selected,enabled,size);
   }
   lui.bypass=saved;
