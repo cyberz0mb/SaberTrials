@@ -79,6 +79,8 @@ def drive(game):
         assert words()[-1] == "error" and "quit" not in words()
         unchanged("damaged download")
 
+        # Only the published checksum was wrong, so that file is a good installer the updater would reuse.
+        (state / ASSET).unlink()
         (game / "cut").touch()
         play("update")
         assert words()[-1] == "error" and "quit" not in words()
@@ -183,7 +185,8 @@ class FixtureTransport : HttpMessageHandler {
                            "size": len(data), "state": "uploaded", "browser_download_url": url}]}
     (game / "feed.json").write_text(json.dumps([release]))
     code = run_private([sys.executable, __file__, "--drive", game], game, {}, timeout=400)
-    failure = folder / "failure.txt"
+    failure, steps = folder / "failure.txt", folder / "steps.txt"
+    print(steps.read_text() if steps.exists() else "", end="")
     assert code == 0, (code, folder, failure.read_text() if failure.exists() else "")
     print("Passed: no update, later, damaged download, lost connection, cancel, closed game, blocked file, installation and restart.")
 
@@ -195,6 +198,7 @@ if __name__ == "__main__":
     parser.add_argument("--work", type=Path)
     args = parser.parse_args()
     if args.drive:
+        sys.stdout = (args.drive.parent / "steps.txt").open("w")   # the private desktop has no console
         try:
             drive(args.drive)
         except Exception:

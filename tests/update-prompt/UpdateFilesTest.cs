@@ -24,7 +24,7 @@ static class UpdateFilesTest {
     }
     static string Tree() {
         return String.Join("\n", Directory.GetFiles(game, "*", SearchOption.AllDirectories)
-            .Where(f => !f.Contains(".update")).OrderBy(f => f, StringComparer.Ordinal).Select(f => f.Substring(game.Length) + "=" + File.ReadAllText(f)));
+            .Where(f => !f.Contains(".update")).OrderBy(f => f, StringComparer.Ordinal).Select(f => f.Substring(game.Length).Replace('\\', '/') + "=" + File.ReadAllText(f)));
     }
     static void Check(bool ok, string what) { if (!ok) throw new Exception("FAILED " + what + "\n" + Tree()); }
     static bool Run(int stop, Action work) {
