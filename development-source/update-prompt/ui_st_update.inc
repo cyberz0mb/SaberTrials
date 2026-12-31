@@ -160,9 +160,9 @@ static void drawProgress(){
     if(RUI_Motion()&&barShown>.01f){
         // A highlight runs along the finished part, and the leading edge glows.
         const float t=(now()%1500)/1500.f,length=54,start=w*barShown*t*1.25f-length;
-        for(int i=0;i<12;++i){
-            const float a=start+length*i/12,b=a+length/12,from=std::max(0.f,a),to=std::min(w*barShown,b);
-            fill(x+from,bar,to-from,7,modernText,.55f*(1-fabsf(i-5.5f)/6.f));
+        for(int i=0;i<48;++i){
+            const float a=start+length*i/48,b=a+length/48,from=std::max(0.f,a),to=std::min(w*barShown,b);
+            fill(x+from,bar,to-from,7,modernText,.55f*(1-fabsf(i-23.5f)/24.f));
         }
         const float beat=.75f+.25f*sinf(now()/260.f);
         glow(x+w*barShown,bar+3.5f,34*narrow(),34,UP_CYAN,.55f*beat);
@@ -192,9 +192,9 @@ static void drawButton(const Button& b,int index){
         if(on&&RUI_Motion()){
             // One slow sheen, then a rest.
             const float t=(now()%2600)/900.f;
-            if(t<1)for(int i=0;i<10;++i){
-                const float a=(b.w+40)*t-40+4*i,from=std::max(0.f,a),to=std::min(b.w,a+4);
-                fill(b.x+from,b.y,to-from,b.h,modernText,.34f*(1-fabsf(i-4.5f)/5.f));
+            if(t<1)for(int i=0;i<40;++i){
+                const float a=(b.w+40)*t-40+i,from=std::max(0.f,a),to=std::min(b.w,a+1);
+                fill(b.x+from,b.y,to-from,b.h,modernText,.34f*(1-fabsf(i-19.5f)/20.f));
             }
         }
     }else{
@@ -203,8 +203,8 @@ static void drawButton(const Button& b,int index){
     }
     if(on)fill(b.x-5*narrow(),b.y,2.4f*narrow(),b.h,b.main?UP_GOLD:UP_CYAN,e);
     const float* ink=b.main?modernInk:UP_TEXT;
-    vec4_t color={ink[0],ink[1],ink[2],alpha};
-    RUI_ButtonLabel(b.x,b.y,b.w,b.h,.86f,b.label,color);
+    // One height for every label, so that the two buttons line up whatever letters they use.
+    text(b.x+(b.w-RUI_Width(b.label,.86f))/2,RUI_CaptionY(b.y,b.h,"Later",.86f),.86f,b.label,ink);
 }
 static void panel(){
     const float t=stupdate::ease((now()-changedAt)/(float)(closing?closeTime:openTime));
@@ -263,7 +263,8 @@ static void badge(){
     const float beat=RUI_Motion()?.7f+.3f*sinf(now()/420.f):1;
     if(!themeClassic)glow(bx+14,by+bh/2,20*narrow(),20,UP_GOLD,.6f*beat);
     fill(bx+14-2.5f*narrow(),by+bh/2-2.5f,5*narrow(),5,UP_GOLD);
-    RUI_ButtonLabel(bx+24,by,bw-28,bh,.72f,("Update "+state.version+" ready").c_str(),UP_TEXT,ITEM_ALIGN_LEFT,1);
+    text(bx+bw-15,by+7,.60f,"U",UP_MUTED);
+    RUI_ButtonLabel(bx+24,by,bw-44,bh,.72f,("Update "+state.version+" ready").c_str(),UP_TEXT,ITEM_ALIGN_LEFT,1);
 }
 static void receive(){
     std::string line;
