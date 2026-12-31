@@ -100,6 +100,12 @@ def stage_reference_light(tree, backends=("rd-rend2", "rd-vulkan"), compiler=Non
             continue
 
         edit("tr_scene.cpp", "dl->additive = 0;", "dl->stSaberSpill = false;\n\tdl->additive = 0;")
+        # Only world scenes reset each light's surface list. A scene without a world,
+        # such as the head portrait, would otherwise draw a list left in the same
+        # light slot by an earlier scene, whose entity numbers are not valid here.
+        anchor = "parms.num_dlights = tr.refdef.num_dlights;"
+        edit("tr_scene.cpp", anchor, anchor + "\n\tfor (unsigned int light = 0; light < parms.num_dlights; ++light)\n"
+             "\t\tparms.dlights[light].head = parms.dlights[light].tail = NULL;")
         edit("vk_shade_geometry.cpp", "uniform->lightPos[3] = 0.0f;", "uniform->lightPos[3] = dl->stSaberSpill ? 1.f : 0.f;")
         shader = "shaders/glsl/light_frag.tmpl"
         edit(shader, "void main() {", falloff + "\n\nvoid main() {")
