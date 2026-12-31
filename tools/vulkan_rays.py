@@ -1,4 +1,4 @@
-"""Stage the original Tatooine ray tracer into the native Vulkan build."""
+"""Stage the ray tracer into the native Vulkan build."""
 from pathlib import Path
 import shutil
 import struct
@@ -41,5 +41,13 @@ def stage(folder,compiler=None):
          "appInfo.apiVersion=ST_InstanceAPI(appInfo.apiVersion);\n    flags = 0;\n    count = 0;")
     edit("vk_instance.cpp","result = qvkCreateDevice(physical_device, &device_desc, NULL, &vk.device);",
          "result = ST_CreateRayDevice(physical_device,device_desc,&vk.device);")
+    # Each texture's average color, taken while its pixels are in memory.
+    edit("tr_local.h","struct image_s *stDaylightFace;","struct image_s *stDaylightFace;\n    float stDiffuse[3];")
+    edit("vk_image.cpp",'#include "tr_local.h"','#include "tr_local.h"\n#include "st_ray_scene.h"')
+    edit("vk_image.cpp","        if (tr.mapLoading && r_mapGreyScale->value > 0) {",
+         "        vec3_t diffuse;\n        stRay::averageDiffuse(pic, width, height, diffuse);\n\n"
+         "        if (tr.mapLoading && r_mapGreyScale->value > 0) {")
+    edit("vk_image.cpp","    image->stDaylightFace = daylightFace;",
+         "    image->stDaylightFace = daylightFace;\n    VectorCopy(diffuse, image->stDiffuse);")
     edit("vk_init.cpp","qvkDestroyDevice(vk.device, NULL);",
          "extern void R_STResetRayDevice();\n        R_STResetRayDevice();\n        qvkDestroyDevice(vk.device, NULL);")

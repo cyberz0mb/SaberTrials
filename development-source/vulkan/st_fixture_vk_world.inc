@@ -215,7 +215,7 @@ static void BindFixture(const FixtureSlot &slot, int alphaTest, const float *tin
         slot.light.color[0]*strength*tint[0],slot.light.color[1]*strength*tint[1],
         slot.light.color[2]*strength*tint[2],shadows ? (slot.movingValid ? 2.f : 1.f) : 0.f,
         slot.light.normal[0],slot.light.normal[1],slot.light.normal[2],0,
-        reflected ? 0.f : blade ? .5f : fixtureIndirect,float(alphaTest),R_STFFA3Lighting() ? R_STShadowSoftness() : 0.f,reflected ? 1.f : 0.f
+        reflected ? 0.f : blade ? .5f : fixtureIndirect,float(alphaTest),reflected || R_STFFA3Lighting() ? R_STShadowSoftness() : 0.f,reflected ? 1.f : 0.f
     };
     qvkCmdPushConstants(vk.cmd->command_buffer,vk.pipeline_layout,VK_SHADER_STAGE_FRAGMENT_BIT,64,sizeof(light),light);
 }
@@ -299,7 +299,7 @@ void R_RequestFixtures(const vec3_t eye) {
     fixtureRequest = true;
     fixtureChoices.clear(); fixtureActorParts.clear(); fixtureBrushes.clear();
     fixtureActorVertices.clear(); fixtureActorIndices.clear();
-    bounceView=R_STFFA3Lighting() && r_dynamiclight->integer && !r_lightmap->integer && R_STRayBounceEnabled() &&
+    bounceView=r_dynamiclight->integer && !r_lightmap->integer && R_STRayBounceEnabled() &&
         !(tr.refdef.rdflags & (RDF_NOWORLDMODEL|RDF_SKYBOXPORTAL|RDF_AUTOMAP|RDF_HYPERSPACE));
     if (!tr.world || !r_dynamiclight->integer || !R_STLampsEnabled() || R_STEmissionStrength() <= 0.f ||
         (tr.refdef.rdflags & (RDF_NOWORLDMODEL|RDF_SKYBOXPORTAL|RDF_AUTOMAP|RDF_HYPERSPACE))) return;
@@ -455,8 +455,13 @@ void RB_PrepareFixtures() {
     if (!fixtureRequest) return;
     fixtureRequest = false;
     if (bounceView && tr.world) {
+        const bool first=!bounce::ready;
+        const int start=first ? ri.Milliseconds() : 0;
         if (!sunGeometryReady) BuildSunGeometry();
+        const int geometry=first ? ri.Milliseconds() : 0;
         SelectBounceLights();
+        if (first) ri.Printf(PRINT_DEVELOPER,"Ray bounce: ready in %d ms (map geometry %d ms)\n",
+                             ri.Milliseconds()-start,geometry-start);
     }
     fixtureActive = !fixtureChoices.empty() && tr.world;
     for (auto &s : fixtureSlots) s.selected = false;

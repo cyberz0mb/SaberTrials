@@ -1,4 +1,4 @@
-// Diffuse one-bounce transport for the Tatooine benchmark. All light origins are
+// Diffuse one-bounce transport on any map. All light origins are
 // actual points on map triangles. The same sources illuminate world and model pixels.
 namespace bounce {
 using namespace stRay;
@@ -8,7 +8,6 @@ struct Sample { Vec point{}, normal{}, power{}; float area=0; };
 using Cell = std::array<int,7>;
 Scene scene;
 std::vector<const SunSurface *> faces;
-std::unordered_map<const image_t *,Vec> reflectance;
 std::vector<Reflector> reflectors;
 std::vector<Source> lamps, sun;
 bool ready=false, haveSun=false;
@@ -18,7 +17,7 @@ Vec lastDirection{};
 
 static void clear() {
     R_STResetRayDevice();
-    scene=Scene{}; faces.clear(); reflectance.clear(); reflectors.clear();
+    scene=Scene{}; faces.clear(); reflectors.clear();
     lamps.clear(); sun.clear(); ready=haveSun=false; lastReach=-1;
 }
 static Cell cell(Vec point,Vec normal) {
@@ -27,32 +26,10 @@ static Cell cell(Vec point,Vec normal) {
             int(std::round(normal[1]*3.f)),int(std::round(normal[2]*3.f)),
             int(std::floor(dot(point,normal)/24.f))};
 }
+// Taken from each texture as it loads: reading them again here would stop the game.
 static Vec diffuse(const SunSurface &face) {
-    if (!face.fixtureMaterial) return {};
-    auto *image=face.fixtureMaterial->image[0];
-    const auto found=reflectance.find(image);
-    if (found!=reflectance.end()) return found->second;
-    Vec result{};
-    if (image && image->imgName && image->imgName[0]!='*') {
-        byte *pixels=nullptr;
-        int w=0,h=0;
-        R_LoadImage(image->imgName,&pixels,&w,&h);
-        if (pixels && w>0 && h>0) {
-            // Average diffuse reflectance in linear light. A single colored
-            // texel should never turn an entire patch into a bright light.
-            for(int y=0;y<16;++y) for(int x=0;x<16;++x) {
-                const auto *p=pixels+4*(size_t((2*y+1)*h/32)*w+((2*x+1)*w/32));
-                for(int k=0;k<3;++k) {
-                    const float f=p[k]/255.f;
-                    result[k]+=f*f/256.f;
-                }
-            }
-            for(float &c:result) c=std::min(c,.8f);
-        }
-        if (pixels) ri.Z_Free(pixels);
-    }
-    reflectance.emplace(image,result);
-    return result;
+    const auto *image=face.fixtureMaterial ? face.fixtureMaterial->image[0] : nullptr;
+    return image && image->imgName && image->imgName[0]!='*' ? read(image->stDiffuse) : Vec{};
 }
 static bool coverage(const Triangle &t,float u,float v) {
     if (t.face<0) return true; // An explicitly drawn sky face.

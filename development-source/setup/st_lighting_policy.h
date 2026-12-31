@@ -29,7 +29,6 @@ static const Setting settings[]={
     {"r_intensity", All, {"1","1","1"}},
     {"cg_shadows", All, {"1","1","3"}, true},
     {"r_dlightMode", Enhanced, {"0","1","2"}, true},
-    {"r_stRayBounce", Vulkan, {"0","1","1"}, true},
     {"r_stBouncedLight", Enhanced, {"1","1","1"}},
     {"r_stIndirectLight", Enhanced, {"1","1","1"}},
     {"r_stLampLights", Enhanced, {"1","1","1"}},

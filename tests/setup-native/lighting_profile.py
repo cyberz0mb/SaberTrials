@@ -46,11 +46,11 @@ def check(engine,renderer,ui,expected=None,output=None):
     assert fresh["st_lightingMode"]=="1" and float(fresh["r_bloom_threshold"])==0.82,fresh
     if expected:
         assert int(fresh["r_stShadowStrength"])=={"performance":38,"balanced":48,"quality":55}[expected],fresh
-        assert fresh["r_stRayBounce"]==("0" if expected=="performance" else "1"),fresh
+        assert fresh["r_stRayBounce"]=="0",fresh
     assert launch("returning_auto")==fresh
     personal='seta cg_shadows "1"\nseta r_stShadowStrength "29"\nseta r_bloom_threshold "0.37"\n'
     personal+='seta r_bloom_intensity "0.18"\nseta r_stSunHour "7.25"\nseta r_stFogDensity "13"\n'
-    personal+='seta r_stRayBounce "0"\n'
+    personal+='seta r_stRayBounce "1"\n'  # saved by an older version, where it was the default
     for path in profiles:
         path.write_text(fixture+personal)
     before=launch("upgrade")

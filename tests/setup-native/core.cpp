@@ -61,8 +61,7 @@ static void checkLightingBudget() {
  assert(backend("other")==0);
  for (const auto &s:settings) {
   assert(strcmp(s.name,"r_stVulkanHDR") && strcmp(s.name,"r_stSunHour") && strcmp(s.name,"r_gamma"));
-  if (s.adaptive) assert(!strcmp(s.name,"cg_shadows") || !strcmp(s.name,"r_dlightMode") ||
-                         (!strcmp(s.name,"r_stRayBounce") && s.renderers==Vulkan));
+  if (s.adaptive) assert(!strcmp(s.name,"cg_shadows") || !strcmp(s.name,"r_dlightMode"));
   for (const auto &other:settings)
    assert(&s==&other || strcmp(s.name,other.name) || !(s.renderers & other.renderers));
  }
@@ -80,9 +79,8 @@ static void checkLightingBudget() {
  assert(!tierValue("r_stLampReach",Vanilla,Quality));
  assert(!tierValue("r_shadowMapSize",Vulkan,Quality));
  assert(!tierValue("r_stSunShadowQuality",Rend2,Quality));
- assert(!tierValue("r_stRayBounce",Rend2,Quality));
- assert(!strcmp(tierValue("r_stRayBounce",Vulkan,Performance),"0"));
- assert(!strcmp(tierValue("r_stRayBounce",Vulkan,Quality),"1"));
+ // The player's own choice, off until they turn it on.
+ assert(!tierValue("r_stRayBounce",Vulkan,Quality));
  assert(!strcmp(tierValue("r_ssao",Rend2,Quality),"0"));
  // With Rend2's stock near plane and split bias, every offered tier must
  // leave a positive first cascade. Smaller far distances can invert it.
