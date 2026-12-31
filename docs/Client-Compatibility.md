@@ -38,14 +38,16 @@ Hold your wheel binding and change pages with the mouse wheel, Left/Right arrows
 
 ## Replacement files on pure servers
 
-`cl_pureBaseBypass 1` is the default. The client ignores a pure server's list of
+**Setup → Network → Connection → Custom files on pure servers** turns this on or
+off. The console setting is `cl_pureBaseBypass`, and 1 (on) is the default. When
+it is on, the client ignores a pure server's list of
 approved PK3s and reports only the retail files, so replacement textures and
 other files in `GameData/base` load on `sv_pure 1` base servers. It needs the
 original `assets0.pk3` to `assets3.pk3`.
 
 The setting applies to every pure server, as in TaystJK. A server that ships its
 own client modules in a PK3, such as JA+ with its client plugin, can reject the
-connection with "Unpure client detected". Enter `/cl_pureBaseBypass 0` and
+connection with "Unpure client detected". Turn the setting off and
 reconnect to use the normal pure check. The change is saved and takes effect on
 the next connection.
 
