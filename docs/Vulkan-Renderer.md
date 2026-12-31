@@ -11,6 +11,12 @@ In the beta 1.21 development build, new Windows profiles and profiles saved with
 
 Open **Setup → Graphics** and select **Vulkan**, **Rend2** or **Vanilla**. The available settings change as soon as you make a selection. Choose **Apply changes** and confirm to switch renderers. On **Display**, the **Auto** preset considers your graphics adapter, available memory, CPU and resolution. **Quality** enables Vulkan bloom, high-detail character meshes where supplied, and colored light from nearby visible sources on animated characters. **Balanced** and **Performance** reduce the rendering cost.
 
+### Motion blur
+
+Turn on **Motion blur** under **Setup → Graphics → Display**. It blurs what moves on your screen: the view when you turn, and characters running past. The HUD, your own character and lightsaber blades stay sharp, and a still view is unchanged. It needs Vulkan and post-processing, which Setup turns on for you, and works on any server.
+
+`r_motionBlurShutter` sets the length in milliseconds of movement (8). `r_motionBlurCamera` (0.5), `r_motionBlurCharacters` (3) and `r_motionBlurPlayer` (0.1) set the strength for the camera, other characters and your own. `r_motionBlurSamples` (12) trades smoothness for speed.
+
 ### Ray-traced bounce
 
 Open **Setup → Graphics → Lighting → Light sources**. Turn on **Ray-traced bounce**, which is off by default and needs **Indirect lighting**. In rooms with many lamps it can cost a large share of your frames. It runs on every map with glowing lamps or an open sky, and shows best beside colored walls. To try it, load Tatooine (`mp/ffa3`). In the room with blue trim, look at plaster beside the fixture or walk a light-colored character past it. In the courtyard, move the sun using **Fixed** to see which surfaces can reflect sunlight into shade. Existing baked light also contributes to the scene.

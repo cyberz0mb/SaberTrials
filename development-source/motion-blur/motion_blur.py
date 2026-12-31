@@ -3,10 +3,14 @@
   python motion_blur.py <Source folder>   apply to its renderer, engine and ui overlays
   python motion_blur.py --compile         rebuild st_motion_blur_program.inc (needs glslangValidator)
 
+The project's own renderer build calls stage() instead. Its Setup sources already have the
+switch, so the first command is only for an older source kit.
+
 The method and shaders come from DevoJK by Devoted (GPL-2.0), see st_motion_blur.inc.
 """
 import hashlib
 import json
+import shutil
 import re
 import subprocess
 import sys
@@ -58,6 +62,29 @@ def compile_shaders():
             out.extend("".join(words[i:i + 8]) for i in range(0, len(words), 8))
             out.append("};")
     PROGRAM.write_text("\n".join(out) + "\n", newline="\n")
+
+
+def stage(folder):
+    """Add motion blur to a prepared rd-vulkan folder. Running it again changes nothing."""
+    folder = Path(folder)
+    changed = {}
+    for name, old, new in EDITS:
+        if not name.startswith(RENDERER):
+            continue
+        path = folder / name[len(RENDERER):]
+        text = changed.get(path) or path.read_bytes().decode("latin-1").replace("\r\n", "\n")
+        if new in text:
+            continue
+        if text.count(old) != 1:
+            raise ValueError(f"Missing motion blur insertion point in {path.name}")
+        changed[path] = text.replace(old, new)
+    for path, text in changed.items():
+        path.write_bytes(text.encode("latin-1"))
+    (folder / "shaders/glsl").mkdir(parents=True, exist_ok=True)
+    for path in (HERE / "st_motion_blur.inc", PROGRAM):
+        shutil.copyfile(path, folder / path.name)
+    for path in SHADERS.iterdir():
+        shutil.copyfile(path, folder / "shaders/glsl" / path.name)
 
 
 def apply(root):

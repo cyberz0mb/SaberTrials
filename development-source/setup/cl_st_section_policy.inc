@@ -62,6 +62,8 @@ static void SS_StageRendererPreference(const char *name,const char *value) {
             const auto key=stc::lower(s.name);
             ssDraft.value.vars[key]=stc::get(ssDraft.base.vars,key);
         }
+    } else if (SS_VulkanDraft() && !Q_stricmp(name,"r_motionBlur") && atoi(value)>0) {
+        if (SS_Get("r_fbo")=="0") ssDraft.value.vars["r_fbo"]="1"; // motion blur works on the offscreen picture
     } else if (SS_VulkanDraft() && !Q_stricmp(name,"r_ext_texture_filter_anisotropic") && atoi(value)>0) {
         // GL takes a level in this field. Vulkan enables its sampler here and takes
         // the actual level in r_ext_max_anisotropy. The menu presents one choice.

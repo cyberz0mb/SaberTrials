@@ -1,6 +1,7 @@
 """Stage Vulkan fixture lighting on the existing daylight and character renderer."""
 import argparse
 from pathlib import Path
+import runpy
 import subprocess
 
 
@@ -258,6 +259,8 @@ void RB_DrawFixtureModel(const textureBundle_t *material, unsigned stateBits);""
     if "ST_FitsGpuBonePalette(" in (folder/"tr_ghoul2.cpp").read_text():
         from vulkan_skinning import stage_skinning
         stage_skinning(folder,SOURCE.parents[1],compiler)
+    # Last: it hooks into the finished frame, after everything the renderer draws.
+    runpy.run_path(str(SOURCE.parent/"motion-blur/motion_blur.py"))["stage"](folder)
 
 
 if __name__ == "__main__":

@@ -1,10 +1,15 @@
 # Saber Trials changelog
 
+## Version 2.0 (in development)
+
+- Added **Motion blur** for Vulkan, under **Setup → Graphics → Display**. It is off until you turn it on. Fast movement blurs while the HUD and lightsaber blades stay sharp. It runs in your own game, so it works whatever mod the server runs. Based on DevoJK's motion blur by Devoted. [Renderer guide](Vulkan-Renderer.md#motion-blur)
+- **Ray-traced bounce** now runs on every map instead of only Tatooine, and no longer stops the game for seconds when it starts. It is off by default. Profiles that had it saved as on are switched off once. [Renderer guide](Vulkan-Renderer.md#ray-traced-bounce)
+
 ## Beta 1.21 (in development)
 
 - Added `cl_pureBaseBypass`, ported from TaystJK. It is on by default and lets PK3s in your `base` folder load on `sv_pure 1` base servers. [Details](Client-Compatibility.md#replacement-files-on-pure-servers)
 
-- Vulkan is the Windows default and replaces the experimental Solar selection. Tatooine's new **Ray-traced bounce** setting lets light from a fixture or the moving sun pick up a surface's color and illuminate nearby geometry and characters. The renderer supports hardware ray queries and a CPU fallback. [Renderer guide](Vulkan-Renderer.md#ray-traced-bounce-on-tatooine)
+- Vulkan is the Windows default and replaces the experimental Solar selection. Tatooine's new **Ray-traced bounce** setting lets light from a fixture or the moving sun pick up a surface's color and illuminate nearby geometry and characters. The renderer supports hardware ray queries and a CPU fallback. [Renderer guide](Vulkan-Renderer.md#ray-traced-bounce)
 
 - Tatooine (`mp/ffa3`) is the first graphics benchmark. Vulkan and Rend2 apply snow and rain to exposed map geometry, including distant rooftops. Sandstorms lift sand near the ground, dust storms fill the air with finer particles, and thunderstorms briefly light the courtyard before thunder arrives.
 - On Tatooine, wet cloth darkens and wet metal catches nearby light as a character moves. The difference is visible on the T-800's clothing and endoskeleton. Moving into shelter lets the materials dry.

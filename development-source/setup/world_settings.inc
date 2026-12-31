@@ -26,3 +26,4 @@
  {"r_shadowCascadeZFar","Sun shadow distance","Shadows","Set the far edge of the last sun shadow cascade. Applies after the renderer restarts.","2048=Near|3072=Medium|6144=Long","3072",0,2,1,1,CVAR_ARCHIVE|CVAR_LATCH,2048,6144},
  {"r_shadowFilter","Sun shadow filtering","Shadows","Choose the sample filter for Rend2 shadow maps. Filtered local sun shadows also use Sun shadow edges.","0=Unfiltered|1=Filtered|2=Extra samples","1",0,2,1,1,CVAR_ARCHIVE|CVAR_LATCH,0,2},
  {"r_stRayBounce","Ray-traced bounce","Lighting","Trace one reflection of lamp light and sunlight. Uses more of your graphics card.","0=Off|1=On","0",0,1,0,7,CVAR_ARCHIVE,0,1},
+ {"r_motionBlur","Motion blur","Display","Blurs fast movement in the 3D view. The HUD stays sharp.","0=Off|1=On","0",0,1,0,7,CVAR_ARCHIVE,0,1},
