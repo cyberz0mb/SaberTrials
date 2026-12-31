@@ -283,6 +283,7 @@ def build():
     music_player.stage_engine(tree)
     stage_screenshot_paths(tree)
     runpy.run_path(str(ROOT / "development-source/pure-base/pure_base.py"))["stage"](tree)
+    runpy.run_path(str(ROOT / "development-source/config-save/config_save.py"))["stage"](tree)
     import_module("rcon_menu").stage(tree)
     moderator_shortcuts.stage_engine(tree)
     import_module("setup_live_preview").stage_engine(tree)
