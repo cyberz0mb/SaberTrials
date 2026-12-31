@@ -131,6 +131,7 @@ static void drawNotes(){
         text(x+12,y,size,row.substr(1),UP_TEXT);
     }
     if(scrollEnd()){
+        textRight(x+w,listTop-18,.54f,"Scroll for more",UP_MUTED);
         const float h=rowsShown*rowHeight,thumb=std::max(14.f,h*rowsShown/lines.size());
         fill(px+pw-margin,listTop,1.5f,h,UP_CYAN,.16f);
         fill(px+pw-margin,listTop+(h-thumb)*first/scrollEnd(),1.5f,thumb,UP_CYAN,.8f);
@@ -249,12 +250,10 @@ static void panel(){
     else drawProgress();
     Button b[2];const int count=buttons(b);
     for(int i=0;i<count;++i)drawButton(b[i],i);
-    if(count&&(state.page==Page::Available||state.page==Page::Installed)&&scrollEnd())
-        textRight(px+pw-margin,py+ph-41,.54f,"Scroll for more",UP_MUTED);
     alpha=1;
 }
 // A reminder on the main menu after choosing Later.
-static const float bx=23,by=94,bw=153,bh=26;
+static const float bx=23,by=407,bw=153,bh=24;
 static void badge(){
     const bool on=inside(bx,by,bw,bh);
     fill(bx,by,bw,bh,UP_INK,.88f);
@@ -263,7 +262,7 @@ static void badge(){
     const float beat=RUI_Motion()?.7f+.3f*sinf(now()/420.f):1;
     if(!themeClassic)glow(bx+14,by+bh/2,20*narrow(),20,UP_GOLD,.6f*beat);
     fill(bx+14-2.5f*narrow(),by+bh/2-2.5f,5*narrow(),5,UP_GOLD);
-    text(bx+bw-15,by+7,.60f,"U",UP_MUTED);
+    text(bx+bw-15,by+5.5f,.60f,"U",UP_MUTED);
     RUI_ButtonLabel(bx+24,by,bw-44,bh,.72f,("Update "+state.version+" ready").c_str(),UP_TEXT,ITEM_ALIGN_LEFT,1);
 }
 static void receive(){
