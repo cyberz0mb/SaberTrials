@@ -17,7 +17,7 @@ def build():
     subprocess.run([compiler, "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
                     f"/out:{helper}", f"/win32icon:{ROOT / 'assets/branding/SaberTrials.ico'}",
                     "/r:System.Web.Extensions.dll", "/r:System.Net.Http.dll", "/r:System.Windows.Forms.dll",
-                    "/r:System.Drawing.dll", ROOT / "development-source/windows-launchers/Update.cs"], check=True)
+                    *(ROOT / "development-source/windows-launchers" / name for name in ("Update.cs", "UpdateFiles.cs"))], check=True)
     return {**{name: output / "Release" / name for name in NAMES},
             "SaberTrials/client/SaberTrialsUpdate.exe": helper}
 
