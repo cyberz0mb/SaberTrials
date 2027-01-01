@@ -17,6 +17,16 @@ Turn on **Motion blur** under **Setup → Graphics → Display**. It blurs what 
 
 `r_motionBlurShutter` sets the length in milliseconds of movement (8). `r_motionBlurCamera` (0.5), `r_motionBlurCharacters` (3) and `r_motionBlurPlayer` (0.1) set the strength for the camera, other characters and your own. `r_motionBlurSamples` (12) trades smoothness for speed.
 
+### Soft smoke and fire
+
+With **Soft smoke and fire** (`r_softSprites`), smoke, fire, explosions and flashes fade out where they meet a floor, wall or character. **Smoke picks up light** (`r_smokeLight`) colors smoke by the light in the room and by sabers and explosions close to it. Both are on by default under **Setup → Graphics → Display** and work on any server. Soft edges need post-processing (**Setup → Graphics → Lighting → Sun & glow**).
+
+### Best-quality screenshots
+
+`screenshot_max` takes one picture in the best quality. To take it with a key, choose one for **Best-quality screenshot** under **Controls**. The game draws the same moment many times, each time moved by a fraction of a pixel, and puts the results together. Edges come out smooth, and textures and models have their full detail. The game stops for a moment while it does this, and none of your settings change. Pictures are PNG files in the usual `screenshots` folder. `screenshot_max name` gives the picture a name.
+
+Photo Mode uses the same quality. To go back to ordinary pictures, turn off **Best-quality Photo Mode** under **Setup → Capture** (`r_maxShotPhotoMode`). **Best-quality picture size** (`r_maxShotScale`) makes pictures 1 to 4 times the size of your screen. Automatic means twice the size for screens up to 2560 x 1600, and the same size for larger ones. `r_maxShotSamples` (16) sets how often each pixel is drawn.
+
 ### Ray-traced bounce
 
 Open **Setup → Graphics → Lighting → Light sources**. Turn on **Ray-traced bounce**, which is off by default and needs **Indirect lighting**. In rooms with many lamps it can cost a large share of your frames. It runs on every map with glowing lamps or an open sky, and shows best beside colored walls. To try it, load Tatooine (`mp/ffa3`). In the room with blue trim, look at plaster beside the fixture or walk a light-colored character past it. In the courtyard, move the sun using **Fixed** to see which surfaces can reflect sunlight into shade. Existing baked light also contributes to the scene.

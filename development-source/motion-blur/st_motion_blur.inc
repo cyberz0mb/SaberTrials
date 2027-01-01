@@ -180,14 +180,14 @@ static VkImageView MB_CreateView( VkImage image, VkFormat format, VkImageAspectF
 	return view;
 }
 
-static VkDescriptorSet MB_CreateImageSet( VkImageView view, VkImageLayout layout )
+static VkDescriptorSet MB_CreateImageSet( VkDescriptorPool pool, VkSampler sampler, VkImageView view, VkImageLayout layout )
 {
 	VkDescriptorSetAllocateInfo alloc = {};
-	VkDescriptorImageInfo image = { mb.sampler, view, layout };
+	VkDescriptorImageInfo image = { sampler, view, layout };
 	VkWriteDescriptorSet write = {};
 	VkDescriptorSet set;
 	alloc.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-	alloc.descriptorPool = mb.pool;
+	alloc.descriptorPool = pool;
 	alloc.descriptorSetCount = 1;
 	alloc.pSetLayouts = &vk.set_layout_sampler;
 	VK_CHECK( qvkAllocateDescriptorSets( vk.device, &alloc, &set ) );
@@ -200,7 +200,8 @@ static VkDescriptorSet MB_CreateImageSet( VkImageView view, VkImageLayout layout
 	return set;
 }
 
-static void MB_CreateTarget( STMotionBlurTarget *t, VkRenderPass pass, VkFormat format, uint32_t width, uint32_t height )
+static void MB_CreateTarget( STMotionBlurTarget *t, VkDescriptorPool pool, VkSampler sampler, VkRenderPass pass, VkFormat format,
+	uint32_t width, uint32_t height )
 {
 	VkImageCreateInfo image = {};
 	VkFramebufferCreateInfo fb = {};
@@ -235,7 +236,7 @@ static void MB_CreateTarget( STMotionBlurTarget *t, VkRenderPass pass, VkFormat 
 	fb.height = height;
 	fb.layers = 1;
 	VK_CHECK( qvkCreateFramebuffer( vk.device, &fb, NULL, &t->framebuffer ) );
-	t->descriptor = MB_CreateImageSet( t->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL );
+	t->descriptor = MB_CreateImageSet( pool, sampler, t->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL );
 }
 
 static VkPipeline MB_CreatePipeline( const uint32_t *code, size_t codeSize, VkPipelineLayout layout, VkRenderPass pass,
@@ -386,14 +387,14 @@ static void MB_Create( void )
 	mb.depthPass = MB_CreatePass( VK_FORMAT_R32_SFLOAT );
 	mb.velocityPass = MB_CreatePass( velocityFormat );
 	mb.resultPass = MB_CreatePass( vk.color_format );
-	MB_CreateTarget( &mb.eyeDepth, mb.depthPass, VK_FORMAT_R32_SFLOAT, width, height );
-	MB_CreateTarget( &mb.velocity, mb.velocityPass, velocityFormat, width, height );
-	MB_CreateTarget( &mb.tile, mb.velocityPass, velocityFormat, tilesX, tilesY );
-	MB_CreateTarget( &mb.neighbor, mb.velocityPass, velocityFormat, tilesX, tilesY );
-	MB_CreateTarget( &mb.result, mb.resultPass, vk.color_format, width, height );
+	MB_CreateTarget( &mb.eyeDepth, mb.pool, mb.sampler, mb.depthPass, VK_FORMAT_R32_SFLOAT, width, height );
+	MB_CreateTarget( &mb.velocity, mb.pool, mb.sampler, mb.velocityPass, velocityFormat, width, height );
+	MB_CreateTarget( &mb.tile, mb.pool, mb.sampler, mb.velocityPass, velocityFormat, tilesX, tilesY );
+	MB_CreateTarget( &mb.neighbor, mb.pool, mb.sampler, mb.velocityPass, velocityFormat, tilesX, tilesY );
+	MB_CreateTarget( &mb.result, mb.pool, mb.sampler, mb.resultPass, vk.color_format, width, height );
 	mb.sceneDepthView = MB_CreateView( vk.depth_image, vk.depth_format, VK_IMAGE_ASPECT_DEPTH_BIT );
-	mb.sceneDepthSet = MB_CreateImageSet( mb.sceneDepthView, VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL );
-	mb.sceneColorSet = MB_CreateImageSet( vk.color_image_view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL );
+	mb.sceneDepthSet = MB_CreateImageSet( mb.pool, mb.sampler, mb.sceneDepthView, VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL );
+	mb.sceneColorSet = MB_CreateImageSet( mb.pool, mb.sampler, vk.color_image_view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL );
 	MB_CreateModelsBuffer();
 
 	sets[0] = sets[1] = sets[2] = sets[3] = vk.set_layout_sampler;

@@ -27,7 +27,7 @@ Use a legal Jedi Academy installation and keep Saber Trials separate from
 
 ## Version 2.0 (in development)
 
-2.0 adds **Motion blur** for Vulkan under **Setup → Graphics → Display**, based on DevoJK's by Devoted. It runs in your own game and works on any server. Ray-traced light now works on every map. [Renderer guide](docs/Vulkan-Renderer.md#motion-blur)
+2.0 adds **Motion blur** for Vulkan under **Setup → Graphics → Display**, based on DevoJK's by Devoted. It runs in your own game and works on any server. Ray-traced light now works on every map. Smoke and fire have soft edges and take the color of sabers near them, and Photo Mode takes smoother, sharper pictures. [Renderer guide](docs/Vulkan-Renderer.md#motion-blur)
 
 ## Beta 1.21 (in development)
 

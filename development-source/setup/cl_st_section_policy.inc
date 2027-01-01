@@ -43,7 +43,7 @@ static const char *SS_RendererRestriction(int i) {
     if (!strcmp(s.name,"r_cubemappingBounces") && SS_Get("r_cubemapping")=="0")
         return "Turn on Environment reflections.";
     if (SS_VulkanDraft()) {
-        if (setupSections::among(s.name,{"r_bloom","r_dynamicglow","r_bloom_intensity","r_bloom_threshold"}) && SS_Get("r_fbo")=="0")
+        if (setupSections::among(s.name,{"r_bloom","r_dynamicglow","r_bloom_intensity","r_bloom_threshold","r_softSprites"}) && SS_Get("r_fbo")=="0")
             return "Turn on Post-processing under Sun & glow.";
         if (setupSections::among(s.name,{"r_bloom_intensity","r_bloom_threshold"}) && SS_Get("r_bloom")=="0")
             return "Turn on Bloom.";

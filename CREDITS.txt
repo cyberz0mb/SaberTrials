@@ -127,6 +127,18 @@ renderer. The method is from "A Reconstruction Filter for Plausible Motion Blur"
 by McGuire, Hennessy, Bukowski and Osman (2012).
 https://github.com/DevoAG/DevoJK
 
+Soft smoke and fire
+-------------------
+Devoted (DevoJK Team) created DevoJK's soft effect sprites and lit smoke, which
+these follow. The smoke lighting is adapted from DevoJK's code under the GPL-2.0.
+https://github.com/DevoAG/DevoJK
+
+Max-quality screenshots
+-----------------------
+The idea of one command that takes a picture in the best quality comes from Devoted's
+DevoJK (fullrender). The code is our own.
+https://github.com/DevoAG/DevoJK
+
 Classic Jedi Academy title screen
 ---------------------------------
 The original title artwork is from Star Wars Jedi Knight: Jedi Academy.

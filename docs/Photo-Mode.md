@@ -53,7 +53,9 @@ This first version does not add replay scrubbing or replay freeze controls.
 ## Capture and saved preferences
 
 Images are saved in the active game profile's `SaberTrials/screenshots` folder
-as timestamped PNG files. `st_photoCapture` can also be bound to a spare key.
+as timestamped PNG files. With Vulkan they are taken in the best quality, which
+takes a moment for each one. See [Best-quality screenshots](Vulkan-Renderer.md#best-quality-screenshots).
+`st_photoCapture` can also be bound to a spare key.
 It enters Photo Mode when eligible and waits for an open menu/console to close
 before capturing. The composition grid and control hints remain optional.
 

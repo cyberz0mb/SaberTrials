@@ -261,6 +261,9 @@ void RB_DrawFixtureModel(const textureBundle_t *material, unsigned stateBits);""
         stage_skinning(folder,SOURCE.parents[1],compiler)
     # Last: it hooks into the finished frame, after everything the renderer draws.
     runpy.run_path(str(SOURCE.parent/"motion-blur/motion_blur.py"))["stage"](folder)
+    # These build on motion blur's images, and screenshot_max on all of it.
+    runpy.run_path(str(SOURCE.parent/"soft-effects/soft_effects.py"))["stage"](folder)
+    runpy.run_path(str(SOURCE.parent/"max-screenshot/max_screenshot.py"))["stage"](folder)
 
 
 if __name__ == "__main__":
