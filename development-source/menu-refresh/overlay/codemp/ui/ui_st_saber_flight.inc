@@ -174,7 +174,7 @@ static void SWF_Draw(menuDef_t *menu)
 	const float away = SWF_Advance();
 	if (!swi.menu) return;
 
-	refresh::fill(0, 0, 640, 480, refresh::ink, .94f * away);
+	refresh::fill(0, 0, 640, 480, refresh::ink, .985f * away);
 	const float pulse = refresh::motion() ? .5f + .5f * sinf(refresh::now() * .0012f) : .5f;
 	refresh::image("mote", 40, 20, 560, 420, refresh::cyan, (.17f + .05f * pulse) * away);
 	if (swf.phase == SWI_Pull) SWF_Streaks((refresh::now() - swf.started) / (float)swfPullTime);

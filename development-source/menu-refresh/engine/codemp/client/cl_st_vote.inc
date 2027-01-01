@@ -77,7 +77,7 @@ static void sync() {
         vote.time=time;
         if (time) {
             vote.opened=cls.realtime;vote.closed=0;vote.away=0;vote.answer=0;vote.aside=false;
-            vote.x=320;vote.y=284;
+            vote.x=320;vote.y=261; // On the card, just clear of both answers.
             // The server counts whoever calls a vote as a yes.
             vote.mine=cls.realtime-vote.calledAt<4000;
             if (vote.mine) { vote.answer=1;vote.answeredAt=vote.away=cls.realtime; }
@@ -213,6 +213,9 @@ bool STVote_Key(int key,bool repeated) {
         if (cls.realtime-vote.opened<settle) return false;
         if (yesBox.has(vote.x,vote.y)) { put(true); return true; }
         if (noBox.has(vote.x,vote.y)) { put(false); return true; }
+        // A near miss is still someone trying to vote.
+        const float slack=24;
+        if (vote.x>frame.x-slack && vote.x<frame.x+frame.w+slack && vote.y>frame.y-slack && vote.y<frame.y+frame.h+slack) return true;
         vote.aside=true;vote.away=cls.realtime;
         return false;
     }

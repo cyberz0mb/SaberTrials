@@ -152,7 +152,7 @@ static void LUI_EndMenu(menuDef_t* m){
 static bool LUI_RowItem(const itemDef_t* i,const menuDef_t* m){
  const char* group=i->window.group;const char* name=i->window.name;
  if(LUI_EndWith(group,"_submenu")||LUI_Name(group,"grpbutton")||LUI_Name(group,"grpTabs")||(name&&!Q_stricmpn(name,"typebut_",8)))return true;
- if(LUI_Name(m->window.name,"ingame_callvote"))return i->window.rect.w>=250;
+ if(LUI_Name(m->window.name,"ingame_callvote"))return i->window.rect.w>=200;
  if(LUI_Name(m->window.name,"rulesMenu"))return i->window.rect.y>90&&i->window.rect.y<420;
  if(LUI_AnyName(m->window.name,{"ingame_join","st_join_choices"}))return !LUI_Name(name,"back");
  if(LUI_AnyName(m->window.name,{"ingame_voicechat","st_staff_mode","st_staff_map"}))return !LUI_Name(name,"cancel");

@@ -215,23 +215,30 @@ static void bot(menuDef_t *m) {
     for (int k=0;k<m->itemCount;++k) if (LUI_Name(m->items[k]->window.name,"gametypefield")) LUI_Place(m->items[k],popX+12,102+row++*30.f,262,26);
     put(m,"ok",popX+286-12-98,62+184-40,98,26);
 }
+static bool voting() {
+    char running[32]="";
+    trap->GetConfigString(CS_VOTE_TIME,running,sizeof(running));
+    return atoi(running)!=0;
+}
 static void castVote(menuDef_t *m) {
-    const float y=beside("vote",134);
-    panel(m,{popX,y,220,134});
-    put(m,"yes",popX+14,y+58,70,26);put(m,"no",popX+92,y+58,70,26);
+    // Without a vote there is nothing to answer, only the way back.
+    const bool open=voting();
+    const float h=open?134:104, y=beside("vote",h);
+    panel(m,{popX,y,220,h});
+    put(m,"yes",popX+14,y+58,open?70:0,open?26:0);put(m,"no",popX+92,y+58,open?70:0,open?26:0);
     put(m,"st_editor_cardtitle",popX+14,y+12,190,22);put(m,"st_editor_hint",popX+14,y+34,192,18);
 }
 static void callVote(menuDef_t *m) {
-    const rectDef_t r={popX-24,62,416,335};
+    const rectDef_t r={popX,62,334,282};
     panel(m,r);
-    m->descAlignment=ITEM_ALIGN_LEFT;m->descScale=.60f;m->descX=r.x+94;m->descY=r.y+r.h-34;
+    m->descAlignment=ITEM_ALIGN_LEFT;m->descScale=.50f;m->descX=r.x+88;m->descY=r.y+r.h-32;
     for (int k=0;k<m->itemCount;++k) {
         auto *i=m->items[k];const auto h=home(i);
-        if (LUI_Name(i->window.name,"title")) LUI_Place(i,r.x+16,75,380,22),say(i,ITEM_ALIGN_LEFT,0,2,1.f);
-        else if (LUI_Name(i->window.name,"error")) LUI_Place(i,r.x+92,r.y+h.y,r.w-104,h.h);
-        else if (grouped(i,"grpbutton")) LUI_Place(i,r.x+10,r.y+h.y,112,h.h);
+        if (LUI_Name(i->window.name,"title")) LUI_Place(i,r.x+14,r.y+10,300,22),say(i,ITEM_ALIGN_LEFT,0,2,1.f);
+        else if (LUI_Name(i->window.name,"error")) LUI_Place(i,r.x+88,r.y+r.h-52,r.w-98,18);
+        else if (grouped(i,"grpbutton")) LUI_Place(i,r.x+8,r.y+38+(h.y-43)*.74f,92,24);
         else if (LUI_Name(i->window.name,"backdrop")) LUI_Place(i,r.x,r.y,r.w,r.h);
-        else if (!LUI_Name(i->window.name,"back")) LUI_Place(i,r.x+132+(h.x-210)*.78f,r.y+h.y,h.w*.78f,h.h);
+        else if (!LUI_Name(i->window.name,"back")) LUI_Place(i,r.x+106+(h.x-210)*.63f,r.y+38+(h.y-41)*.80f,h.w*.63f,h.h*.84f);
     }
 }
 // Short pause panels: a title, a line or two, a few choices and the way back,
@@ -300,11 +307,12 @@ static bool hidden(const itemDef_t *i,const menuDef_t *m) {
     if (LUI_Name(n,"st_editor_hint") && LUI_Name(m->window.name,"ingame_addbot")) return true;
     if (LUI_Name(n,"st_editor_hint") && LUI_Name(m->window.name,"ingame_vote")) {
         // What the vote is about, as the server describes it.
-        char running[32]="",subject[MAX_STRING_CHARS]="";
-        trap->GetConfigString(CS_VOTE_TIME,running,sizeof(running));trap->GetConfigString(CS_VOTE_STRING,subject,sizeof(subject));
-        RUI_ButtonLabel(i->window.rect.x-1,i->window.rect.y,i->window.rect.w,18,.62f,atoi(running)?subject:"No vote is running right now.",refresh::muted,ITEM_ALIGN_LEFT,1);
+        char subject[MAX_STRING_CHARS]="";
+        trap->GetConfigString(CS_VOTE_STRING,subject,sizeof(subject));
+        RUI_ButtonLabel(i->window.rect.x-1,i->window.rect.y,i->window.rect.w,18,.62f,voting()?subject:"No vote is running right now.",refresh::muted,ITEM_ALIGN_LEFT,1);
         return true;
     }
+    if (LUI_Name(m->window.name,"ingame_vote") && LUI_AnyName(n,{"yes","no"}) && !voting()) return true;
     // Popovers space their choices; rules between them would only crowd the box.
     if (n && LUI_EndWith(n,"_line") && !Q_stricmpn(m->window.name,"st_pause_",9) && !LUI_Name(m->window.name,"st_pause_account")) return true;
     if (n && !Q_stricmpn(m->window.name,"st_pause_",9) && LUI_Name(n,"panel")) { const auto &r=i->window.rect;shell::dialog(r.x,r.y,r.w,r.h);return true; }
