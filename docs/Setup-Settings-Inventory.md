@@ -14,6 +14,8 @@
 | Droplets, glare or dust on the camera | Graphics → Lens effects |
 | Disintegration and its particle effects | Graphics → Character effects |
 | Effects budget, adaptive detail or gameplay benchmark | Graphics → Performance |
+| Motion blur, or soft and lit smoke | Graphics → Display |
+| Picture quality and size in Photo Mode | Capture |
 | Your own models and textures on pure servers | Network → Connection |
 | Share a friend's weather or offer weather as a host | Network → Shared weather or Host weather |
 | Hair, tail, cloth or model detail | Graphics → Character details |
