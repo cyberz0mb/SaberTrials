@@ -93,6 +93,22 @@ def main():
     temporary.mkdir()
     run("ct_write", ct_input="fifth")
     check("saving still works when the temporary file cannot be made", '"fifth"' in config.read_text())
+
+    temporary.rmdir()
+    flags = dict(re.findall(r"\bFLAG (\w+) (\d)", run("ct_retry", ct_blocked=str(config)).stdout))
+    written = config.is_file() and '"retried"' in config.read_text()
+    check("a blocked save is kept, waits, then succeeds (needs the fix)",
+          flags == {"pending": "1", "early": "1", "late": "0"} and written, str(flags))
+    config.unlink(missing_ok=True)
+    run("ct_retry", ct_blocked=str(config), ct_quit="1")
+    check("quitting saves a blocked change (needs the fix)", config.is_file() and '"retried"' in config.read_text())
+    run("ct_setquit")
+    check("a change right before quitting is saved (needs the fix)", config.is_file() and '"at quit"' in config.read_text())
+    # Every write to /dev/full fails like a full disk. Without the fix nothing uses the temporary file.
+    saved = config.read_text() if config.is_file() else ""
+    temporary.symlink_to("/dev/full")
+    run("ct_write", ct_input="sixth")
+    check("a full disk keeps the last config (needs the fix)", bool(saved) and config.read_text() == saved)
     raise SystemExit(failed)
 
 
