@@ -47,8 +47,9 @@ def stage(beta=False):
         anti_script.apply(source)
     from stage_weather_efx import linux_server as stage_weather
     stage_weather(source)
-    from rcon_menu import stage_chat_burst
-    stage_chat_burst(source/'codemp/server/sv_client.cpp')
+    # Includes the Server Admin commands and the chat burst limit.
+    from rcon_menu import stage_server
+    stage_server(source)
     files={}
     for folder in [source,ROOT/'development-source/staff',ROOT/'development-source/accounts',ROOT/'development-source/bot-roles',ROOT/'development-source/client-game',ROOT/'development-source/server-browser',ROOT/'tests/accounts',ROOT/'tests/staff',ROOT/'tests/tournament',ROOT/'tests/linux',ROOT/'tests/guard-native',ROOT/'tests/server-browser',ROOT/'development-source/anti-script',ROOT/'tests/anti-script']:
         for p in folder.rglob('*'):
