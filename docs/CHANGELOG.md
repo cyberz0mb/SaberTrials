@@ -2,6 +2,7 @@
 
 ## Version 2.0 (in development)
 
+- New versions now appear in the main menu with **Update now** and **Later**. The update downloads inside the game, then the game restarts by itself. If anything goes wrong, the version you have stays in place. Settings are kept. [How updates work](Launcher-Updates.md)
 - Added **Custom files on pure servers** under **Setup → Network → Connection**. It turns `cl_pureBaseBypass` on or off, and a change applies the next time you connect. [Details](Client-Compatibility.md#replacement-files-on-pure-servers)
 - The game now saves your settings file only when a setting changes, instead of repeatedly while menus were open. Each save is finished before it replaces the old file, so a crash while saving no longer loses your settings.
 - Added **Motion blur** for Vulkan, under **Setup → Graphics → Display**. It is off until you turn it on. Fast movement blurs while the HUD and lightsaber blades stay sharp. It runs in your own game, so it works whatever mod the server runs. Based on DevoJK's motion blur by Devoted. [Renderer guide](Vulkan-Renderer.md#motion-blur)

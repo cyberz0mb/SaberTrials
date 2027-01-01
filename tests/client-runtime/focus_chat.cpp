@@ -48,6 +48,8 @@ const char *Info_ValueForKey(const char *s,const char *k){if(!strcmp(k,"n"))retu
 int Com_Clampi(int lo,int hi,int n){return std::clamp(n,lo,hi);}
 float Com_Clamp(float lo,float hi,float n){return std::clamp(n,lo,hi);}
 #define Com_sprintf snprintf
+#define ColorIndex(c) (((c)-'0')%10)
+float g_color_table[10][4]={};
 #ifdef _WIN32
 #define Q_stricmp _stricmp
 #else
@@ -89,6 +91,7 @@ struct Renderer {int RegisterFont(const char*){return 1;} float Font_StrLenPixel
 namespace interfacePreview {float chatBottom(float requested,bool){return requested;}}
 #define ST_CHAT_TEST
 namespace socialDm {int notifyUntil;bool hasUnread(){return false;}bool ready=false,dirty=false;int selected=0;std::string status;void sync(){}void activate(int){}void submit(){}std::string heading(){return "Discord";}}
+#include "../../development-source/menu-refresh/engine/codemp/client/cl_st_glass.inc"
 #include "../../development-source/chat/cl_focus_chat.inc"
 int main() {
     using namespace focusChat;
@@ -122,12 +125,13 @@ int main() {
         const bool classic=look==1 || (look==0 && theme==0);
         for(int channel=0;channel<Count;++channel) {
             select((Channel)channel);frames=0;texts.clear();STChat_Draw();
-            assert(Panel().classic==classic && frames==(classic?0:1));
-            for(int i=0;i<Count;++i)if(i!=Discord || channel!=Discord)
-                assert((std::find(texts.begin(),texts.end(),labels[i])!=texts.end())==(classic || i==channel));
+            assert(Panel().classic==classic && frames==0);
+            // The modern names are drawn from the menu lettering, not as text.
+            for(int i=0;classic && i<Count;++i)if(i!=Discord || channel!=Discord)
+                assert(std::find(texts.begin(),texts.end(),labels[i])!=texts.end());
         }
-        select(Public);Panel panel;mouseX=panel.channelX+panel.channelWidth/2;mouseY=panel.controlsY+3;
-
+        select(Public);Panel panel;if(classic){mouseX=panel.channelX+panel.channelWidth/2;mouseY=panel.controlsY+3;}
+        else {mouseX=panel.channelX+(panel.right-panel.channelX)*1.5f/Count;mouseY=panel.y+3;}
         STChat_Key(A_MOUSE1);assert(active==Team);
     }
     STChat_Reset();vars["st_chatAppearance"]="2"; vars["st_chatCycleKey"]="9"; catcher=4;
@@ -149,8 +153,8 @@ int main() {
     auto oldOffset=channels[Public].offset;
     append(Public,"a very long line that wraps across multiple rows in our narrow history");
     STChat_Draw();assert(channels[Public].offset==oldOffset+channels[Public].history.back().rows);
-    mouseX=p.channelX+1;mouseY=p.controlsY+2;STChat_Key(A_MOUSE1);assert(active==Team);
-    mouseX=p.right-2;strcpy(chatField.buffer,"team only");game="6";wire="";STChat_Key(A_MOUSE1);
+    mouseX=p.channelX+(p.right-p.channelX)*1.5f/Count;mouseY=p.y+2;STChat_Key(A_MOUSE1);assert(active==Team);
+    mouseX=p.right-2;mouseY=p.controlsY+2;strcpy(chatField.buffer,"team only");game="6";wire="";STChat_Key(A_MOUSE1);
     assert(wire=="say_team \"team only\"" && catcher==KEYCATCH_MESSAGE && !*chatField.buffer && active==Team);
     STChat_FinishInput();assert(catcher==0);
     STChat_Open(-1,-1);assert(active==Team);
@@ -169,7 +173,6 @@ int main() {
     STChat_ClanMessage(0,"mine");STChat_Notice("Clan notice");STChat_ClanMessage(1,"clan");
     assert(notifications.size()==4 && active==Public);
     frames=0;rendered.clear();texts.clear();alphas.clear();STChat_Draw();
-    for(const char *tag:{"[Public]","[Team]","[Private]","[Clan]"})assert(std::find(texts.begin(),texts.end(),tag)!=texts.end());
     assert(frames==0 && rendered.size()==4 && alphas.back()==1.f);
     cls.realtime=8500;alphas.clear();STChat_Draw();assert(alphas.back()>0 && alphas.back()<.5f && alphas.front()==1.f);
     cls.realtime=12100;rendered.clear();STChat_Draw();assert(notifications.empty() && rendered.empty());

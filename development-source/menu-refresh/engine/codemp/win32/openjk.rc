@@ -1,0 +1,351 @@
+// Microsoft Visual C++ generated resource script.
+//
+#include "resource.h"
+
+#define APSTUDIO_READONLY_SYMBOLS
+/////////////////////////////////////////////////////////////////////////////
+//
+// Generated from the TEXTINCLUDE 2 resource.
+//
+#include "winresrc.h"
+
+/////////////////////////////////////////////////////////////////////////////
+#undef APSTUDIO_READONLY_SYMBOLS
+
+/////////////////////////////////////////////////////////////////////////////
+// English (U.S.) resources
+
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_ENU)
+#ifdef _WIN32
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+#pragma code_page(1252)
+#endif //_WIN32
+
+#ifdef APSTUDIO_INVOKED
+/////////////////////////////////////////////////////////////////////////////
+//
+// TEXTINCLUDE
+//
+
+1 TEXTINCLUDE
+BEGIN
+    "resource.h\0"
+END
+
+2 TEXTINCLUDE
+BEGIN
+    "#include ""winresrc.h""\r\n"
+    "\0"
+END
+
+3 TEXTINCLUDE
+BEGIN
+    "\r\n"
+    "\0"
+END
+
+#endif    // APSTUDIO_INVOKED
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Icon
+//
+
+// Icon with lowest ID value placed first to ensure application icon
+// remains consistent on all systems.
+IDI_ICON1               ICON                    "SaberTrials.ico"
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Version
+//
+
+#include "../qcommon/game_version.h"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION VERSION_MAJOR_RELEASE,VERSION_MINOR_RELEASE
+ PRODUCTVERSION VERSION_MAJOR_RELEASE,VERSION_MINOR_RELEASE
+ FILEFLAGSMASK 0x17L
+#ifdef _DEBUG
+ FILEFLAGS 0x1L
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS 0x4L
+ FILETYPE 0x0L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "Comments", "OpenJK Contributors"
+            VALUE "FileDescription", "Saber Trials Multiplayer"
+            VALUE "FileVersion", VERSION_STRING
+            VALUE "InternalName", "JK MP"
+            VALUE "OriginalFilename", "SaberTrials.x86_64.exe"
+            VALUE "ProductName", "Saber Trials"
+            VALUE "ProductVersion", VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+
+#endif    // English (U.S.) resources
+/////////////////////////////////////////////////////////////////////////////
+
+
+
+4102 RCDATA "menu-catalogs/2.tsv"
+4103 RCDATA "menu-catalogs/3.tsv"
+4104 RCDATA "menu-catalogs/4.tsv"
+4105 RCDATA "menu-catalogs/5.tsv"
+4106 RCDATA "menu-catalogs/6.tsv"
+4107 RCDATA "menu-catalogs/7.tsv"
+4108 RCDATA "menu-catalogs/8.tsv"
+4109 RCDATA "menu-catalogs/9.tsv"
+4110 RCDATA "menu-catalogs/10.tsv"
+4111 RCDATA "menu-catalogs/11.tsv"
+4112 RCDATA "menu-catalogs/12.tsv"
+4113 RCDATA "menu-catalogs/13.tsv"
+4114 RCDATA "menu-catalogs/14.tsv"
+4115 RCDATA "menu-catalogs/15.tsv"
+4116 RCDATA "menu-catalogs/16.tsv"
+4117 RCDATA "menu-catalogs/17.tsv"
+
+4200 RCDATA "personal-art/pause_rail.tga"
+4201 RCDATA "personal-art/pause_line.tga"
+4202 RCDATA "personal-art/pause_focus.tga"
+4203 RCDATA "personal-art/pause_edge.tga"
+4204 RCDATA "personal-art/cursor.tga"
+4205 RCDATA "personal-art/info.tga"
+4206 RCDATA "personal-art/join.tga"
+4207 RCDATA "personal-art/player.tga"
+4208 RCDATA "personal-art/controls.tga"
+4209 RCDATA "personal-art/settings.tga"
+4210 RCDATA "personal-art/play.tga"
+4211 RCDATA "personal-art/exit.tga"
+4212 RCDATA "personal-art/vote.tga"
+4213 RCDATA "personal-art/emote_face.png"
+4214 RCDATA "personal-art/emote_gesture.png"
+4215 RCDATA "personal-art/emote_empty.png"
+4216 RCDATA "personal-art/emote_taunt.png"
+4217 RCDATA "personal-art/emote_bow.png"
+4218 RCDATA "personal-art/emote_meditate.png"
+4219 RCDATA "personal-art/emote_flourish.png"
+4220 RCDATA "personal-art/emote_celebrate.png"
+4221 RCDATA "personal-art/emote_number.png"
+4222 RCDATA "personal-art/emote_focus0.png"
+4223 RCDATA "personal-art/emote_focus1.png"
+4224 RCDATA "personal-art/emote_focus2.png"
+4225 RCDATA "personal-art/emote_focus3.png"
+4226 RCDATA "personal-art/emote_focus4.png"
+4227 RCDATA "personal-art/emote_focus5.png"
+4228 RCDATA "personal-art/emote_focus6.png"
+4229 RCDATA "personal-art/emote_focus7.png"
+4230 RCDATA "personal-art/emblem.png"
+4231 RCDATA "personal-art/wordmark.png"
+4232 RCDATA "personal-art/action_focus.png"
+4233 RCDATA "personal-art/action_idle.png"
+4234 RCDATA "personal-art/chat_frame.png"
+4235 RCDATA "personal-art/chat_frame_fill.png"
+4236 RCDATA "personal-art/chat_header.png"
+4237 RCDATA "personal-art/health_frame.png"
+4238 RCDATA "personal-art/health_frame_fill.png"
+4239 RCDATA "personal-art/armor_frame.png"
+4240 RCDATA "personal-art/armor_frame_fill.png"
+4241 RCDATA "personal-art/weapon_frame.png"
+4242 RCDATA "personal-art/weapon_frame_fill.png"
+4243 RCDATA "personal-art/score_frame.png"
+4244 RCDATA "personal-art/score_frame_fill.png"
+4245 RCDATA "personal-art/team_frame.png"
+4246 RCDATA "personal-art/team_frame_fill.png"
+4247 RCDATA "personal-art/health_mark.png"
+4248 RCDATA "personal-art/armor_mark.png"
+4249 RCDATA "personal-art/saber_mark.png"
+4250 RCDATA "personal-art/dual_mark.png"
+4251 RCDATA "personal-art/staff_mark.png"
+4252 RCDATA "personal-art/ammo_mark.png"
+4253 RCDATA "personal-art/letters.png"
+4254 RCDATA "personal-art/meter_track.png"
+4255 RCDATA "personal-art/meter_health.png"
+4256 RCDATA "personal-art/meter_armor.png"
+4257 RCDATA "personal-art/reticle.png"
+
+5000 RCDATA "frontend-resources/5000"
+5001 RCDATA "frontend-resources/5001"
+5002 RCDATA "frontend-resources/5002"
+5003 RCDATA "frontend-resources/5003"
+5004 RCDATA "frontend-resources/5004"
+5005 RCDATA "frontend-resources/5005"
+5006 RCDATA "frontend-resources/5006"
+5007 RCDATA "frontend-resources/5007"
+5008 RCDATA "frontend-resources/5008"
+5009 RCDATA "frontend-resources/5009"
+5010 RCDATA "frontend-resources/5010"
+5011 RCDATA "frontend-resources/5011"
+5012 RCDATA "frontend-resources/5012"
+5013 RCDATA "frontend-resources/5013"
+5014 RCDATA "frontend-resources/5014"
+5015 RCDATA "frontend-resources/5015"
+5016 RCDATA "frontend-resources/5016"
+5017 RCDATA "frontend-resources/5017"
+5018 RCDATA "frontend-resources/5018"
+5019 RCDATA "frontend-resources/5019"
+5020 RCDATA "frontend-resources/5020"
+5021 RCDATA "frontend-resources/5021"
+5022 RCDATA "frontend-resources/5022"
+5023 RCDATA "frontend-resources/5023"
+5024 RCDATA "frontend-resources/5024"
+5025 RCDATA "frontend-resources/5025"
+5026 RCDATA "frontend-resources/5026"
+5027 RCDATA "frontend-resources/5027"
+5028 RCDATA "frontend-resources/5028"
+5029 RCDATA "frontend-resources/5029"
+5030 RCDATA "frontend-resources/5030"
+5031 RCDATA "frontend-resources/5031"
+5032 RCDATA "frontend-resources/5032"
+5033 RCDATA "frontend-resources/5033"
+5034 RCDATA "frontend-resources/5034"
+5035 RCDATA "frontend-resources/5035"
+5036 RCDATA "frontend-resources/5036"
+5037 RCDATA "frontend-resources/5037"
+5038 RCDATA "frontend-resources/5038"
+5039 RCDATA "frontend-resources/5039"
+5040 RCDATA "frontend-resources/5040"
+5041 RCDATA "frontend-resources/5041"
+5042 RCDATA "frontend-resources/5042"
+5043 RCDATA "frontend-resources/5043"
+5044 RCDATA "frontend-resources/5044"
+5045 RCDATA "frontend-resources/5045"
+5046 RCDATA "frontend-resources/5046"
+5047 RCDATA "frontend-resources/5047"
+5048 RCDATA "frontend-resources/5048"
+5049 RCDATA "frontend-resources/5049"
+5050 RCDATA "frontend-resources/5050"
+5051 RCDATA "frontend-resources/5051"
+5052 RCDATA "frontend-resources/5052"
+5053 RCDATA "frontend-resources/5053"
+5054 RCDATA "frontend-resources/5054"
+5055 RCDATA "frontend-resources/5055"
+5056 RCDATA "frontend-resources/5056"
+5057 RCDATA "frontend-resources/5057"
+5058 RCDATA "frontend-resources/5058"
+5059 RCDATA "frontend-resources/5059"
+5060 RCDATA "frontend-resources/5060"
+5061 RCDATA "frontend-resources/5061"
+5062 RCDATA "frontend-resources/5062"
+5063 RCDATA "frontend-resources/5063"
+5064 RCDATA "frontend-resources/5064"
+5065 RCDATA "frontend-resources/5065"
+5066 RCDATA "frontend-resources/5066"
+5067 RCDATA "frontend-resources/5067"
+5068 RCDATA "frontend-resources/5068"
+5069 RCDATA "frontend-resources/5069"
+5070 RCDATA "frontend-resources/5070"
+5071 RCDATA "frontend-resources/5071"
+5072 RCDATA "frontend-resources/5072"
+5073 RCDATA "frontend-resources/5073"
+5074 RCDATA "frontend-resources/5074"
+5075 RCDATA "frontend-resources/5075"
+5076 RCDATA "frontend-resources/5076"
+5077 RCDATA "frontend-resources/5077"
+5078 RCDATA "frontend-resources/5078"
+5079 RCDATA "frontend-resources/5079"
+5080 RCDATA "frontend-resources/5080"
+5081 RCDATA "frontend-resources/5081"
+5082 RCDATA "frontend-resources/5082"
+5083 RCDATA "frontend-resources/5083"
+5084 RCDATA "frontend-resources/5084"
+5085 RCDATA "frontend-resources/5085"
+5086 RCDATA "frontend-resources/5086"
+5087 RCDATA "frontend-resources/5087"
+5088 RCDATA "frontend-resources/5088"
+5089 RCDATA "frontend-resources/5089"
+5090 RCDATA "frontend-resources/5090"
+5091 RCDATA "frontend-resources/5091"
+5092 RCDATA "frontend-resources/5092"
+5093 RCDATA "frontend-resources/5093"
+5094 RCDATA "frontend-resources/5094"
+5095 RCDATA "frontend-resources/5095"
+5096 RCDATA "frontend-resources/5096"
+5097 RCDATA "frontend-resources/5097"
+5098 RCDATA "frontend-resources/5098"
+5099 RCDATA "frontend-resources/5099"
+5100 RCDATA "frontend-resources/5100"
+5101 RCDATA "frontend-resources/5101"
+5102 RCDATA "frontend-resources/5102"
+7000 RCDATA "frontend-resources/7000"
+5103 RCDATA "frontend-resources/5103"
+5104 RCDATA "frontend-resources/5104"
+5105 RCDATA "frontend-resources/5105"
+5106 RCDATA "frontend-resources/5106"
+5107 RCDATA "frontend-resources/5107"
+5108 RCDATA "frontend-resources/5108"
+5109 RCDATA "frontend-resources/5109"
+5110 RCDATA "frontend-resources/5110"
+5111 RCDATA "frontend-resources/5111"
+5112 RCDATA "frontend-resources/5112"
+5113 RCDATA "frontend-resources/5113"
+5114 RCDATA "frontend-resources/5114"
+5115 RCDATA "frontend-resources/5115"
+5116 RCDATA "frontend-resources/5116"
+5117 RCDATA "frontend-resources/5117"
+5118 RCDATA "frontend-resources/5118"
+5119 RCDATA "frontend-resources/5119"
+5120 RCDATA "frontend-resources/5120"
+5121 RCDATA "frontend-resources/5121"
+5122 RCDATA "frontend-resources/5122"
+5123 RCDATA "frontend-resources/5123"
+5124 RCDATA "frontend-resources/5124"
+5125 RCDATA "frontend-resources/5125"
+5126 RCDATA "frontend-resources/5126"
+5127 RCDATA "frontend-resources/5127"
+5128 RCDATA "frontend-resources/5128"
+5129 RCDATA "frontend-resources/5129"
+5130 RCDATA "frontend-resources/5130"
+5131 RCDATA "frontend-resources/5131"
+5132 RCDATA "frontend-resources/5132"
+5133 RCDATA "frontend-resources/5133"
+
+6200 RCDATA "hud-fonts/arialnb_sharp1.fontdat"
+6201 RCDATA "hud-fonts/arialnb_sharp1.png"
+6202 RCDATA "hud-fonts/arialnb_sharp2.fontdat"
+6203 RCDATA "hud-fonts/arialnb_sharp2.png"
+6204 RCDATA "hud-fonts/ergoec_sharp1.fontdat"
+6205 RCDATA "hud-fonts/ergoec_sharp1.png"
+6206 RCDATA "hud-fonts/ergoec_sharp2.fontdat"
+6207 RCDATA "hud-fonts/ergoec_sharp2.png"
+
+#include "st_wearable_resources.rc"
+#include "st_player_status.rc"
+
+#include "st_community_huds.rc"
+
+4258 RCDATA "personal-art/movement_keycaps.png"
+#include "st_music_resources.rc"
+
+6208 RCDATA "hud-fonts/ocr_a_sharp1.fontdat"
+6209 RCDATA "hud-fonts/ocr_a_sharp1.png"
+6210 RCDATA "hud-fonts/ocr_a_sharp2.fontdat"
+6211 RCDATA "hud-fonts/ocr_a_sharp2.png"
+6212 RCDATA "hud-fonts/st_game_chars.png"
+6213 RCDATA "hud-fonts/st_game_digits.png"
+
+4118 RCDATA "menu-catalogs/18.tsv"
+
+4119 RCDATA "menu-catalogs/19.tsv"
+
+4120 RCDATA "menu-catalogs/20.tsv"
+
+4259 RCDATA "personal-art/chat_send.png"
+
+4260 RCDATA "personal-art/chat_cycle.png"
+
+4261 RCDATA "personal-art/chat_control.png"
+
+4262 RCDATA "glass-art/glass_sheet.png"

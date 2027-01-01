@@ -20,10 +20,16 @@ Compression=lzma2/fast
 SolidCompression=no
 WizardStyle=modern
 
+; The files are unpacked beside the game first. The updater then swaps them in together and
+; puts the old version back if anything goes wrong.
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\SaberTrials\.update\new"
+
 [Files]
 #include FileList
 
 [Run]
+Filename: "{app}\SaberTrials\.update\new\SaberTrials\client\SaberTrialsUpdate.exe"; Parameters: "/apply"; StatusMsg: "Installing Saber Trials {#TargetVersion}..."
 Filename: "{app}\SaberTrials.x86_64.exe"; WorkingDir: "{app}"; Flags: nowait runasoriginaluser; Check: ShouldRelaunch
 
 [Code]
@@ -39,13 +45,26 @@ begin
   Result := ExpandConstant('{param:STRELAUNCH|0}') = '1';
 end;
 
+function WaitForExit(Parameter: String): Boolean;
+var
+  PID: Integer;
+  Process: THandle;
+begin
+  Result := True;
+  PID := StrToIntDef(ExpandConstant('{param:' + Parameter + '|0}'), 0);
+  if PID <= 0 then Exit;
+  Process := OpenProcess($100000, False, PID);
+  if Process = 0 then Exit;
+  Result := WaitForSingleObject(Process, 60000) = 0;
+  CloseHandle(Process);
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Engine: AnsiString;
   Parts: TArrayOfString;
-  I, PID: Integer;
-  Parent: THandle;
-  Folder: String;
+  I: Integer;
+  Folder, Ready: String;
 begin
   Folder := AddBackslash(WizardDirValue);
   Result := 'Choose an existing Jedi Academy GameData folder with Saber Trials installed.';
@@ -58,13 +77,9 @@ begin
     if Pos(AnsiString('Saber Trials Windows beta-' + Trim(Parts[I]) + #10), Engine) > 0 then
       Result := '';
   if Result <> '' then Exit;
-  PID := StrToIntDef(ExpandConstant('{param:STWAITPID|0}'), 0);
-  if PID > 0 then begin
-    Parent := OpenProcess($100000, False, PID);
-    if Parent <> 0 then begin
-      if WaitForSingleObject(Parent, 30000) <> 0 then
-        Result := 'The launcher is still open. Close it and try again.';
-      CloseHandle(Parent);
-    end;
-  end;
+  // Tell the game that Windows allowed the update, so it can close.
+  Ready := ExpandConstant('{param:STREADY|}');
+  if Ready <> '' then SaveStringToFile(Ready, 'ready', False);
+  if not WaitForExit('STWAITPID') or not WaitForExit('STWAITLAUNCHER') then
+    Result := 'Saber Trials is still open. Close it and try again.';
 end;

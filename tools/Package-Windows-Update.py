@@ -56,9 +56,11 @@ def build(fix, target, supported, output, compiler):
         lines = []
         for name, path in sorted(files.items()):
             dest = Path(name)
-            # Add new presets; existing settings belong to the player or host.
-            flags = "ignoreversion" + (" onlyifdoesntexist" if dest.suffix.lower() == ".cfg" else "")
-            directory = "{app}" if dest.parent == Path(".") else "{app}\\" + str(dest.parent)
+            # Unpack beside the game. UpdateFiles.cs swaps these in and keeps existing .cfg settings.
+            flags = "ignoreversion"
+            directory = "{app}\\SaberTrials\\.update\\new"
+            if dest.parent != Path("."):
+                directory += "\\" + str(dest.parent)
             lines.append(f'Source: "{path}"; DestDir: "{directory}"; DestName: "{dest.name}"; Flags: {flags}')
         manifest = stage / "files.iss"
         manifest.write_text("\n".join(lines), encoding="utf-8-sig")
@@ -79,9 +81,13 @@ def build(fix, target, supported, output, compiler):
                          "templates/windows/SaberTrials.cmd", "tools/launchers/SaberTrials.cmd",
                          "templates/windows/update.iss", "LICENSE.txt", "docs/Launcher-Updates.md",
                          "assets/branding/SaberTrials.ico", "tests/packaging/startup_update.py",
-                         "tests/vulkan-native/private_desktop.py"):
+                         "tests/vulkan-native/private_desktop.py", "tests/update-prompt/CMakeLists.txt",
+                         "tests/update-prompt/core.cpp", "tests/update-prompt/stand_in_game.cpp",
+                         "tests/update-prompt/UpdateFilesTest.cs", "tools/Check-Release-Update.py",
+                         *(f"development-source/update-prompt/{file}" for file in
+                           ("st_update_core.h", "update_link.h", "update_link.cpp"))):
                 archive.write(ROOT / name, name)
-            for name in ("CMakeLists.txt", "launcher.cpp", "launcher.rc", "Update.cs"):
+            for name in ("CMakeLists.txt", "launcher.cpp", "launcher.rc", "Update.cs", "UpdateFiles.cs"):
                 path = ROOT / "development-source/windows-launchers" / name
                 archive.write(path, path.relative_to(ROOT).as_posix())
         for path in (bootstrap, sources):
@@ -90,6 +96,7 @@ def build(fix, target, supported, output, compiler):
                     raise ValueError(f"{path.name} failed verification")
             os.replace(path, output / path.name)
     print(f"Release asset label: Windows update from {', '.join(supported)}")
+    print("Players are only offered the update with exactly that label. After publishing, run tools/Check-Release-Update.py.")
 
 
 if __name__ == "__main__":
