@@ -189,31 +189,81 @@ static void panel(menuDef_t *m,const rectDef_t &r) {
     for (int k=0;k<m->itemCount;++k) { const auto h=home(m->items[k]);LUI_Place(m->items[k],r.x+h.x,r.y+h.y,h.w,h.h); }
     put(m,"back",r.x+16,r.y+r.h-40,66,26);
 }
-static const rectDef_t beside={236,62,380,275};
+// Small ones open right next to the line of the pause list they belong to.
+static constexpr float popX=224;
+static float beside(const char *entry,float h) {
+    const auto *pause=Menus_FindByName("ingame");
+    const auto *i=pause?Menu_FindItemByName(const_cast<menuDef_t*>(pause),entry):NULL;
+    return Com_Clamp(62,428-h,i?i->window.rect.y-12:62);
+}
 static void join(menuDef_t *m) {
     int rows=0;
     const bool teams=trap->Cvar_VariableValue("ui_stJoinCanChoose")!=0;
-    panel(m,{236,62,380,teams?192.f:162.f});
-    for (const char *n:{"choose","auto","spectate"}) if (teams || Q_stricmp(n,"choose")) put(m,n,250,104+rows++*30.f,352,29);
-    put(m,"title",250,77,340,22);
+    const float h=teams?166.f:138.f, y=beside("join",h);
+    panel(m,{popX,y,200,h});
+    for (const char *n:{"choose","auto","spectate"}) if (teams || Q_stricmp(n,"choose")) put(m,n,popX+12,y+38+rows++*28.f,176,27);
+    put(m,"title",popX+14,y+12,170,22);
 }
 static void joinTeam(menuDef_t *m) {
-    panel(m,beside);
-    for (int i=0;i<8;++i) put(m,"team%d",i,0,250,102+i*24.f,352,24);
+    const float y=beside("join",274);
+    panel(m,{popX,y,230,274});
+    for (int i=0;i<8;++i) put(m,"team%d",i,0,popX+12,y+38+i*24.f,206,24);
 }
 static void bot(menuDef_t *m) {
-    panel(m,beside);
+    panel(m,{popX,62,286,184});
     int row=0;
-    for (int k=0;k<m->itemCount;++k) if (LUI_Name(m->items[k]->window.name,"gametypefield")) LUI_Place(m->items[k],250,112+row++*30.f,352,26);
-    put(m,"ok",502,297,98,26);
+    for (int k=0;k<m->itemCount;++k) if (LUI_Name(m->items[k]->window.name,"gametypefield")) LUI_Place(m->items[k],popX+12,102+row++*30.f,262,26);
+    put(m,"ok",popX+286-12-98,62+184-40,98,26);
 }
 static void castVote(menuDef_t *m) {
-    panel(m,beside);
-    put(m,"yes",250,112,352,30);put(m,"no",250,142,352,30);
+    const float y=beside("vote",134);
+    panel(m,{popX,y,220,134});
+    put(m,"yes",popX+14,y+58,70,26);put(m,"no",popX+92,y+58,70,26);
+    put(m,"st_editor_cardtitle",popX+14,y+12,190,22);put(m,"st_editor_hint",popX+14,y+34,192,18);
 }
 static void callVote(menuDef_t *m) {
-    panel(m,{24,62,592,335});
-    for (int k=0;k<m->itemCount;++k) if (LUI_Name(m->items[k]->window.name,"title")) LUI_Place(m->items[k],44,75,530,22),say(m->items[k],ITEM_ALIGN_LEFT,0,2,1.f);
+    const rectDef_t r={popX-24,62,416,335};
+    panel(m,r);
+    m->descAlignment=ITEM_ALIGN_LEFT;m->descScale=.60f;m->descX=r.x+94;m->descY=r.y+r.h-34;
+    for (int k=0;k<m->itemCount;++k) {
+        auto *i=m->items[k];const auto h=home(i);
+        if (LUI_Name(i->window.name,"title")) LUI_Place(i,r.x+16,75,380,22),say(i,ITEM_ALIGN_LEFT,0,2,1.f);
+        else if (LUI_Name(i->window.name,"error")) LUI_Place(i,r.x+92,r.y+h.y,r.w-104,h.h);
+        else if (grouped(i,"grpbutton")) LUI_Place(i,r.x+10,r.y+h.y,112,h.h);
+        else if (LUI_Name(i->window.name,"backdrop")) LUI_Place(i,r.x,r.y,r.w,r.h);
+        else if (!LUI_Name(i->window.name,"back")) LUI_Place(i,r.x+132+(h.x-210)*.78f,r.y+h.y,h.w*.78f,h.h);
+    }
+}
+// Short pause panels: a title, a line or two, a few choices and the way back,
+// in a box no larger than those need.
+static bool popover(menuDef_t *m) {
+    static const char *const entries[][2]={{"st_pause_vote","vote"},{"st_pause_respawn","respawn"},{"st_pause_exit","exit"},
+        {"st_pause_disconnect","exit"},{"st_pause_quit","exit"},{"st_pause_about","about"},{"st_pause_tools","about"},{"st_pause_pug_queue","vote"}};
+    const char *entry=NULL;
+    for (auto &e:entries) if (LUI_Name(m->window.name,e[0])) entry=e[1];
+    if (!entry) return false;
+    std::vector<itemDef_t*> lines,choices;
+    float w=190;
+    for (int k=0;k<m->itemCount;++k) {
+        auto *i=m->items[k];
+        if (!i->text || !LUI_Shown(i) || LUI_Name(i->window.name,"back")) continue;
+        const bool copy=(i->window.flags&WINDOW_DECORATION)!=0;
+        (copy?lines:choices).push_back(i);
+        w=std::max(w,RUI_Width(i->text,i->textscale)+(copy?34:52));
+    }
+    const auto above=[](const itemDef_t *a,const itemDef_t *b){return home(a).y<home(b).y;};
+    std::sort(lines.begin(),lines.end(),above);std::sort(choices.begin(),choices.end(),above);
+    w=std::min(w,390.f);
+    const float copyHeight=lines.size()>1?(lines.size()-1)*17.f+4:0;
+    const float h=40+copyHeight+choices.size()*28+46, y=beside(entry,h);
+    if (m->window.rect.h<470) m->window.rect={popX,y,w,h};
+    put(m,"panel",popX,y,w,h);
+    float at=y+13;
+    for (size_t i=0;i<lines.size();++i) { LUI_Place(lines[i],popX+15,at,w-26,i?17:22);at+=i?17:26; }
+    at=y+40+copyHeight;
+    for (auto *i:choices) { LUI_Place(i,popX+12,at,w-24,27);at+=28; }
+    put(m,"back",popX+13,y+h-38,66,26);
+    return true;
 }
 static void arrange(menuDef_t *m) {
     const char *n=m->window.name;
@@ -237,6 +287,7 @@ static void arrange(menuDef_t *m) {
     else if (LUI_Name(n,"ingame_vote")) castVote(m);
     else if (LUI_Name(n,"ingame_callvote")) callVote(m);
     else if (LUI_Name(n,"ingame_about")) panel(m,{24,62,592,335});
+    else if (popover(m)) return;
     else if (n && !Q_stricmpn(n,"st_pause_",9) && Menu_FindItemByName(m,"panel")) if (const auto *back=Menu_FindItemByName(m,"back")) {
         const auto &r=m->window.rect;
         if (r.h<470) put(m,"back",r.x+16,r.y+r.h-40,66,26); else put(m,"back",home(back).x+2,home(back).y,66,26);
@@ -246,7 +297,16 @@ static void arrange(menuDef_t *m) {
 static bool hidden(const itemDef_t *i,const menuDef_t *m) {
     const char *n=i->window.name;
     if (LUI_Name(m->window.name,"videowarningMenu") && !i->action) return true;
-    if (LUI_Name(n,"st_editor_hint") && LUI_AnyName(m->window.name,{"ingame_addbot","ingame_vote"})) return true;
+    if (LUI_Name(n,"st_editor_hint") && LUI_Name(m->window.name,"ingame_addbot")) return true;
+    if (LUI_Name(n,"st_editor_hint") && LUI_Name(m->window.name,"ingame_vote")) {
+        // What the vote is about, as the server describes it.
+        char running[32]="",subject[MAX_STRING_CHARS]="";
+        trap->GetConfigString(CS_VOTE_TIME,running,sizeof(running));trap->GetConfigString(CS_VOTE_STRING,subject,sizeof(subject));
+        RUI_ButtonLabel(i->window.rect.x-1,i->window.rect.y,i->window.rect.w,18,.62f,atoi(running)?subject:"No vote is running right now.",refresh::muted,ITEM_ALIGN_LEFT,1);
+        return true;
+    }
+    // Popovers space their choices; rules between them would only crowd the box.
+    if (n && LUI_EndWith(n,"_line") && !Q_stricmpn(m->window.name,"st_pause_",9) && !LUI_Name(m->window.name,"st_pause_account")) return true;
     if (n && !Q_stricmpn(m->window.name,"st_pause_",9) && LUI_Name(n,"panel")) { const auto &r=i->window.rect;shell::dialog(r.x,r.y,r.w,r.h);return true; }
     // Beside an open panel only the main column of the pause list stays.
     if (m!=lui.top && LUI_Name(m->window.name,"ingame") && LUI_AnyName(n,{"st_music","rcon_admin","tournament","pugqueue"})) return true;

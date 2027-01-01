@@ -13,6 +13,19 @@ static struct {
 	float yaw, pitch, distance;
 } swi;
 
+// Where the hilt is: how far from the eye, how far to its left and above it,
+// and how it is turned. The flight runs between two of these.
+struct SWI_Pose { float depth, left, up, pitch, yaw; };
+enum SWI_Phase { SWI_Pull, SWI_Hold, SWI_Return };
+static struct {
+	int phase, started;
+	bool swapping;
+	SWI_Pose shown, from;
+	float yaw, pitch, distance, drift, hover;
+} swf;
+static SWI_Pose SWB_TablePose(int slot);
+static bool SWB_BladesOff();
+
 static bool SWI_Menu(const menuDef_t *menu)
 {
 	const char *name = menu ? menu->window.name : NULL;
@@ -63,12 +76,14 @@ static void SWI_Zoom(float amount)
 static void SWI_Action(const rectDef_t &rect, const char *label)
 {
 	const bool hover = SWI_Hover(rect);
-	if (!themeClassic) { shell::button(rect, label, hover, false, false, true, .65f); return; }
 	RUI_Control(rect.x, rect.y, rect.w, rect.h, "button", false, hover);
 	RUI_ButtonLabel(rect.x, rect.y, rect.w, rect.h, .65f, label, hover ? ruCyan : ruWhite);
 }
 
-static bool SWI_DrawHilt(const itemDef_t *item)
+extern float uiSaberBladesOut;
+extern void UI_SaberDrawBlades(itemDef_t *item, vec3_t origin, vec3_t angles);
+
+static bool SWI_DrawHiltAt(itemDef_t *item, const rectDef_t &area, const SWI_Pose &pose, float blades = 0)
 {
 	if (!item || (!item->ghoul2 && !item->asset) || !item->typeData.model)
 		return false;
@@ -76,10 +91,10 @@ static bool SWI_DrawHilt(const itemDef_t *item)
 	refdef_t view = {};
 	view.rdflags = RDF_NOWORLDMODEL;
 	view.time = uiInfo.uiDC.realTime;
-	view.x = swiViewport.x * uiInfo.uiDC.xscale;
-	view.y = swiViewport.y * uiInfo.uiDC.yscale;
-	view.width = swiViewport.w * uiInfo.uiDC.xscale;
-	view.height = swiViewport.h * uiInfo.uiDC.yscale;
+	view.x = area.x * uiInfo.uiDC.xscale;
+	view.y = area.y * uiInfo.uiDC.yscale;
+	view.width = area.w * uiInfo.uiDC.xscale;
+	view.height = area.h * uiInfo.uiDC.yscale;
 	view.fov_y = 35;
 	view.fov_x = atan2f(view.width, view.height / tanf(view.fov_y * M_PI / 360.f)) * (360.f / M_PI);
 	AxisClear(view.viewaxis);
@@ -89,12 +104,12 @@ static bool SWI_DrawHilt(const itemDef_t *item)
 	hilt.hModel = item->asset;
 	hilt.customSkin = item->typeData.model->g2skin;
 	hilt.radius = 1000;
-	const vec3_t angles = {swi.pitch, swi.yaw, 90};
+	vec3_t angles = {pose.pitch, pose.yaw, 90};
 	AnglesToAxis(angles, hilt.axis);
 	VectorCopy(item->typeData.model->g2scale, hilt.modelScale);
 	if (hilt.ghoul2)
 		UI_ScaleModelAxis(&hilt);
-	VectorSet(hilt.origin, swi.distance, 0, 0);
+	VectorSet(hilt.origin, pose.depth, pose.left, pose.up);
 	if (!hilt.ghoul2) {
 		vec3_t mins, maxs;
 		trap->R_ModelBounds(hilt.hModel, mins, maxs);
@@ -106,14 +121,26 @@ static bool SWI_DrawHilt(const itemDef_t *item)
 	hilt.renderfx = RF_LIGHTING_ORIGIN | RF_NOSHADOW;
 
 	trap->R_ClearScene();
-	vec3_t light = {swi.distance - 22, -35, 33};
+	vec3_t light = {pose.depth - 22, -35, 33};
 	trap->R_AddLightToScene(light, 100, .92f, .98f, 1.f);
-	VectorSet(light, swi.distance - 14, 34, -22);
+	VectorSet(light, pose.depth - 14, 34, -22);
 	trap->R_AddLightToScene(light, 65, .65f, .82f, 1.f);
 	trap->R_AddRefEntityToScene(&hilt);
+	if (blades > .01f && hilt.ghoul2) {
+		uiSaberBladesOut = blades;
+		UI_SaberDrawBlades(item, hilt.origin, angles);
+		uiSaberBladesOut = 1;
+	}
 	trap->R_RenderScene(&view);
 	return true;
 }
+
+static bool SWI_DrawHilt(itemDef_t *item)
+{
+	return SWI_DrawHiltAt(item, swiViewport, {swi.distance, 0, 0, swi.pitch, swi.yaw});
+}
+
+#include "ui_st_saber_flight.inc"
 
 static void SWI_UpdateView()
 {
@@ -135,19 +162,15 @@ static void SWI_Draw()
 {
 	menuDef_t *menu = Menu_GetFocused();
 	if (!SWI_Active(menu)) return;
+	if (!themeClassic) { SWF_Draw(menu); return; }
 
 	SWI_UpdateView();
 	const vec4_t shade = {.004f, .012f, .019f, .68f};
 	const vec4_t stage = {.009f, .029f, .043f, 1.f};
 	UI_FillRect(0, 0, 640, 480, shade);
-	if (themeClassic) {
-		LUI_Panel(107, 62, 426, 352, true);
-		UI_FillRect(swiViewport.x, swiViewport.y, swiViewport.w, swiViewport.h, stage);
-	} else {
-		shell::dialog(107, 62, 426, 352);
-		refresh::image("hologram", swiViewport.x, swiViewport.y, swiViewport.w, swiViewport.h, refresh::cyan, .16f);
-	}
-	RUI_Text(124, 74, themeClassic ? .82f : .94f, "Inspect", themeClassic ? ruCyan : refresh::text);
+	LUI_Panel(107, 62, 426, 352, true);
+	UI_FillRect(swiViewport.x, swiViewport.y, swiViewport.w, swiViewport.h, stage);
+	RUI_Text(124, 74, .82f, "Inspect", ruCyan);
 	const bool dual = SWI_Dual();
 	const bool second = dual && swi.second;
 	char name[MAX_QPATH];
@@ -174,6 +197,7 @@ static bool SWI_Key(int key, qboolean down)
 {
 	menuDef_t *menu = Menu_GetFocused();
 	if (!SWI_Active(menu)) return false;
+	if (!themeClassic) return SWF_Key(key, down);
 
 	if (!down) {
 		if (key == A_MOUSE1)
@@ -202,6 +226,7 @@ static bool SWI_Mouse(int dx, int dy)
 {
 	if (!SWI_Active(Menu_GetFocused()))
 		return false;
+	if (!themeClassic) return SWF_Mouse(dx, dy);
 	if (swi.dragging)
 		SWI_Orbit(-dx * .65f, dy * .65f);
 	return true;

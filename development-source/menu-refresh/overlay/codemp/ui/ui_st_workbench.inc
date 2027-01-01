@@ -156,7 +156,8 @@ static bool SWB_Track(const rectDef_t &rect, SWB_Action action, int value = 0)
 {
 	const bool focus = (int)swbControls.size() == swb.focus;
 	swbControls.push_back({rect, action, value});
-	return focus || SWI_Hover(rect);
+	// The table is out of reach while a saber is in the air.
+	return (focus || SWI_Hover(rect)) && (themeClassic || !swi.menu);
 }
 
 static void SWB_Text(const rectDef_t &r, const char *label, float scale, const float *color, bool center = false)
@@ -226,7 +227,7 @@ static void SWB_DrawSaber(menuDef_t *menu, int slot, int family, float distance)
 		UI_SaberDrawBlades(item, model.origin, angles);
 }
 
-static void SWB_DrawScene(menuDef_t *menu)
+static void SWB_DrawScene(menuDef_t *menu, int away = -1)
 {
 	refdef_t view = {};
 	view.rdflags = RDF_NOWORLDMODEL;
@@ -246,11 +247,29 @@ static void SWB_DrawScene(menuDef_t *menu)
 	trap->R_AddLightToScene(light, 140, .68f, .88f, 1.f);
 	VectorSet(light, distance - 25, 27, -19);
 	trap->R_AddLightToScene(light, 95, 1.f, .79f, .5f);
-	SWB_DrawSaber(menu, 0, family, distance);
-	if (family == 1)
+	if (away != 0) SWB_DrawSaber(menu, 0, family, distance);
+	if (family == 1 && away != 1)
 		SWB_DrawSaber(menu, 1, family, distance);
 	trap->R_RenderScene(&view);
 }
+
+// The same saber as SWB_DrawSaber puts on the table, seen by the camera that
+// fills the screen, so that it leaves and lands without a jump.
+static SWI_Pose SWB_TablePose(int slot)
+{
+	const float eye = tanf(32 * M_PI / 360.f), full = tanf(35 * M_PI / 360.f);
+	const float wide = eye * swbScene.w * uiInfo.uiDC.xscale / (swbScene.h * uiInfo.uiDC.yscale);
+	const int family = SWB_FamilyIndex();
+	const float distance = (swb.dark ? 28 : family == 2 ? 62 : 39) / wide;
+	const float left = swb.dark || family == 2 ? 0 : 17, up = family == 1 ? (slot ? -7.5f : 6.5f) : -1.f;
+	const float depth = distance * eye * 480.f / (full * swbScene.h);
+	const float x = swbScene.x + swbScene.w * .5f * (1 - left / (distance * wide));
+	const float y = swbScene.y + swbScene.h * .5f * (1 - up / (distance * eye));
+	const float fullWide = full * 640 * uiInfo.uiDC.xscale / (480 * uiInfo.uiDC.yscale);
+	return {depth, (1 - x / 320) * depth * fullWide, (1 - y / 240) * depth * full, -7, swb.angle};
+}
+
+static bool SWB_BladesOff() { return swb.dark; }
 
 static float SWB_ThumbHeight()
 {
@@ -331,7 +350,8 @@ static void SWB_PaintModern(menuDef_t *menu)
 	if (swb.dark) memcpy(light, refresh::cyan, sizeof(light));
 	refresh::image("hologram", 24, 126, 400, 214, light, swb.dark ? .10f : .20f);
 	refresh::fill(60, 338, 328, .6f, refresh::cyan, .22f);
-	if (!SWI_Active(menu)) SWB_DrawScene(menu);
+	const bool lifted = SWI_Active(menu);
+	if (!lifted || family == 1) SWB_DrawScene(menu, lifted ? swi.second : -1);
 	SWB_Button({24, 352, 78, 24}, swb.dark ? "Blade off" : "Blade on", SWB_Ignite);
 	SWB_Button({108, 352, 70, 24}, "Inspect", SWB_Inspect);
 	RUI_ButtonLabel(262, 352, 52, 24, .62f, "Angle", refresh::muted, ITEM_ALIGN_RIGHT, 2);
@@ -518,7 +538,9 @@ static void SWB_Activate(menuDef_t *menu, const SWB_Control &control)
 		trap->Cvar_Set(ST_WHITE_CORE_DRAFT, trap->Cvar_VariableValue(ST_WHITE_CORE_DRAFT) != 0 ? "0" : "1");
 		break;
 	case SWB_Ignite: swb.dark = !swb.dark; break;
-	case SWB_Inspect: swb.dark = false; swi.menu = menu; swi.second = swb.second; SWI_ResetView(); break;
+	case SWB_Inspect:
+		if (!themeClassic) { SWF_Open(menu, SWB_FamilyIndex() == 1 && swb.second); break; }
+		swb.dark = false; swi.menu = menu; swi.second = swb.second; SWI_ResetView(); break;
 	case SWB_Angle: swb.angle = swb.angle >= 25 ? -25 : std::min(25.f, swb.angle + 5.f); break;
 	case SWB_Hand:
 		trap->Cvar_Set("ui_saberHand", trap->Cvar_VariableValue("ui_saberHand") == 1 ? "0" : "1");
